@@ -1,6 +1,6 @@
 # Step 02: Designing Good Tools
 
-**Live MCP URL:** Pending deployment. Expected route: `https://learn-mcp-step-02.<your-workers-subdomain>.workers.dev/mcp`.
+**MCP URL:** Not deployed yet. Target route: `https://learn-mcp-step-02.ipatel-me.workers.dev/mcp`.
 
 ## Implementation
 
