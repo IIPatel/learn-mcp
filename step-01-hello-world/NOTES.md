@@ -31,11 +31,11 @@ The Workers Vitest test sends 20 concurrent `tools/call` requests with distinct 
 
 The PR validation workflow builds and uploads `learn-mcp-step-01-bundle` and `learn-mcp-step-02-bundle`; each artifact contains the exact output directory produced by Wrangler's dry-run bundler.
 
-The fork's `Build deployment artifacts — Steps 01–02` workflow runs the same validation checks, then executes `npx wrangler deploy --dry-run --outdir dist` and uploads the exact Wrangler bundle as a short-lived GitHub Actions artifact. This artifact is deployed through the connected Cloudflare account API; no Cloudflare API token is stored in GitHub.
+The fork's `Build deployment artifacts — Steps 01–02` workflow runs the same validation checks, then executes `npx wrangler deploy --dry-run --outdir dist` and uploads the exact Wrangler bundle as a short-lived GitHub Actions artifact. The separate `.github/workflows/deploy-workers.yml` workflow deploys both Workers using the repository Actions secret `CLOUDFLARE_API_TOKEN`; the token is never committed or printed in logs.
 
 ## Deploy
 
-After validation and Cloudflare authentication:
+After validation and Cloudflare authentication via the GitHub Actions secret:
 
 ```bash
 npm run deploy
@@ -53,4 +53,5 @@ Then replace the pending URL above with the deployed `workers.dev/mcp` URL and v
 ## Client evidence
 
 - ChatGPT custom MCP connectivity is a supported target and will be tested after deployment.
+- Deployment trigger: a commit to either Step 01 or Step 02 directory on `bootcamp/steps-00-02` runs both validation jobs and deploys both isolated Workers.
 - Claude screenshot evidence remains pending; do not claim Claude testing until it has actually been performed.
