@@ -13,6 +13,8 @@ describe("learn-mcp-step-01", () => {
             "content-type": "application/json",
             accept: "application/json, text/event-stream",
             "MCP-Protocol-Version": "2026-07-28",
+            "Mcp-Method": "tools/call",
+            "Mcp-Name": "greet",
           },
           body: JSON.stringify({
             jsonrpc: "2.0",
