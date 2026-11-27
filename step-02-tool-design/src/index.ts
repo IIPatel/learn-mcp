@@ -51,6 +51,7 @@ function createServer(): McpServer {
         .slice(0, limit);
 
       return {
+        structuredContent: { notes: existing },
         content: [{
           type: "text",
           text: existing.length
@@ -79,6 +80,7 @@ function createServer(): McpServer {
         };
       }
       return {
+        structuredContent: { note },
         content: [{
           type: "text",
           text: `# ${note.title}\n\n${note.body}\n\nID: ${note.id}\nCreated: ${note.createdAt}\nUpdated: ${note.updatedAt}`,
@@ -107,6 +109,7 @@ function createServer(): McpServer {
       };
       await bindings.NOTES.put(`${NOTE_PREFIX}${note.id}`, JSON.stringify(note));
       return {
+        structuredContent: { note },
         content: [{ type: "text", text: `Created note "${note.title}" with ID ${note.id}.` }],
       };
     },
@@ -131,6 +134,7 @@ function createServer(): McpServer {
       }
       await bindings.NOTES.delete(`${NOTE_PREFIX}${id}`);
       return {
+        structuredContent: { deleted: true, id },
         content: [{ type: "text", text: `Deleted note "${note.title}" (${id}).` }],
       };
     },
