@@ -12,6 +12,8 @@
 
 ## Run and validate
 
+Pull requests to the fork's `main` branch are validated by `.github/workflows/bootcamp-steps.yml` (Step 01 type-check and Workers Vitest concurrency test).
+
 From this directory:
 
 ```bash
