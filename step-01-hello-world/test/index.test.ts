@@ -30,8 +30,9 @@ describe("learn-mcp-step-01", () => {
           }),
         });
 
-        expect(response.status).toBe(200);
-        return (await response.json()) as {
+        const responseText = await response.text();
+        expect(response.status, responseText).toBe(200);
+        return JSON.parse(responseText) as {
           result?: { content?: Array<{ type: string; text?: string }> };
           error?: { message: string };
         };
