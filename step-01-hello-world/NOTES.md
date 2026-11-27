@@ -1,6 +1,6 @@
 # Step 01: Hello World
 
-**MCP URL:** Not deployed yet. Target route: `https://learn-mcp-step-01.ipatel-me.workers.dev/mcp`.
+**Deployed MCP URL:** `https://learn-mcp-step-01.ipatel-me.workers.dev/mcp` (Cloudflare deployment verified; live MCP tool-call smoke test still pending).
 
 ## Implementation
 
@@ -35,13 +35,13 @@ The fork's `Build deployment artifacts — Steps 01–02` workflow runs the same
 
 ## Deploy
 
-After validation and Cloudflare authentication via the GitHub Actions secret:
+Deployment completed by GitHub Actions run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703). Both validation jobs and both Wrangler deploy steps succeeded. Cloudflare reports the Wrangler version active at 100%.
 
 ```bash
 npm run deploy
 ```
 
-Then replace the pending URL above with the deployed `workers.dev/mcp` URL and verify both tools from ChatGPT's custom MCP connection.
+The Worker is deployed on `workers.dev`; connect the URL above to an MCP client and test `greet` and `get_time`.
 
 ## Environment and security
 
@@ -52,6 +52,6 @@ Then replace the pending URL above with the deployed `workers.dev/mcp` URL and v
 
 ## Client evidence
 
-- ChatGPT custom MCP connectivity is a supported target and will be tested after deployment.
+- ChatGPT custom MCP connectivity is a supported target; end-to-end client connection and tool invocation remain to be tested.
 - Deployment trigger: a commit to either Step 01 or Step 02 directory on `bootcamp/steps-00-02` runs both validation jobs and deploys both isolated Workers.
 - Claude screenshot evidence remains pending; do not claim Claude testing until it has actually been performed.
