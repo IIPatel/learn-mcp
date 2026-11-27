@@ -12,7 +12,7 @@
 
 ## Run and validate
 
-Pull requests to the fork's `main` branch are validated by `.github/workflows/bootcamp-steps.yml` (Step 01 type-check and Workers Vitest concurrency test).
+Pull requests to the fork's `main` branch are validated by `.github/workflows/bootcamp-steps.yml` (Step 01 type-check and Workers Vitest concurrency test). The CI install uses npm's legacy peer resolver as a workaround for an npm Arborist crash observed on the GitHub-hosted runner; package versions remain explicitly declared.
 
 From this directory:
 
