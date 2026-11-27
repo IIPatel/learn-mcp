@@ -36,6 +36,8 @@ The local MCP endpoint is `http://localhost:8787/mcp`. Test create → list → 
 
 ## Build artifact
 
+The CI artifact names are `learn-mcp-step-01-bundle` and `learn-mcp-step-02-bundle`; each contains the output directory produced by Wrangler's dry-run bundler.
+
 The fork's `Build deployment artifacts — Steps 01–02` workflow runs the same validation checks, then executes `npx wrangler deploy --dry-run --outdir dist` and uploads the exact Wrangler bundle as a short-lived GitHub Actions artifact. This artifact is deployed through the connected Cloudflare account API; no Cloudflare API token is stored in GitHub.
 
 ## Deploy
