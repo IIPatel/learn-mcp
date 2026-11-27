@@ -1,0 +1,48 @@
+# Step 01: Hello World
+
+**Live MCP URL:** Pending deployment. Expected route: `https://learn-mcp-step-01.<your-workers-subdomain>.workers.dev/mcp`.
+
+## Implementation
+
+- TypeScript Worker using Cloudflare Agents SDK `createMcpHandler` and MCP SDK v2.
+- The handler is created once at module scope; `createServer()` constructs a fresh server for each request.
+- `greet` requires a non-empty name (1–100 characters).
+- `get_time` accepts an optional IANA timezone and defaults to UTC. Invalid timezone names return a tool error.
+- Stateless JSON response mode is enabled for simple remote-client interoperability.
+
+## Run and validate
+
+From this directory:
+
+```bash
+npm install
+npm run typecheck
+npm test
+npm run dev
+```
+
+The local MCP endpoint is `http://localhost:8787/mcp`. Use the MCP Inspector with that URL and test both tools.
+
+The Workers Vitest test sends 20 concurrent `tools/call` requests with distinct names and checks that each response contains its own name.
+
+## Deploy
+
+After validation and Cloudflare authentication:
+
+```bash
+npm run deploy
+```
+
+Then replace the pending URL above with the deployed `workers.dev/mcp` URL and verify both tools from ChatGPT's custom MCP connection.
+
+## Environment and security
+
+- No secrets are required for Step 01.
+- `.dev.vars.example` is a placeholder only; do not commit real `.dev.vars` files.
+- Worker name: `learn-mcp-step-01`.
+- Existing `etsy-mcp` and `shineon-mcp` Workers are out of scope and must not be modified.
+
+## Client evidence
+
+- ChatGPT custom MCP connectivity is a supported target and will be tested after deployment.
+- Claude screenshot evidence remains pending; do not claim Claude testing until it has actually been performed.
