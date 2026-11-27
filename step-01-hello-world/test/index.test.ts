@@ -11,7 +11,7 @@ describe("learn-mcp-step-01", () => {
           method: "POST",
           headers: {
             "content-type": "application/json",
-            accept: "application/json",
+            accept: "application/json, text/event-stream",
             "MCP-Protocol-Version": "2026-07-28",
           },
           body: JSON.stringify({
