@@ -7,6 +7,12 @@ on:
       - "step-01-hello-world/**"
       - "step-02-tool-design/**"
       - ".github/workflows/build-steps-01-02.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "step-01-hello-world/**"
+      - "step-02-tool-design/**"
+      - ".github/workflows/deploy-steps-01-02.yml"
   workflow_dispatch:
 
 permissions:
