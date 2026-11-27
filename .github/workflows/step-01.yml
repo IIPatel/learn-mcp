@@ -1,0 +1,29 @@
+name: Step 01 validation
+
+on:
+  push:
+    branches: ["bootcamp/steps-00-02"]
+    paths:
+      - "step-01-hello-world/**"
+      - ".github/workflows/step-01.yml"
+  pull_request:
+    paths:
+      - "step-01-hello-world/**"
+      - ".github/workflows/step-01.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-01-hello-world
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-01-hello-world/package-lock.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
