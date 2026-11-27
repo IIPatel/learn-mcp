@@ -1,6 +1,6 @@
 # Step 02: Designing Good Tools
 
-**MCP URL:** Not deployed yet. Target route: `https://learn-mcp-step-02.ipatel-me.workers.dev/mcp`.
+**Deployed MCP URL:** `https://learn-mcp-step-02.ipatel-me.workers.dev/mcp` (Cloudflare deployment and KV binding verified; live MCP tool-call smoke test still pending).
 
 ## Implementation
 
@@ -38,17 +38,17 @@ The local MCP endpoint is `http://localhost:8787/mcp`. Test create → list → 
 
 The CI artifact names are `learn-mcp-step-01-bundle` and `learn-mcp-step-02-bundle`; each contains the output directory produced by Wrangler's dry-run bundler.
 
-The fork's `Build deployment artifacts — Steps 01–02` workflow runs the same validation checks, then executes `npx wrangler deploy --dry-run --outdir dist` and uploads the exact Wrangler bundle as a short-lived GitHub Actions artifact. This artifact is deployed through the connected Cloudflare account API; no Cloudflare API token is stored in GitHub.
+The fork's `Build deployment artifacts — Steps 01–02` workflow builds and uploads Wrangler dry-run bundles. The separate `.github/workflows/deploy-workers.yml` workflow deploys both Workers using the repository Actions secret `CLOUDFLARE_API_TOKEN`; the token is never committed or printed in logs.
 
 ## Deploy
 
-After validation and Cloudflare authentication:
+Deployment completed by GitHub Actions run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703). Both validation jobs and both Wrangler deploy steps succeeded. Cloudflare reports the Wrangler version active at 100%, with the `NOTES` KV binding attached.
 
 ```bash
 npm run deploy
 ```
 
-Replace the pending URL above with the live endpoint and test tool selection using realistic requests such as:
+Connect the deployed URL above to an MCP client and test tool selection using realistic requests such as:
 
 - "Show me the latest notes."
 - "Save a note titled Delivery follow-up with the details I provide."
