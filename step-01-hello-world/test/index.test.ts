@@ -12,6 +12,7 @@ describe("learn-mcp-step-01", () => {
           headers: {
             "content-type": "application/json",
             accept: "application/json",
+            "MCP-Protocol-Version": "2026-07-28",
           },
           body: JSON.stringify({
             jsonrpc: "2.0",
@@ -20,6 +21,11 @@ describe("learn-mcp-step-01", () => {
             params: {
               name: "greet",
               arguments: { name },
+              _meta: {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": { name: "learn-mcp-test", version: "1.0.0" },
+                "io.modelcontextprotocol/clientCapabilities": {},
+              },
             },
           }),
         });
