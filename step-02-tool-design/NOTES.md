@@ -1,0 +1,60 @@
+# Step 02: Designing Good Tools
+
+**Live MCP URL:** Pending deployment. Expected route: `https://learn-mcp-step-02.<your-workers-subdomain>.workers.dev/mcp`.
+
+## Implementation
+
+The Stockroom notes server defines four tools:
+
+- `list_notes`: lists notes newest first; read-only annotation.
+- `get_note`: retrieves a note by UUID; read-only annotation.
+- `create_note`: validates and persists a title and body.
+- `delete_note`: permanently deletes a note by UUID; destructive annotation.
+
+Each tool has a specific description and bounded input schema. Missing IDs return recoverable tool errors rather than throwing an unhandled exception. Notes are stored in Cloudflare KV, not module memory.
+
+## Cloudflare KV
+
+- Namespace: `learn-mcp-step-02-notes`
+- Namespace ID: `a464509d0fa74d748219c41c98e011aa`
+- Worker binding: `NOTES`
+- Worker name: `learn-mcp-step-02`
+
+KV is eventually consistent across locations; a newly written note may not be visible immediately in another region. This is acceptable for this introductory notes exercise, but a transactional database is preferable for later production requirements.
+
+## Run and validate
+
+From this directory:
+
+```bash
+npm install
+npm run typecheck
+npm run dev
+```
+
+The local MCP endpoint is `http://localhost:8787/mcp`. Test create → list → get → delete → get again, including invalid UUID and missing-note cases.
+
+## Deploy
+
+After validation and Cloudflare authentication:
+
+```bash
+npm run deploy
+```
+
+Replace the pending URL above with the live endpoint and test tool selection using realistic requests such as:
+
+- "Show me the latest notes."
+- "Save a note titled Delivery follow-up with the details I provide."
+- "Retrieve note <UUID>."
+- "Delete note <UUID>." (Confirm the destructive action with the user before calling.)
+
+## Design comparison
+
+See [bad-tool-design.md](./bad-tool-design.md) for the intentionally ambiguous `do_stuff` example and the improved four-tool design.
+
+## Security
+
+- No secrets are required.
+- The KV namespace is dedicated to this exercise.
+- Do not reuse or modify the existing Etsy/ShineOn Workers or their resources.
