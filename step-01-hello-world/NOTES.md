@@ -1,6 +1,6 @@
 # Step 01: Hello World
 
-**Live MCP URL:** Pending deployment. Expected route: `https://learn-mcp-step-01.<your-workers-subdomain>.workers.dev/mcp`.
+**MCP URL:** Not deployed yet. Target route: `https://learn-mcp-step-01.ipatel-me.workers.dev/mcp`.
 
 ## Implementation
 
