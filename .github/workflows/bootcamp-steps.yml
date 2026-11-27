@@ -1,0 +1,42 @@
+name: Bootcamp Steps 01–02
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "step-01-hello-world/**"
+      - "step-02-tool-design/**"
+      - ".github/workflows/bootcamp-steps.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  step-01:
+    name: Step 01 — Hello MCP
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-01-hello-world
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+
+  step-02:
+    name: Step 02 — Tool design
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-02-tool-design
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
