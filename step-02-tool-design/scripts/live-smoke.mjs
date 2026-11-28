@@ -36,6 +36,25 @@ async function rpc(method, params = {}) {
   return payload.result;
 }
 
+const approvedDeletionId = "8e40d214-e17e-4daa-b60d-dfde83e7ef60";
+const deletion = await rpc("tools/call", {
+  name: "delete_note",
+  arguments: { id: approvedDeletionId },
+});
+if (deletion.structuredContent?.deleted !== true || deletion.structuredContent?.id !== approvedDeletionId) {
+  throw new Error("delete_note did not confirm deletion of the approved disposable note");
+}
+console.log(`PASS delete_note: ${approvedDeletionId}`);
+
+const afterDeletion = await rpc("tools/call", {
+  name: "get_note",
+  arguments: { id: approvedDeletionId },
+});
+if (afterDeletion.isError !== true || !afterDeletion.content?.[0]?.text?.includes(`No note exists with ID ${approvedDeletionId}`)) {
+  throw new Error("get_note did not confirm the approved note is deleted");
+}
+console.log("PASS get_note after deletion: recoverable not-found result confirmed");
+
 const listed = await rpc("tools/list");
 const tools = listed.tools ?? [];
 const names = tools.map((tool) => tool.name).sort();
@@ -81,4 +100,19 @@ if (saved?.id !== note.id || saved?.title !== title || saved?.body !== body) {
 }
 console.log("PASS get_note: persisted title and body match");
 console.log(`TEST_NOTE_ID=${note.id}`);
-console.log("The disposable test note is intentionally retained pending explicit deletion approval.");
+
+const cleaned = await rpc("tools/call", {
+  name: "delete_note",
+  arguments: { id: note.id },
+});
+if (cleaned.structuredContent?.deleted !== true || cleaned.structuredContent?.id !== note.id) {
+  throw new Error("Cleanup delete_note did not confirm deletion of the test fixture");
+}
+const cleanupCheck = await rpc("tools/call", {
+  name: "get_note",
+  arguments: { id: note.id },
+});
+if (cleanupCheck.isError !== true || !cleanupCheck.content?.[0]?.text?.includes(`No note exists with ID ${note.id}`)) {
+  throw new Error("Test fixture cleanup could not be verified through get_note");
+}
+console.log("PASS delete_note + get_note: generated test fixture deleted and absence verified");
