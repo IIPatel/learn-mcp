@@ -53,7 +53,7 @@ The bootcamp's standard instructions describe Claude Code in a local clone, with
 - Storage: dedicated Cloudflare KV namespace `learn-mcp-step-03-notes`, bound as `NOTES`.
 - The Step 01 and Step 02 Workers and KV namespaces remain separate and were not intentionally modified by Step 03.
 - Repository writes were authorized by the user. Changes were made on the Step 03 working branch; no promotion to `main`, final tag, or upstream pull request was made.
-- No secrets are included in the step files or screenshots. Deployment credentials are supplied to GitHub Actions as a repository secret, not stored in source.
+- No secret values are documented in this file or intentionally added to source. Deployment credentials are supplied to GitHub Actions as a repository secret, not stored in source; the complete final diff still needs a human secret-hygiene review before promotion.
 - User test data is used; no real customer records are in scope.
 
 ### Human-in-the-loop boundary
@@ -262,9 +262,9 @@ Step 03 is not one of the bootcamp's specifically named milestone steps (4, 8, 1
 
 | Panaversity Step 03 checklist item | Status / evidence |
 |---|---|
-| Fork synced with bootcamp repo | Sync state is tracked separately; do not use GitHub's one-click Sync fork without the documented review procedure |
+| Fork synced with bootcamp repo | **Not re-verified in this Step 03 finalization pass**; confirm upstream sync using the repository's reviewed sync procedure, never the one-click Sync fork shortcut |
 | Step code in `step-03-resources-and-prompts/` and pushed to fork | Present on `bootcamp/step-03-resources-and-prompts` |
-| No secrets committed | Checked in the workflow; no secret values belong in source |
+| No secrets committed | No secrets were intentionally added; human review of the complete final diff is still required before promotion |
 | Deployed server and working `/mcp` URL | Passed; URL at top of this file |
 | Works in claude.ai or Claude Desktop | Four tools are exposed in the connected integration; resource/prompt UI capability is not exposed here |
 | ChatGPT behavior recorded if resource/prompt UI unsupported | Recorded above; tools exposed, resource/prompt primitives not exposed |
