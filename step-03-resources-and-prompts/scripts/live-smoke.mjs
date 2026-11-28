@@ -45,7 +45,7 @@ console.log("PASS tools/list");
 const promptList = await rpc("prompts/list");
 if (!(promptList.prompts ?? []).some((prompt) => prompt.name === "summarize_notes")) throw new Error("summarize_notes prompt missing");
 const prompt = await rpc("prompts/get", { name: "summarize_notes", arguments: { tag: "weekly" } });
-if (!prompt.messages?.[0]?.content?.text?.includes('Only include notes tagged "weekly"')) throw new Error("Prompt tag argument was not applied");
+if (!prompt.messages?.[0]?.content?.text?.includes('Only include notes whose exact tag equals this JSON-encoded literal: "weekly".')) throw new Error("Prompt tag argument was not applied");
 console.log("PASS prompts/list + prompts/get");
 
 const title = `Step 03 resource smoke ${crypto.randomUUID()}`;
