@@ -13,8 +13,10 @@ on:
       - ".github/workflows/step-03-resources.yml"
   workflow_dispatch:
 
+# Validation only needs read access. The deployment job gets write access solely
+# because it commits refreshed screenshot evidence back to this working branch.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
@@ -43,6 +45,8 @@ jobs:
 
   deploy-and-smoke:
     name: Deploy Step 03 and run live MCP smoke test
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     needs: validate
     if: github.event_name != 'pull_request'
