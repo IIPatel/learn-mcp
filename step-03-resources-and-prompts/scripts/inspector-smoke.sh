@@ -30,7 +30,7 @@ echo "PASS Inspector prompts/get: summarize_notes(tag=$NOTE_TAG)"
 cat > README.md <<EOF
 # Step 03 — MCP Inspector CLI evidence
 
-These JSON responses were produced by the official `@modelcontextprotocol/inspector` CLI against the deployed Worker.
+These JSON responses were produced by the official MCP Inspector CLI against the deployed Worker.
 
 - Endpoint: $MCP_URL
 - Resource: $NOTE_URI
