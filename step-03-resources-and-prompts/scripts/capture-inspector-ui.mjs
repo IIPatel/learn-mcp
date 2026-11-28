@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import sharp from "sharp";
-import { mkdir, copyFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 
 const endpoint = process.env.MCP_URL ?? "https://learn-mcp-step-03.ipatel-me.workers.dev/mcp";
 const token = process.env.INSPECTOR_API_TOKEN;
