@@ -1,0 +1,84 @@
+const endpoint = process.env.MCP_URL ?? "https://learn-mcp-step-02.ipatel-me.workers.dev/mcp";
+const protocolVersion = "2026-07-28";
+let requestId = 0;
+
+async function rpc(method, params = {}) {
+  const id = ++requestId;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": protocolVersion,
+      "Mcp-Method": method,
+      ...(method === "tools/call" && typeof params.name === "string" ? { "Mcp-Name": params.name } : {}),
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": protocolVersion,
+          "io.modelcontextprotocol/clientInfo": { name: "learn-mcp-step-02-live-smoke", version: "1.0.0" },
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    }),
+  });
+
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} returned HTTP ${response.status}: ${text}`);
+  const payload = JSON.parse(text);
+  if (payload.error) throw new Error(`${method} returned JSON-RPC error: ${payload.error.message}`);
+  if (payload.result?.isError) throw new Error(`${method} returned tool error: ${payload.result.content?.[0]?.text ?? "unknown"}`);
+  return payload.result;
+}
+
+const listed = await rpc("tools/list");
+const tools = listed.tools ?? [];
+const names = tools.map((tool) => tool.name).sort();
+const expected = ["create_note", "delete_note", "get_note", "list_notes"];
+if (JSON.stringify(names) !== JSON.stringify(expected)) {
+  throw new Error(`Unexpected remote tools: ${JSON.stringify(names)}`);
+}
+if (!tools.find((tool) => tool.name === "delete_note")?.annotations?.destructiveHint) {
+  throw new Error("delete_note is missing destructiveHint");
+}
+if (!tools.find((tool) => tool.name === "list_notes")?.annotations?.readOnlyHint) {
+  throw new Error("list_notes is missing readOnlyHint");
+}
+console.log("PASS tools/list: four named tools and safety annotations verified");
+
+const title = `Step 02 live smoke ${new Date().toISOString()} ${crypto.randomUUID()}`;
+const body = "Disposable verification record created by the Step 02 GitHub Actions live smoke test.";
+const created = await rpc("tools/call", {
+  name: "create_note",
+  arguments: { title, body },
+});
+const note = created.structuredContent?.note;
+if (!note?.id || note.title !== title || note.body !== body) {
+  throw new Error("create_note did not return the expected structured note");
+}
+console.log(`PASS create_note: ${note.id}`);
+
+const listedNotes = await rpc("tools/call", {
+  name: "list_notes",
+  arguments: { limit: 100 },
+});
+const found = (listedNotes.structuredContent?.notes ?? []).some((item) => item.id === note.id);
+if (!found) throw new Error("New note was not found by list_notes");
+console.log("PASS list_notes: newly created note is visible");
+
+const retrieved = await rpc("tools/call", {
+  name: "get_note",
+  arguments: { id: note.id },
+});
+const saved = retrieved.structuredContent?.note;
+if (saved?.id !== note.id || saved?.title !== title || saved?.body !== body) {
+  throw new Error("get_note did not return the persisted note");
+}
+console.log("PASS get_note: persisted title and body match");
+console.log(`TEST_NOTE_ID=${note.id}`);
+console.log("The disposable test note is intentionally retained pending explicit deletion approval.");
