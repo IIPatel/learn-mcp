@@ -1,0 +1,67 @@
+# Step 04 — Implementation Notes
+
+Live MCP URL: PENDING DEPLOYMENT
+
+## Objective
+
+Implement the official Step 04 authorization milestone in `step-04-auth/`: Better Auth + Cloudflare D1, OAuth-protected remote MCP access, organization membership and roles, and per-user/per-company note isolation.
+
+## Verified baseline
+
+- Fork `main` at start: `bb0ec33405669d5b71740bfd24efbf55cffd31e0` (Step 03 promotion).
+- Official instructions: `panaversity/learn-mcp/step-04-auth/README.md`.
+- Submission requirements: `panaversity/learn-mcp/SUBMITTING.md`.
+- Starting implementation: Step 03 code copied into this folder; preserve the official Step 04 README unchanged.
+- Worker name: `learn-mcp-step-04`.
+- Step 04 must deploy independently and must not replace Steps 01–03.
+
+## Implementation plan
+
+1. Copy Step 03 source/configuration into this folder, excluding README.md, NOTES.md, node_modules, .wrangler, dist, and .dev.vars. Keep Step 04's official README unchanged.
+2. Pin compatible dependencies and commit a lockfile. Verify current Better Auth, MCP, Cloudflare Workers, D1 adapter, organization plugin, and OAuth/MCP plugin APIs against their current official documentation before coding.
+3. Create a dedicated Cloudflare D1 database for authentication; bind it to this Worker and generate/apply Better Auth migrations. Keep D1 for auth records only; keep notes in the dedicated Step 04 KV namespace.
+4. Configure Better Auth for OAuth-protected MCP access and the required discovery metadata. Use the organization plugin; first sign-in provisions a personal company and the user's membership/role.
+5. Protect /mcp. Missing/invalid credentials must receive the spec-compliant unauthorized response and resource metadata. Tool handlers must use identity and company context derived from the verified token, never user/org IDs supplied as tool arguments. Re-check current membership/role from D1 for each request.
+6. Scope all note reads, lists, creates and deletes to the authenticated user's company and user using the prescribed key shape:
+   `org:<orgId>:user:<userId>:note:<noteId>`.
+   Do not expose legacy unscoped Step 03 KV records to authenticated users.
+7. Add `list_company_members`, available only to admins; members receive a clear forbidden response.
+8. Add automated tests for OAuth/discovery behavior, missing and invalid tokens, verified identity context, role enforcement, note ownership, company/user isolation, and attempts to spoof identity through tool arguments.
+9. Run typecheck, unit/integration tests, Worker bundle checks and MCP Inspector checks. Deploy only after the implementation and security review are green.
+10. Verify OAuth sign-in and actual note operations through Claude and ChatGPT. Record unsupported client capabilities accurately; do not substitute Inspector evidence for vendor-client screenshots.
+11. Complete the up-to-five-minute spoken project defence and add its public, grader-accessible link here.
+12. Commit genuine, privacy-cropped vendor screenshots as `claude.png` and `chatgpt.png`. Add extra evidence files only when needed.
+13. Confirm the folder contains no secrets; verify the live /mcp URL; run the final submission checklist; then promote only `step-04-auth/` to fork main in one scoped promotion commit and tag `step-04-done`.
+
+## Security invariants
+
+- No anonymous access to protected MCP tools.
+- No identity, company, or role accepted from model-controlled tool arguments.
+- Tenant and user identity come only from verified authorization context.
+- Current membership and role are checked against D1 on every request.
+- Every note key and list prefix is scoped to both company and user.
+- Members cannot call admin-only tools.
+- No secrets, tokens, database IDs intended to be secret, or .dev.vars are committed.
+- SSO is optional and deferred unless core OAuth, isolation, deployment and client testing are complete.
+
+## Validation record
+
+- [ ] Dependencies/API compatibility checked against official docs
+- [ ] D1 database and migrations verified
+- [ ] Typecheck and automated tests pass
+- [ ] Worker bundle check passes
+- [ ] MCP Inspector protocol checks pass
+- [ ] Deployed /mcp endpoint verified
+- [ ] Claude sign-in and own-note workflow verified
+- [ ] ChatGPT sign-in and own-note workflow verified
+- [ ] Security review complete
+- [ ] Defence recording link added
+- [ ] claude.png and chatgpt.png committed
+- [ ] No secrets committed
+- [ ] Scoped promotion to main verified
+- [ ] step-04-done tag created and pushed
+
+## Decisions and deviations
+
+- Optional SSO (OIDC/SAML) is not part of the minimum acceptance path. It will be attempted only after core OAuth works and only if a test identity provider is available.
+- Any client limitation will be documented with a tested fallback; Inspector screenshots will not be represented as Claude or ChatGPT screenshots.
