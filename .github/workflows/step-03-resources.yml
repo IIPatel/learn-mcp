@@ -93,3 +93,16 @@ jobs:
       - name: Verify live resources, prompts, tags and cleanup
         working-directory: step-03-resources-and-prompts
         run: npm run test:remote
+      - name: Verify deployed resources and prompts with official MCP Inspector CLI
+        working-directory: step-03-resources-and-prompts
+        env:
+          NOTE_URI: note://959dda85-7433-4db5-aabd-8a86f65516f5
+          NOTE_TAG: bootcamp
+        run: bash scripts/inspector-smoke.sh
+      - name: Upload MCP Inspector protocol evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-03-mcp-inspector-evidence
+          path: step-03-resources-and-prompts/inspector-evidence/
+          if-no-files-found: error
+          retention-days: 30
