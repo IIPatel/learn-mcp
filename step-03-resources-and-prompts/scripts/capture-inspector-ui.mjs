@@ -32,7 +32,7 @@ try {
   await selectTab("Resources");
   await page.getByText("MCP Bootcamp Step 03", { exact: true }).first().click();
   await page.locator('[data-testid="resource-preview"]').waitFor();
-  await page.getByText(resourceUri, { exact: true }).waitFor();
+  await page.locator('[data-testid="resource-preview"]').getByText(resourceUri, { exact: true }).waitFor();
   await page.getByText("This note verifies that Step 03 exposes stored notes as MCP resources", { exact: false }).waitFor();
   const resourceShot = "/tmp/step03-inspector-resource.png";
   await page.screenshot({ path: resourceShot, fullPage: false });
