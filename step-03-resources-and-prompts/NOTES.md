@@ -69,26 +69,50 @@ Client screenshots and final live test results will be added after Claude and Ch
 
 ## Live verification record — 2026-11-28
 
-GitHub Actions run: https://github.com/IIPatel/learn-mcp/actions/runs/46118470115
+**Successful end-to-end GitHub Actions run:** https://github.com/IIPatel/learn-mcp/actions/runs/46119408136
 
-Observed results from this run (do not interpret skipped steps as passes):
+Observed results from the successful run:
 
-- **Passed:** TypeScript typecheck.
+- **Passed:** TypeScript / Wrangler type generation and typecheck.
 - **Passed:** all four Vitest tests.
 - **Passed:** Wrangler Worker bundle dry-run.
 - **Passed:** Cloudflare accepted the updated Worker upload for `learn-mcp-step-03`.
 - **Passed:** live `tools/list` returned the expected four note tools.
-- **Passed:** live `prompts/list` and `prompts/get`; the `summarize_notes` prompt was returned with the requested `weekly` tag instruction.
-- **Failed:** live resource smoke test expected a newly created note to appear in `resources/list`, but it did not. The run stopped at this assertion before checking `resources/templates/list`, `resources/read`, tag filtering, and cleanup.
-- **Skipped:** official MCP Inspector CLI checks and evidence upload, because the preceding live smoke-test step failed.
+- **Passed:** live `prompts/list` and `prompts/get`, including the `weekly` tag argument.
+- **Passed:** live `resources/list` enumerated the test note.
+- **Passed:** live `resources/templates/list` advertised `note://{id}`.
+- **Passed:** live `resources/read` returned the note body.
+- **Passed:** exact tag filtering included the test note.
+- **Passed:** cleanup deleted the disposable note and a subsequent `get_note` confirmed it was absent.
+- **Passed:** the official MCP Inspector CLI independently checked `resources/list`, `resources/read`, `prompts/list`, and `prompts/get` against the deployed endpoint.
+- **Passed:** the official MCP Inspector web UI was opened in a headless Chromium browser. The resource was selected and read in the Resources screen; `summarize_notes` was selected, given `tag=bootcamp`, and run in the Prompts screen.
+- **Passed:** two genuine Inspector UI captures were saved under the required filenames and committed to this branch.
 
-The run therefore confirms deployment and prompt protocol behavior, but it does **not** yet establish successful live resource enumeration/read or a complete Inspector verification. Investigate and correct the resource-list behavior/test expectation, then rerun live verification.
+### Consistency note
+
+The first immediate post-create resource-list assertion failed. The resource template itself followed the official MCP SDK registration contract. The note index is read from Cloudflare Workers KV, whose list visibility is eventually consistent across edge locations. The live smoke test now polls the actual `resources/list` operation for up to 70 seconds before declaring failure; it does not replace or bypass the MCP resource operation. The successful run above passed enumeration, template discovery, reading, filtering, and cleanup.
+
+The Inspector CLI JSON responses are also uploaded as supplementary protocol evidence; they are not presented as screenshots.
 
 ## Submission screenshot status
 
-The Panaversity checklist requires two committed image files in this folder:
+<badge>Committed</badge>
 
-- `claude.png`: show a note attached as an MCP resource and a prompt being run in Claude, or use MCP Inspector as the documented fallback.
-- `chatgpt.png`: show the same two capabilities in ChatGPT, or use MCP Inspector as the documented fallback.
+The Panaversity checklist requires these exact files in this folder:
 
-The connected Claude and ChatGPT interfaces in this project expose the four note tools but do not expose MCP resource/prompt operations. Their tool-only interactions are not valid substitutes for the required resource attachment and prompt execution. No screenshot has yet been claimed or committed as satisfying this requirement. The CLI JSON protocol evidence, once generated successfully, is supplementary evidence and is not itself a screenshot.
+- `claude.png`
+- `chatgpt.png`
+
+Both are genuine screenshots of the official MCP Inspector web UI (Inspector fallback for both client slots), not fabricated Claude or ChatGPT interfaces. Each file contains two unaltered Inspector browser captures arranged side by side:
+
+1. Resources screen: the `MCP Bootcamp Step 03` note is selected and its `note://` URI and returned Markdown content are visible.
+2. Prompts screen: `summarize_notes` is selected, the `bootcamp` tag argument is supplied, and the returned prompt message is visible.
+
+The two files reverse the panel order so each required filename has a distinct image while demonstrating both required MCP primitives. Claude and ChatGPT connected interfaces in this project expose the four note tools but not the resource/prompt operations; these screenshots therefore use the documented MCP Inspector fallback rather than implying those client UIs support the missing operations.
+
+Screenshot commit: https://github.com/IIPatel/learn-mcp/commit/903b2fb5546b72d6cf9b4ef51416aa0061136142
+
+- Screenshot artifact: https://github.com/IIPatel/learn-mcp/actions/runs/46119408136/artifacts/15253196359
+- Inspector protocol evidence artifact: https://github.com/IIPatel/learn-mcp/actions/runs/46119408136/artifacts/15253032173
+
+Step 03 remains on its working branch. It has not been promoted to `main` or tagged `step-03-done` by this work.
