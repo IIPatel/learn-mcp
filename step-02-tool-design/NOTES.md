@@ -26,8 +26,8 @@ Each tool has a specific description and bounded input schema. Missing IDs retur
 
 | Check | Current status | Evidence / remaining action |
 |---|---|---|
-| TypeScript typecheck | Previously passed | Re-run after latest upstream synchronization. |
-| Wrangler dry-run/build | Previously passed | Re-run on the final synchronized branch. |
+| TypeScript typecheck | Passed | Step 02 CI job succeeded on commit `ed94b6e` (run [#15](https://github.com/IIPatel/learn-mcp/actions/runs/46102767771)). |
+| Wrangler dry-run/build | Passed | Step 02 CI bundle job succeeded in run #15. |
 | Deployment | Verified | Cloudflare reported the Worker version active at 100%. |
 | KV binding | Verified | Dedicated namespace `learn-mcp-step-02-notes` is attached as `NOTES`. |
 | Create → list → get | Not yet live-tested | Run the complete flow with a new note and verify returned IDs/content. |
