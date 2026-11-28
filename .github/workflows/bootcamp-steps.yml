@@ -26,6 +26,12 @@ jobs:
       - run: npm install --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      - name: Remote MCP Inspector — list tools
+        run: npx -y @modelcontextprotocol/inspector --cli https://learn-mcp-step-01.ipatel-me.workers.dev/mcp --method tools/list
+      - name: Remote MCP Inspector — greet
+        run: npx -y @modelcontextprotocol/inspector --cli https://learn-mcp-step-01.ipatel-me.workers.dev/mcp --method tools/call --tool-name greet --tool-arg name=Ibrahim
+      - name: Remote MCP Inspector — get_time
+        run: npx -y @modelcontextprotocol/inspector --cli https://learn-mcp-step-01.ipatel-me.workers.dev/mcp --method tools/call --tool-name get_time --tool-arg timezone=Asia/Karachi
       - name: Bundle exact Worker upload
         run: npx wrangler deploy --dry-run --outdir dist
       - uses: actions/upload-artifact@v4
