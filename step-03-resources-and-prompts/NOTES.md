@@ -65,3 +65,30 @@ Client screenshots and final live test results will be added after Claude and Ch
 - KV binding: NOTES
 - KV namespace: learn-mcp-step-03-notes
 - Existing Step 01 and Step 02 Workers and namespaces are not modified.
+
+
+## Live verification record — 2026-11-28
+
+GitHub Actions run: https://github.com/IIPatel/learn-mcp/actions/runs/46118470115
+
+Observed results from this run (do not interpret skipped steps as passes):
+
+- **Passed:** TypeScript typecheck.
+- **Passed:** all four Vitest tests.
+- **Passed:** Wrangler Worker bundle dry-run.
+- **Passed:** Cloudflare accepted the updated Worker upload for `learn-mcp-step-03`.
+- **Passed:** live `tools/list` returned the expected four note tools.
+- **Passed:** live `prompts/list` and `prompts/get`; the `summarize_notes` prompt was returned with the requested `weekly` tag instruction.
+- **Failed:** live resource smoke test expected a newly created note to appear in `resources/list`, but it did not. The run stopped at this assertion before checking `resources/templates/list`, `resources/read`, tag filtering, and cleanup.
+- **Skipped:** official MCP Inspector CLI checks and evidence upload, because the preceding live smoke-test step failed.
+
+The run therefore confirms deployment and prompt protocol behavior, but it does **not** yet establish successful live resource enumeration/read or a complete Inspector verification. Investigate and correct the resource-list behavior/test expectation, then rerun live verification.
+
+## Submission screenshot status
+
+The Panaversity checklist requires two committed image files in this folder:
+
+- `claude.png`: show a note attached as an MCP resource and a prompt being run in Claude, or use MCP Inspector as the documented fallback.
+- `chatgpt.png`: show the same two capabilities in ChatGPT, or use MCP Inspector as the documented fallback.
+
+The connected Claude and ChatGPT interfaces in this project expose the four note tools but do not expose MCP resource/prompt operations. Their tool-only interactions are not valid substitutes for the required resource attachment and prompt execution. No screenshot has yet been claimed or committed as satisfying this requirement. The CLI JSON protocol evidence, once generated successfully, is supplementary evidence and is not itself a screenshot.
