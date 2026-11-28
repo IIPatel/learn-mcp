@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - name: Bundle exact Worker upload
@@ -71,7 +71,7 @@ jobs:
           fi
       - name: Install dependencies
         working-directory: step-03-resources-and-prompts
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
       - name: Build Worker bundle
         working-directory: step-03-resources-and-prompts
         run: npx wrangler deploy --dry-run --outdir dist
