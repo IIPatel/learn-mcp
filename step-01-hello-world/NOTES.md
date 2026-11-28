@@ -31,9 +31,9 @@
 | Wrangler dry-run/build | Passed | Step 01 CI bundle job succeeded in run #15. |
 | Live deployment | Verified | Cloudflare deployment run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703) completed successfully; active deployment was verified at 100%. |
 | Live MCP Inspector calls | Not yet verified | Call both `greet` and `get_time` against the deployed endpoint. |
-| Claude client | Not yet verified | Connect the endpoint and invoke `greet`; save `claude.png`. |
-| ChatGPT client | Not yet verified | Connect the endpoint and invoke `greet`; save `chatgpt.png`. |
-| Submission hygiene | In progress | Keep secrets out; ensure both screenshots and the live URL are present before tagging. |
+| Claude client | Screenshot received; invocation not independently inspected | `claude.png` is committed under the official filename. Confirm the image visibly shows the model calling `greet` and displaying the result. |
+| ChatGPT client | Screenshot received; invocation not independently inspected | `chatgpt.png` is committed under the official filename. Confirm the image visibly shows the model calling `greet` and displaying the result. |
+| Submission hygiene | In progress | Live URL and both screenshots with exact official filenames are present. Confirm screenshot content, complete Inspector checks, then tag and submit. |
 
 ## Run and validate
 
@@ -82,10 +82,11 @@ These are evidence-based but provisional grades, not a claim that the step is co
 
 ## Client evidence
 
-- Claude screenshot: pending (`claude.png`).
-- ChatGPT screenshot: pending (`chatgpt.png`).
-- Both screenshots must show the model actually calling `greet` and displaying the tool result; a manually written greeting or a Cloudflare dashboard screenshot is not evidence of a client tool call.
-- Do not tag `step-01-done` until every pass/fail item in the submission checklist is satisfied.
+- Claude screenshot: received and committed as `claude.png`.
+- ChatGPT screenshot: received and committed as `chatgpt.png`.
+- The original uploaded files were renamed at the Git tree level; the image blobs were preserved byte-for-byte.
+- The repository listing confirms both exact filenames are present. Their visual contents have not yet been independently inspected in this workflow, so verify that each shows the model actually calling `greet` and displaying the tool result. A manually written greeting or a Cloudflare dashboard screenshot is not evidence of a client tool call.
+- Do not tag `step-01-done` until the screenshots are confirmed and every pass/fail item in the submission checklist is satisfied.
 
 ## Lessons to carry forward
 
