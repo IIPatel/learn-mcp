@@ -6,6 +6,7 @@ interface RpcResponse {
     isError?: boolean;
     content?: Array<{ type: string; text?: string }>;
     structuredContent?: Record<string, unknown>;
+    tools?: Array<{ name: string; description?: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }>;
   };
   error?: { code?: number; message: string };
 }
@@ -47,11 +48,7 @@ function callTool(name: string, args: Record<string, unknown>, id = 1) {
 describe("learn-mcp-step-02 tool design", () => {
   it("publishes four specific tools with safety annotations", async () => {
     const response = await rpc("tools/list");
-    const tools = (response.result?.structuredContent?.tools ?? []) as Array<{
-      name: string;
-      description?: string;
-      annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
-    }>;
+    const tools = response.result?.tools ?? [];
 
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "create_note",
