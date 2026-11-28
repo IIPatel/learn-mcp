@@ -1,18 +1,41 @@
 # Step 01: Hello World
 
-**Deployed MCP URL:** `https://learn-mcp-step-01.ipatel-me.workers.dev/mcp` (Cloudflare deployment verified; live MCP tool-call smoke test still pending).
+**Deployed MCP URL:** `https://learn-mcp-step-01.ipatel-me.workers.dev/mcp`
+
+**Done when:** the deployed `/mcp` endpoint exposes `greet` and `get_time`, both tools pass automated and live MCP-client checks, and the model demonstrably calls `greet` from Claude and ChatGPT with screenshots committed here as `claude.png` and `chatgpt.png`.
+
+## Four-part brief
+
+- **Outcome:** Deliver a minimal, stateless remote MCP server with two useful tools, deployed on Cloudflare Workers. Done means both tools work in the live server and both required client demonstrations are captured.
+- **Context:** Stockroom needs proof that customers can reach a remote MCP server from Claude and ChatGPT before investing in a larger product. Follow the bootcamp's Step 01 README, the repository's `AGENTS.md`, the MCP 2026-07-28 specification and Cloudflare's current `createMcpHandler` guidance.
+- **Format:** TypeScript Worker in this folder, served at `/mcp`; automated Workers Vitest tests; a live endpoint; this operational record; and the two client screenshots in this folder.
+- **Constraints:** Keep the handler at module scope but create a fresh MCP server per request. Do not retain request data in module state. No authentication or persistent storage is in scope. Never commit secrets. Keep the existing Etsy/ShineOn Workers untouched. ChatGPT/GitHub/Cloudflare integrations are the chosen coding workflow instead of the Claude Code/local-clone workflow described by the bootcamp.
 
 ## Implementation
 
 - TypeScript Worker using Cloudflare Agents SDK `createMcpHandler` and MCP SDK v2.
 - The handler is created once at module scope; `createServer()` constructs a fresh server for each request.
-- `greet` requires a non-empty name (1–100 characters).
-- `get_time` accepts an optional IANA timezone and defaults to UTC. Invalid timezone names return a tool error.
-- Stateless JSON response mode is enabled for simple remote-client interoperability.
+- `greet` requires a trimmed, non-empty name (1–100 characters).
+- `get_time` accepts an optional IANA timezone and defaults to UTC. Invalid timezone names return a useful tool error.
+- Stateless JSON response mode is enabled.
+- No per-request state is stored in module scope.
+
+## Pass/fail review contract
+
+| Check | Current status | Evidence / remaining action |
+|---|---|---|
+| TypeScript typecheck | Previously passed | Re-run on the final synchronized branch after the latest test change. |
+| Automated `greet` isolation | Implemented | Workers Vitest test sends 20 concurrent calls with distinct names; final CI run pending. |
+| Automated `get_time` success | Added | Tests `Asia/Karachi` response and ISO timestamp; final CI run pending. |
+| Automated invalid-timezone handling | Added | Test expects a tool error for an invalid IANA timezone; final CI run pending. |
+| Wrangler dry-run/build | Previously passed | Re-run on final branch. |
+| Live deployment | Verified | Cloudflare deployment run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703) completed successfully; active deployment was verified at 100%. |
+| Live MCP Inspector calls | Not yet verified | Call both `greet` and `get_time` against the deployed endpoint. |
+| Claude client | Not yet verified | Connect the endpoint and invoke `greet`; save `claude.png`. |
+| ChatGPT client | Not yet verified | Connect the endpoint and invoke `greet`; save `chatgpt.png`. |
+| Submission hygiene | In progress | Keep secrets out; ensure both screenshots and the live URL are present before tagging. |
 
 ## Run and validate
-
-Pull requests to the fork's `main` branch are validated by `.github/workflows/bootcamp-steps.yml` (Step 01 type-check and Workers Vitest concurrency test). The CI install uses npm's legacy peer resolver as a workaround for an npm Arborist crash observed on the GitHub-hosted runner; package versions remain explicitly declared.
 
 From this directory:
 
@@ -23,35 +46,49 @@ npm test
 npm run dev
 ```
 
-The local MCP endpoint is `http://localhost:8787/mcp`. Use the MCP Inspector with that URL and test both tools.
+The local MCP endpoint is `http://localhost:8787/mcp`. Use MCP Inspector against that URL and list/call both tools. After that, repeat the tool calls against the deployed URL and in the target AI clients.
 
-The Workers Vitest test sends 20 concurrent `tools/call` requests with distinct names and checks that each response contains its own name.
+The Workers Vitest suite covers:
+- 20 concurrent `greet` calls with distinct names, checking that responses do not leak or mix request data.
+- `get_time` with `Asia/Karachi`, checking the timezone label and ISO 8601 timestamp.
+- An invalid IANA timezone, checking that the tool returns a recoverable error.
 
-## Build artifact
+## Build and deployment
 
-The PR validation workflow builds and uploads `learn-mcp-step-01-bundle` and `learn-mcp-step-02-bundle`; each artifact contains the exact output directory produced by Wrangler's dry-run bundler.
+The fork's PR validation workflow runs Step 01 type-checking, tests and Wrangler dry-run. The CI install uses npm's legacy peer resolver as a workaround for an npm Arborist crash observed on the GitHub-hosted runner; package versions remain explicitly declared.
 
-The fork's `Build deployment artifacts — Steps 01–02` workflow runs the same validation checks, then executes `npx wrangler deploy --dry-run --outdir dist` and uploads the exact Wrangler bundle as a short-lived GitHub Actions artifact. The separate `.github/workflows/deploy-workers.yml` workflow deploys both Workers using the repository Actions secret `CLOUDFLARE_API_TOKEN`; the token is never committed or printed in logs.
-
-## Deploy
-
-Deployment completed by GitHub Actions run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703). Both validation jobs and both Wrangler deploy steps succeeded. Cloudflare reports the Wrangler version active at 100%.
+The separate `.github/workflows/deploy-workers.yml` workflow deploys both isolated Workers using the repository Actions secret `CLOUDFLARE_API_TOKEN`. The token is never committed or printed in logs. The last verified deployment was GitHub Actions run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703); the latest test change requires a fresh run before we treat the final branch as validated.
 
 ```bash
 npm run deploy
 ```
 
-The Worker is deployed on `workers.dev`; connect the URL above to an MCP client and test `greet` and `get_time`.
+## Quality review (ChatGPT review of the current code)
+
+| Area | Provisional score | Evidence and gap |
+|---|---:|---|
+| Correctness | 8.5/10 | Tool handlers and concurrency isolation are implemented. New automated coverage now includes both time-tool success and invalid input, but CI and live client calls are still pending. |
+| Security and isolation | 9.5/10 | No secrets or persistent user data; inputs are bounded; a fresh MCP server is constructed per request; no request-specific module state. Authentication is intentionally out of scope for Step 01. |
+| Clarity | 9.5/10 | Small server factory, descriptive tool schemas, explicit timezone failure handling and focused tests. |
+
+These are provisional evidence-based grades, not a claim that the step is complete. Correctness cannot be raised to the target until the final CI run and live tool calls pass. Step 01 is not one of the bootcamp's designated milestone steps requiring a second-AI review; this ChatGPT review is documented as the selected workflow adaptation, not represented as an independent second-AI review.
 
 ## Environment and security
 
-- No secrets are required for Step 01.
+- No secrets are required.
 - `.dev.vars.example` is a placeholder only; do not commit real `.dev.vars` files.
 - Worker name: `learn-mcp-step-01`.
 - Existing `etsy-mcp` and `shineon-mcp` Workers are out of scope and must not be modified.
 
 ## Client evidence
 
-- ChatGPT custom MCP connectivity is a supported target; end-to-end client connection and tool invocation remain to be tested.
-- Deployment trigger: a commit to either Step 01 or Step 02 directory on `bootcamp/steps-00-02` runs both validation jobs and deploys both isolated Workers.
-- Claude screenshot evidence remains pending; do not claim Claude testing until it has actually been performed.
+- Claude screenshot: pending (`claude.png`).
+- ChatGPT screenshot: pending (`chatgpt.png`).
+- Both screenshots must show the model actually calling `greet` and displaying the tool result; a manually written greeting or a Cloudflare dashboard screenshot is not evidence of a client tool call.
+- Do not tag `step-01-done` until every pass/fail item in the submission checklist is satisfied.
+
+## Lessons to carry forward
+
+- Verify both automated behaviour and actual client behaviour; a green deployment is not an end-to-end MCP test.
+- Keep deployment verification, protocol smoke tests and client screenshots as separate evidence.
+- Add tests for every exposed tool, including valid and invalid input paths, before calling a step complete.
