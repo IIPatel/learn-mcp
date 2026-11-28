@@ -24,11 +24,11 @@
 
 | Check | Current status | Evidence / remaining action |
 |---|---|---|
-| TypeScript typecheck | Previously passed | Re-run on the final synchronized branch after the latest test change. |
-| Automated `greet` isolation | Implemented | Workers Vitest test sends 20 concurrent calls with distinct names; final CI run pending. |
-| Automated `get_time` success | Added | Tests `Asia/Karachi` response and ISO timestamp; final CI run pending. |
-| Automated invalid-timezone handling | Added | Test expects a tool error for an invalid IANA timezone; final CI run pending. |
-| Wrangler dry-run/build | Previously passed | Re-run on final branch. |
+| TypeScript typecheck | Passed | Step 01 CI job succeeded on commit `ed94b6e` (run [#15](https://github.com/IIPatel/learn-mcp/actions/runs/46102767771)). |
+| Automated `greet` isolation | Passed | Workers Vitest test sends 20 concurrent calls with distinct names; run #14 and #15 passed. |
+| Automated `get_time` success | Passed | Test checks `Asia/Karachi` response and ISO 8601 timestamp; run #14 and #15 passed. |
+| Automated invalid-timezone handling | Passed | Test expects a tool error for an invalid IANA timezone; run #14 and #15 passed. |
+| Wrangler dry-run/build | Passed | Step 01 CI bundle job succeeded in run #15. |
 | Live deployment | Verified | Cloudflare deployment run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703) completed successfully; active deployment was verified at 100%. |
 | Live MCP Inspector calls | Not yet verified | Call both `greet` and `get_time` against the deployed endpoint. |
 | Claude client | Not yet verified | Connect the endpoint and invoke `greet`; save `claude.png`. |
@@ -57,7 +57,7 @@ The Workers Vitest suite covers:
 
 The fork's PR validation workflow runs Step 01 type-checking, tests and Wrangler dry-run. The CI install uses npm's legacy peer resolver as a workaround for an npm Arborist crash observed on the GitHub-hosted runner; package versions remain explicitly declared.
 
-The separate `.github/workflows/deploy-workers.yml` workflow deploys both isolated Workers using the repository Actions secret `CLOUDFLARE_API_TOKEN`. The token is never committed or printed in logs. The last verified deployment was GitHub Actions run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703); the latest test change requires a fresh run before we treat the final branch as validated.
+The separate `.github/workflows/deploy-workers.yml` workflow deploys both isolated Workers using the repository Actions secret `CLOUDFLARE_API_TOKEN`. The token is never committed or printed in logs. The code and test suite were validated after the latest upstream sync; notes-only changes followed. The last verified Worker deployment remains run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703).
 
 ```bash
 npm run deploy
@@ -67,11 +67,11 @@ npm run deploy
 
 | Area | Provisional score | Evidence and gap |
 |---|---:|---|
-| Correctness | 8.5/10 | Tool handlers and concurrency isolation are implemented. New automated coverage now includes both time-tool success and invalid input, but CI and live client calls are still pending. |
+| Correctness | 9.0/10 | Automated tests, typecheck and Wrangler bundle pass, including concurrency and both `get_time` paths. Live MCP Inspector and client invocations remain unverified. |
 | Security and isolation | 9.5/10 | No secrets or persistent user data; inputs are bounded; a fresh MCP server is constructed per request; no request-specific module state. Authentication is intentionally out of scope for Step 01. |
 | Clarity | 9.5/10 | Small server factory, descriptive tool schemas, explicit timezone failure handling and focused tests. |
 
-These are provisional evidence-based grades, not a claim that the step is complete. Correctness cannot be raised to the target until the final CI run and live tool calls pass. Step 01 is not one of the bootcamp's designated milestone steps requiring a second-AI review; this ChatGPT review is documented as the selected workflow adaptation, not represented as an independent second-AI review.
+These are evidence-based but provisional grades, not a claim that the step is complete. Correctness cannot reach the target until live tool calls and required client evidence are verified. Step 01 is not one of the bootcamp's designated milestone steps requiring a second-AI review; this ChatGPT review is documented as the selected workflow adaptation, not represented as an independent second-AI review.
 
 ## Environment and security
 
