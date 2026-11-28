@@ -24,16 +24,16 @@
 
 | Check | Current status | Evidence / remaining action |
 |---|---|---|
-| TypeScript typecheck | Passed | Step 01 CI job succeeded on commit `ed94b6e` (run [#15](https://github.com/IIPatel/learn-mcp/actions/runs/46102767771)). |
-| Automated `greet` isolation | Passed | Workers Vitest test sends 20 concurrent calls with distinct names; run #14 and #15 passed. |
-| Automated `get_time` success | Passed | Test checks `Asia/Karachi` response and ISO 8601 timestamp; run #14 and #15 passed. |
-| Automated invalid-timezone handling | Passed | Test expects a tool error for an invalid IANA timezone; run #14 and #15 passed. |
-| Wrangler dry-run/build | Passed | Step 01 CI bundle job succeeded in run #15. |
+| TypeScript typecheck | Passed | Step 01 CI job succeeded on commit `ed94b6e` (run [#15](https://github.com/IIPatel/learn-mcp/actions/runs/46102767771)); latest validation also passed in run [#24](https://github.com/IIPatel/learn-mcp/actions/runs/46107515069). |
+| Automated `greet` isolation | Passed | Workers Vitest test sends 20 concurrent calls with distinct names; run #15 and latest run #24 passed. |
+| Automated `get_time` success | Passed | Test checks `Asia/Karachi` response and ISO 8601 timestamp; run #15 and latest run #24 passed. |
+| Automated invalid-timezone handling | Passed | Test expects a tool error for an invalid IANA timezone; run #15 and latest run #24 passed. |
+| Wrangler dry-run/build | Passed | Step 01 CI bundle job succeeded in runs #15 and #24. |
 | Live deployment | Verified | Cloudflare deployment run [#2](https://github.com/IIPatel/learn-mcp/actions/runs/46043701703) completed successfully; active deployment was verified at 100%. |
-| Live MCP Inspector calls | Not yet verified | Call both `greet` and `get_time` against the deployed endpoint. |
-| Claude client | Screenshot received; invocation not independently inspected | `claude.png` is committed under the official filename. Confirm the image visibly shows the model calling `greet` and displaying the result. |
-| ChatGPT client | Screenshot received; invocation not independently inspected | `chatgpt.png` is committed under the official filename. Confirm the image visibly shows the model calling `greet` and displaying the result. |
-| Submission hygiene | In progress | Live URL and both screenshots with exact official filenames are present. Confirm screenshot content, complete Inspector checks, then tag and submit. |
+| Live MCP Inspector calls | Passed | GitHub Actions run [#24](https://github.com/IIPatel/learn-mcp/actions/runs/46107515069), Step 01 job: `tools/list` returned `greet` and `get_time`; live `greet` returned the expected greeting for Ibrahim; live `get_time` accepted `Asia/Karachi` and returned a timestamp. All three remote Inspector steps passed. |
+| Claude client | Verified | Inspected committed `claude.png`: it shows the prompt to use the connected MCP server, the `greet` tool invocation, and the returned greeting. |
+| ChatGPT client | Verified | Inspected committed `chatgpt.png`: it shows the custom MCP server being invoked and the returned greeting. |
+| Submission hygiene | Ready for finalization | Live URL, both visually verified client screenshots with exact official filenames, code, tests and notes are present in the fork. Create and push the immutable `step-01-done` tag after this notes commit. The bootcamp submission form is a one-time overall-fork submission and should be completed when the intended submission checkpoint is reached. |
 
 ## Run and validate
 
@@ -67,11 +67,11 @@ npm run deploy
 
 | Area | Provisional score | Evidence and gap |
 |---|---:|---|
-| Correctness | 9.0/10 | Automated tests, typecheck and Wrangler bundle pass, including concurrency and both `get_time` paths. Live MCP Inspector and client invocations remain unverified. |
+| Correctness | 9.5/10 | Automated tests, typecheck, Wrangler bundle, live MCP Inspector tool discovery and both live tool calls pass; Claude and ChatGPT client invocations are evidenced by inspected screenshots. |
 | Security and isolation | 9.5/10 | No secrets or persistent user data; inputs are bounded; a fresh MCP server is constructed per request; no request-specific module state. Authentication is intentionally out of scope for Step 01. |
 | Clarity | 9.5/10 | Small server factory, descriptive tool schemas, explicit timezone failure handling and focused tests. |
 
-These are evidence-based but provisional grades, not a claim that the step is complete. Correctness cannot reach the target until live tool calls and required client evidence are verified. Step 01 is not one of the bootcamp's designated milestone steps requiring a second-AI review; this ChatGPT review is documented as the selected workflow adaptation, not represented as an independent second-AI review.
+These are evidence-based review scores, not an official bootcamp grade. Step 01 is not one of the bootcamp's designated milestone steps requiring a second-AI review; this ChatGPT review is documented as the selected workflow adaptation, not represented as an independent second-AI review.
 
 ## Environment and security
 
@@ -82,11 +82,11 @@ These are evidence-based but provisional grades, not a claim that the step is co
 
 ## Client evidence
 
-- Claude screenshot: received and committed as `claude.png`.
-- ChatGPT screenshot: received and committed as `chatgpt.png`.
+- Claude screenshot: visually inspected and verified; committed as `claude.png`.
+- ChatGPT screenshot: visually inspected and verified; committed as `chatgpt.png`.
 - The original uploaded files were renamed at the Git tree level; the image blobs were preserved byte-for-byte.
-- The repository listing confirms both exact filenames are present. Their visual contents have not yet been independently inspected in this workflow, so verify that each shows the model actually calling `greet` and displaying the tool result. A manually written greeting or a Cloudflare dashboard screenshot is not evidence of a client tool call.
-- Do not tag `step-01-done` until the screenshots are confirmed and every pass/fail item in the submission checklist is satisfied.
+- Both image files were retrieved from the fork and visually inspected. Each shows the model using the connected MCP server to call `greet` and displaying the server's returned greeting; these are client-call evidence, not dashboard screenshots.
+- All technical and client-evidence checks in the Step 01 checklist are satisfied. The immutable `step-01-done` tag must point to the final commit containing these notes and all step files. The one-time overall submission form remains a final submission action, not a per-step build/test operation.
 
 ## Lessons to carry forward
 
