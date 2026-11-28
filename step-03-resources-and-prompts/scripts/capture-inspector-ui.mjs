@@ -19,9 +19,15 @@ try {
   url.searchParams.set("transport", "http");
   url.searchParams.set("autoConnect", token);
   await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
-  await page.getByRole("radio", { name: "Resources" }).waitFor();
+  async function selectTab(name) {
+    const radio = page.locator(`input[type="radio"][value="${name}"]`);
+    await radio.waitFor({ state: "attached" });
+    // Mantine keeps the native radio input visually hidden; click its
+    // associated visible label, as a real user would.
+    await page.locator("label").filter({ has: radio }).click();
+  }
   await page.getByText("learn-mcp-step-03", { exact: true }).first().waitFor();
-  await page.getByRole("radio", { name: "Resources" }).click();
+  await selectTab("Resources");
   await page.getByText("MCP Bootcamp Step 03", { exact: true }).first().click();
   await page.locator('[data-testid="resource-preview"]').waitFor();
   await page.getByText(resourceUri, { exact: true }).waitFor();
@@ -29,7 +35,7 @@ try {
   const resourceShot = "/tmp/step03-inspector-resource.png";
   await page.screenshot({ path: resourceShot, fullPage: false });
 
-  await page.getByRole("radio", { name: "Prompts" }).click();
+  await selectTab("Prompts");
   await page.getByText("summarize_notes", { exact: true }).first().click();
   await page.getByLabel("tag").fill("bootcamp");
   await page.getByRole("button", { name: "Get Prompt" }).click();
