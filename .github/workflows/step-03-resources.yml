@@ -49,7 +49,8 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     needs: validate
-    if: github.event_name != 'pull_request'
+    # A manual dispatch from any stale/other ref must never overwrite the Step 03 Worker.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/bootcamp/step-03-resources-and-prompts'
     env:
       CLOUDFLARE_ACCOUNT_ID: "b765580c3e9f4cf2487fd2f79ad1217e"
       MCP_URL: https://learn-mcp-step-03.ipatel-me.workers.dev/mcp
