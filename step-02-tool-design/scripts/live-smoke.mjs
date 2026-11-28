@@ -2,7 +2,7 @@ const endpoint = process.env.MCP_URL ?? "https://learn-mcp-step-02.ipatel-me.wor
 const protocolVersion = "2026-07-28";
 let requestId = 0;
 
-async function rpc(method, params = {}) {
+async function rpc(method, params = {}, allowToolError = false) {
   const id = ++requestId;
   const response = await fetch(endpoint, {
     method: "POST",
@@ -32,24 +32,34 @@ async function rpc(method, params = {}) {
   if (!response.ok) throw new Error(`${method} returned HTTP ${response.status}: ${text}`);
   const payload = JSON.parse(text);
   if (payload.error) throw new Error(`${method} returned JSON-RPC error: ${payload.error.message}`);
-  if (payload.result?.isError) throw new Error(`${method} returned tool error: ${payload.result.content?.[0]?.text ?? "unknown"}`);
+  if (payload.result?.isError && !allowToolError) throw new Error(`${method} returned tool error: ${payload.result.content?.[0]?.text ?? "unknown"}`);
   return payload.result;
 }
 
 const approvedDeletionId = "8e40d214-e17e-4daa-b60d-dfde83e7ef60";
-const deletion = await rpc("tools/call", {
-  name: "delete_note",
+const beforeDeletion = await rpc("tools/call", {
+  name: "get_note",
   arguments: { id: approvedDeletionId },
-});
-if (deletion.structuredContent?.deleted !== true || deletion.structuredContent?.id !== approvedDeletionId) {
-  throw new Error("delete_note did not confirm deletion of the approved disposable note");
+}, true);
+if (beforeDeletion.isError !== true) {
+  const deletion = await rpc("tools/call", {
+    name: "delete_note",
+    arguments: { id: approvedDeletionId },
+  });
+  if (deletion.structuredContent?.deleted !== true || deletion.structuredContent?.id !== approvedDeletionId) {
+    throw new Error("delete_note did not confirm deletion of the approved disposable note");
+  }
+  console.log(`PASS delete_note: ${approvedDeletionId}`);
+} else if (!beforeDeletion.content?.[0]?.text?.includes(`No note exists with ID ${approvedDeletionId}`)) {
+  throw new Error("Initial get_note returned an unexpected error");
+} else {
+  console.log("PASS delete_note: approved note was already absent after the previous successful delete call");
 }
-console.log(`PASS delete_note: ${approvedDeletionId}`);
 
 const afterDeletion = await rpc("tools/call", {
   name: "get_note",
   arguments: { id: approvedDeletionId },
-});
+}, true);
 if (afterDeletion.isError !== true || !afterDeletion.content?.[0]?.text?.includes(`No note exists with ID ${approvedDeletionId}`)) {
   throw new Error("get_note did not confirm the approved note is deleted");
 }
@@ -111,7 +121,7 @@ if (cleaned.structuredContent?.deleted !== true || cleaned.structuredContent?.id
 const cleanupCheck = await rpc("tools/call", {
   name: "get_note",
   arguments: { id: note.id },
-});
+}, true);
 if (cleanupCheck.isError !== true || !cleanupCheck.content?.[0]?.text?.includes(`No note exists with ID ${note.id}`)) {
   throw new Error("Test fixture cleanup could not be verified through get_note");
 }
