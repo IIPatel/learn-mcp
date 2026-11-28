@@ -26,14 +26,14 @@ Each tool has a specific description and bounded input schema. Missing IDs retur
 
 | Check | Current status | Evidence / remaining action |
 |---|---|---|
-| TypeScript typecheck | Passed | Step 02 CI job succeeded on commit `ed94b6e` (run [#15](https://github.com/IIPatel/learn-mcp/actions/runs/46102767771)). |
-| Wrangler dry-run/build | Passed | Step 02 CI bundle job succeeded in run #15. |
+| TypeScript typecheck | Passed | Latest Step 02 CI run succeeded on commit `1341992` (run [#32](https://github.com/IIPatel/learn-mcp/actions/runs/46111080965)). |
+| Wrangler dry-run/build | Passed | Latest Step 02 CI run completed the Wrangler bundle successfully (run [#32](https://github.com/IIPatel/learn-mcp/actions/runs/46111080965)). |
 | Deployment | Verified | Cloudflare reported the Worker version active at 100%. |
 | KV binding | Verified | Dedicated namespace `learn-mcp-step-02-notes` is attached as `NOTES`. |
-| Create → list → get | Not yet live-tested | Run the complete flow with a new note and verify returned IDs/content. |
-| Missing-note and invalid-UUID handling | Code implemented; live test pending | Exercise missing UUID and malformed UUID cases in Inspector/client. |
-| Delete confirmation | Client-side safety requirement | Ask for explicit user confirmation before calling `delete_note`; do not test destructive deletion without it. |
-| Client interoperability | Not yet verified | Connect and exercise the server in ChatGPT; capture client evidence if required by this step's checklist. |
+| Create → list → get | Passed | Live deployed smoke test verified structured create result, list visibility and exact retrieved content in run [#32](https://github.com/IIPatel/learn-mcp/actions/runs/46111080965). Disposable test note ID: `8e40d214-e17e-4daa-b60d-dfde83e7ef60`. |
+| Missing-note and invalid-UUID handling | Passed in automated tests | Valid-but-missing UUID returns a recoverable tool error; malformed UUID and empty title are rejected at the schema boundary. Four Step 02 tests passed in run #32. |
+| Delete confirmation | Pending explicit approval | Disposable live smoke note is retained. Obtain explicit approval before calling `delete_note`, then verify a subsequent `get_note` returns a not-found tool error. |
+| Client interoperability | Pending | Exercise tool selection in ChatGPT and Claude, then commit `chatgpt.png` and `claude.png` showing the model selecting the appropriate notes tools. |
 
 ## Cloudflare KV
 
@@ -64,7 +64,7 @@ The local MCP endpoint is `http://localhost:8787/mcp`. Test create → list → 
 | Security and isolation | 8.5/10 | Dedicated KV namespace, UUID validation, bounded text inputs and destructive annotation are present. Authentication/tenant isolation are intentionally introduced in later steps; this exercise must not be presented as production multi-tenant storage. |
 | Clarity | 9.0/10 | Tool names and descriptions are specific, and `bad-tool-design.md` contrasts the design with an intentionally ambiguous tool. Automated tests and a pagination strategy would improve maintainability as data grows. |
 
-These are provisional scores. Do not claim Step 02 is fully complete until the checks above are run and any findings are resolved or explicitly recorded.
+These scores remain provisional. The automated and deployed read/write checks now pass. Do not claim Step 02 is fully complete until the disposable-note deletion is explicitly approved and verified, and ChatGPT/Claude tool-selection evidence is captured.
 
 ## Design comparison
 
