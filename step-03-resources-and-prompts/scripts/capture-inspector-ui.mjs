@@ -42,7 +42,7 @@ try {
   await page.getByLabel("tag").fill("bootcamp");
   await page.getByRole("button", { name: "Get Prompt" }).click();
   await page.locator('[data-testid="prompt-messages"]').waitFor();
-  await page.getByText('Only include notes tagged "bootcamp".', { exact: true }).waitFor();
+  await page.getByText('Only include notes whose exact tag equals this JSON-encoded literal: "bootcamp".', { exact: true }).waitFor();
   const promptShot = "/tmp/step03-inspector-prompt.png";
   await page.screenshot({ path: promptShot, fullPage: false });
 
