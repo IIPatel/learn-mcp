@@ -184,7 +184,7 @@ function createServer(): McpServer {
 }
 
 // Keep one handler instance so list-change notifications can reach its open streams.
-const handler = createMcpHandler(createServer, { responseMode: "json" });
+const handler = createMcpHandler(createServer, { responseMode: "auto" });
 
 export default {
   fetch(request: Request, workerEnv: unknown, ctx: ExecutionContext): Promise<Response> {
