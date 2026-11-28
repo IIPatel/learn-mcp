@@ -28,7 +28,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - name: Install dependencies
+        run: |
+          npm cache clean --force
+          npm install --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - name: Bundle exact Worker upload
@@ -62,7 +65,7 @@ jobs:
           fi
       - name: Install dependencies
         working-directory: step-03-resources-and-prompts
-        run: npm install --no-audit --no-fund
+        run: npm install --legacy-peer-deps --no-audit --no-fund
       - name: Deploy isolated Step 03 Worker
         working-directory: step-03-resources-and-prompts
         run: npx wrangler deploy
