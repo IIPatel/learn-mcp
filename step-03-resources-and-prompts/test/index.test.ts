@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
@@ -57,36 +58,63 @@ describe("learn-mcp-step-03 resources and prompts", () => {
     expect(tools.find((tool) => tool.name === "delete_note")?.annotations?.destructiveHint).toBe(true);
   });
 
-  it("lists and reads notes as resources through a URI template", async () => {
+  it("normalizes and de-duplicates tags and lists/reads notes as resources", async () => {
     const title = `Resource test ${crypto.randomUUID()}`;
-    const created = await callTool("create_note", { title, body: "Resource body", tags: ["weekly", "sales"] }, 2);
-    const note = created.result?.structuredContent?.note as { id: string };
+    const created = await callTool("create_note", { title, body: "Resource body", tags: [" Weekly ", "weekly", "SALES"] }, 2);
+    const note = created.result?.structuredContent?.note as { id: string; tags: string[] };
     expect(note.id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(note.tags).toEqual(["weekly", "sales"]);
 
-    const listed = await rpc("resources/list", {}, 3);
-    expect(listed.result?.resources?.some((resource) => resource.uri === `note://${note.id}`)).toBe(true);
+    try {
+      const listed = await rpc("resources/list", {}, 3);
+      expect(listed.result?.resources?.some((resource) => resource.uri === `note://${note.id}`)).toBe(true);
 
-    const templates = await rpc("resources/templates/list", {}, 4);
-    expect(templates.result?.resourceTemplates?.some((template) => template.uriTemplate === "note://{id}")).toBe(true);
+      const templates = await rpc("resources/templates/list", {}, 4);
+      expect(templates.result?.resourceTemplates?.some((template) => template.uriTemplate === "note://{id}")).toBe(true);
 
-    const read = await rpc("resources/read", { uri: `note://${note.id}` }, 5);
-    expect(read.result?.contents?.[0]?.text).toContain("# " + title);
-    expect(read.result?.contents?.[0]?.text).toContain("Resource body");
+      const read = await rpc("resources/read", { uri: `note://${note.id}` }, 5);
+      expect(read.result?.contents?.[0]?.text).toContain("# " + title);
+      expect(read.result?.contents?.[0]?.text).toContain("Resource body");
 
-    const filtered = await callTool("list_notes", { limit: 100, tag: "weekly" }, 6);
-    const notes = filtered.result?.structuredContent?.notes as Array<{ id: string }>;
-    expect(notes.some((item) => item.id === note.id)).toBe(true);
+      const filtered = await callTool("list_notes", { limit: 100, tag: "WEEKLY" }, 6);
+      const notes = filtered.result?.structuredContent?.notes as Array<{ id: string }>;
+      expect(notes.some((item) => item.id === note.id)).toBe(true);
+    } finally {
+      await callTool("delete_note", { id: note.id }, 7);
+    }
+  });
 
-    await callTool("delete_note", { id: note.id }, 7);
+  it("keeps Step 02 records without a tags field readable as untagged resources", async () => {
+    const id = crypto.randomUUID();
+    const createdAt = "2026-11-28T00:00:00.000Z";
+    await env.NOTES.put(`note:${id}`, JSON.stringify({
+      id,
+      title: "Legacy Step 02 note",
+      body: "This record predates optional tags.",
+      createdAt,
+      updatedAt: createdAt,
+    }));
+
+    try {
+      const read = await rpc("resources/read", { uri: `note://${id}` }, 8);
+      expect(read.result?.contents?.[0]?.text).toContain("Legacy Step 02 note");
+      expect(read.result?.contents?.[0]?.text).toContain("Tags: none");
+
+      const listed = await callTool("list_notes", { limit: 100 }, 9);
+      const notes = listed.result?.structuredContent?.notes as Array<{ id: string; tags?: string[] }>;
+      expect(notes.find((item) => item.id === id)?.tags).toBeUndefined();
+    } finally {
+      await env.NOTES.delete(`note:${id}`);
+    }
   });
 
   it("lists and gets summarize_notes with an optional tag argument", async () => {
-    const listed = await rpc("prompts/list", {}, 8);
+    const listed = await rpc("prompts/list", {}, 10);
     const prompt = listed.result?.prompts?.find((item) => item.name === "summarize_notes");
     expect(prompt).toBeDefined();
     expect(prompt?.arguments?.find((arg) => arg.name === "tag")?.required).toBe(false);
 
-    const result = await rpc("prompts/get", { name: "summarize_notes", arguments: { tag: "weekly" } }, 9);
+    const result = await rpc("prompts/get", { name: "summarize_notes", arguments: { tag: "weekly" } }, 11);
     expect(result.result?.messages?.[0]?.content.text).toContain('Only include notes tagged "weekly"');
     expect(result.result?.messages?.[0]?.content.text).toContain("list_notes");
     expect(result.error).toBeUndefined();
@@ -94,7 +122,7 @@ describe("learn-mcp-step-03 resources and prompts", () => {
 
   it("returns a recoverable not-found error for a missing note", async () => {
     const id = "00000000-0000-4000-8000-000000000000";
-    const result = await callTool("get_note", { id }, 10);
+    const result = await callTool("get_note", { id }, 12);
     expect(result.result?.isError).toBe(true);
     expect(result.result?.content?.[0]?.text).toContain(`No note exists with ID ${id}`);
   });
