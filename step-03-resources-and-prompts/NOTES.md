@@ -2,7 +2,7 @@
 
 # Step 03: Resources and Prompts
 
-**Status:** Implemented and live-verified on the Step 03 working branch. Not yet promoted to fork `main`, tagged `step-03-done`, or submitted.
+**Status:** Implemented, reviewed and live-verified on the Step 03 working branch. The user has explicitly authorized a single-step, Step-03-folder-only promotion to fork `main`; the completion tag is created only after the promotion commit is verified.
 
 **Method:** This record follows the [Panaversity AI Method](../docs/panaversity-ai-method.md): define the problem, document the environment, state the four-part brief, record review/iteration and evidence, then leave final approval and promotion explicit.
 
@@ -52,13 +52,13 @@ The bootcamp's standard instructions describe Claude Code in a local clone, with
 - Live endpoint: `https://learn-mcp-step-03.ipatel-me.workers.dev/mcp`.
 - Storage: dedicated Cloudflare KV namespace `learn-mcp-step-03-notes`, bound as `NOTES`.
 - The Step 01 and Step 02 Workers and KV namespaces remain separate and were not intentionally modified by Step 03.
-- Repository writes were authorized by the user. Changes were made on the Step 03 working branch; no promotion to `main`, final tag, or upstream pull request was made.
+- Repository writes were authorized by the user. Implementation and remediation commits remain on the Step 03 working branch until the separately authorized subtree-only promotion. PR #1 and review-only PR #3 are not to be merged.
 - No secret values are documented in this file or intentionally added to source. Deployment credentials are supplied to GitHub Actions as a repository secret, not stored in source; the complete final diff still needs a human secret-hygiene review before promotion.
 - User test data is used; no real customer records are in scope.
 
 ### Human-in-the-loop boundary
 
-The user authorized repository writes and asked for the technical work to be performed through GitHub. The automation created commits on the working branch. The user has not yet approved promotion to `main` or the `step-03-done` tag. A commit is not the same as final human acceptance or release.
+The user authorized repository writes and the technical work through GitHub. The user has now explicitly authorized one subtree-only promotion commit to `main`. The completion tag is a separate operation performed only after verifying the promotion commit. A commit is not the same as bootcamp submission.
 
 ## 3. Four-part brief
 
@@ -169,7 +169,7 @@ The local MCP endpoint is `http://localhost:8787/mcp`. The deployed smoke test i
 | Official Inspector web UI | **Passed** | Browser selected/read the note and selected/ran `summarize_notes` with `tag=bootcamp` |
 | Required screenshot files | **Committed** | Exact `claude.png` and `chatgpt.png` paths exist on this branch; details below |
 
-**Final run record:** [GitHub Actions run 46128915524](https://github.com/IIPatel/learn-mcp/actions/runs/46128915524), successful against code commit `6ecd60af70d1ee8371c18184a1fc1c7763533526`.
+**Latest full final run:** [GitHub Actions run 46138716783](https://github.com/IIPatel/learn-mcp/actions/runs/46138716783), successful against branch head `621b989ce66cdb4e81da49e5cf7f4d61686f1ece`. It used `npm ci`, passed typecheck/tests/bundle, deployed the Worker, passed live resource/prompt/tag/cleanup smoke checks, passed official Inspector CLI/UI checks, and uploaded screenshot/protocol evidence artifacts.
 
 ### Consistency issue found and resolved
 
@@ -226,13 +226,13 @@ These were evidence-driven implementation/test and security corrections. The fin
 
 ### Independent review
 
-A separate Codex review was requested on fork-internal PR [#3](https://github.com/IIPatel/learn-mcp/pull/3), against code commit `6ecd60af70d1ee8371c18184a1fc1c7763533526`. At this NOTES revision, GitHub's Codex review bot reports **running**; no completed findings or clean-review result has been returned. The reviewer was explicitly asked to ignore the self-review scores in this file. Do not mark the independent review complete until Codex posts its result and any valid findings are addressed. PR #3 is for review only and must not be merged.
+A separate Codex review was requested on fork-internal PR [#3](https://github.com/IIPatel/learn-mcp/pull/3). It returned two P2 findings: (1) guard manual deployment so a stale/other ref cannot overwrite the Step 03 Worker; (2) pin direct dependencies and commit a reproducible lockfile. Both findings have been addressed on the working branch. The deployment job now requires `github.ref == 'refs/heads/bootcamp/step-03-resources-and-prompts'`; direct dependencies are exact-pinned and `package-lock.json` is committed; validation and deployment use `npm ci --legacy-peer-deps`. The Codex connector then reported its usage limit, so an independent post-fix Codex re-review was not available. The fixes were verified through GitHub Actions, not represented as a second-AI clean review. PR #3 remains review-only and must not be merged.
 
 ### What could not be verified
 
 - The book lessons in the Step 03 README were not independently confirmed as studied by the learner.
 - A human owner review/acceptance of the final branch diff has not been recorded.
-- The Codex independent review is still running; its final result is not yet available.
+- A post-remediation independent Codex re-review could not be obtained because the Codex connector reported its usage limit. The two returned findings were addressed and the resulting branch passed the full GitHub Actions pipeline.
 - Claude and ChatGPT's current connected interfaces do not expose resource/prompt operations in this integration, so their UI behavior for those primitives cannot be demonstrated here; the documented Inspector fallback was used.
 - The final human decision to promote/tag/submit remains outstanding.
 
@@ -273,12 +273,37 @@ A separate Codex review was requested on fork-internal PR [#3](https://github.co
 | ChatGPT behavior recorded if resource/prompt UI unsupported | Recorded above; tools exposed, resource/prompt primitives not exposed |
 | Exact screenshot filenames | Both committed; Inspector fallback disclosed |
 | NOTES starts with live URL | Satisfied |
-| `step-03-done` tag pushed | **Not done — requires final approval and promotion** |
+| `step-03-done` tag pushed | **Create only after verifying the single-step promotion commit** |
 | One-time bootcamp submission form updated | **Not done — wait until intended submission checkpoint** |
 
 ### Final decision boundary
 
-This branch contains implementation and technical evidence, but the step is not declared fully finalized under the Panaversity method. Before tagging, the user should review the complete diff, wait for the Codex review to finish and address any valid findings, accept the disclosed client/UI fallback and no-auth/no-tenant-isolation scope boundary, and explicitly authorize promotion to fork `main`. Only then should the immutable `step-03-done` tag be created and the one-time submission form updated.
+The user has explicitly authorized promotion. Technical acceptance is supported by the successful full pipeline on the latest branch head, including clean `npm ci`, typecheck, tests, Worker bundle, live deployment/protocol smoke checks and official Inspector verification. The two Codex P2 findings were fixed; a second Codex review was unavailable due to its usage limit and is not claimed. The remaining action is a single commit containing only `step-03-resources-and-prompts/`, parented directly to the current fork `main`—not a PR merge. Verify that commit, create the immutable `step-03-done` tag at that exact commit, and leave PR #1 and PR #3 unmerged. The one-time bootcamp submission form remains a separate, not-yet-completed action.
+
+
+## 12. Final review remediation and reproducibility
+
+The independent review identified two actionable P2 issues. Their remediations are recorded here so the branch does not imply that an unavailable second-AI re-review took place.
+
+| Review finding | Remediation | Verification |
+|---|---|---|
+| A manually dispatched workflow from another/stale ref could deploy to the Step 03 Worker | The deploy job condition now requires both a non-PR event and `github.ref == 'refs/heads/bootcamp/step-03-resources-and-prompts'` | Workflow source on the final branch; normal push deployment passed |
+| Ranged direct dependencies and no lockfile made installs non-reproducible | Direct dependencies are exact-pinned in `package.json`; committed `package-lock.json` records the resolved graph; validation/deployment use `npm ci --legacy-peer-deps` | Bootstrap run [#46138633640](https://github.com/IIPatel/learn-mcp/actions/runs/46138633640) passed clean install, typecheck, tests and bundle; full final run [#46138716783](https://github.com/IIPatel/learn-mcp/actions/runs/46138716783) passed both `npm ci` paths and the complete live deployment/protocol pipeline |
+
+Exact direct dependency pins at the final verified run:
+
+- `@modelcontextprotocol/server`: `2.4.0`
+- `agents`: `0.34.1`
+- `zod`: `4.6.7`
+- `@cloudflare/vitest-plugin`: `1.10.0`
+- `@types/node`: `26.6.11`
+- `typescript`: `7.0.2`
+- `vitest`: `4.1.12`
+- `wrangler`: `4.169.0`
+
+The one-time lockfile bootstrap workflow was removed after it generated and verified the lockfile. The retained Step 03 workflow contains the branch guard and uses `npm ci` for both validation and deployment; the optional Inspector UI packages are installed without modifying the committed lockfile.
+
+Codex returned the two P2 findings, but a second independent review after remediation could not be run because the Codex connector reported its usage limit. Do not describe the branch as having a post-fix Codex clean review. The remediations are instead supported by the exact workflow checks and successful live verification above.
 
 ## References
 
