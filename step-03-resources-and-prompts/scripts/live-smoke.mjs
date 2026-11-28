@@ -53,8 +53,20 @@ const created = await rpc("tools/call", { name: "create_note", arguments: { titl
 const note = created.structuredContent?.note;
 if (!note?.id) throw new Error("create_note did not return an ID");
 try {
-  const listed = await rpc("resources/list");
-  if (!(listed.resources ?? []).some((resource) => resource.uri === `note://${note.id}`)) throw new Error("Created note absent from resources/list");
+  // Workers KV is eventually consistent: a newly written key may take up to
+  // 60 seconds to appear in list() from another edge location. Poll the actual
+  // MCP resource operation rather than treating a transient empty list as a
+  // server registration failure.
+  const expectedUri = `note://${note.id}`;
+  let listed;
+  let visible = false;
+  const visibilityDeadline = Date.now() + 70_000;
+  do {
+    listed = await rpc("resources/list");
+    visible = (listed.resources ?? []).some((resource) => resource.uri === expectedUri);
+    if (!visible) await new Promise((resolve) => setTimeout(resolve, 5_000));
+  } while (!visible && Date.now() < visibilityDeadline);
+  if (!visible) throw new Error(`Created note ${expectedUri} did not become visible in resources/list within 70 seconds`);
   const templates = await rpc("resources/templates/list");
   if (!(templates.resourceTemplates ?? []).some((template) => template.uriTemplate === "note://{id}")) throw new Error("note://{id} template missing");
   const read = await rpc("resources/read", { uri: `note://${note.id}` });
