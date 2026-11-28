@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local-only development if this step later needs secrets.
+# Step 01 has no secrets or environment variables.
