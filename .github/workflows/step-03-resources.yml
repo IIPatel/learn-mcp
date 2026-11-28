@@ -55,6 +55,8 @@ jobs:
       MCP_URL: https://learn-mcp-step-03.ipatel-me.workers.dev/mcp
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -136,6 +138,8 @@ jobs:
             node scripts/capture-inspector-ui.mjs
           fi
       - name: Commit required screenshot files to the bootcamp branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -144,7 +148,7 @@ jobs:
             echo "Screenshot files are already current; no commit is needed."
           else
             git commit -m "docs(step-03): refresh official MCP Inspector screenshot evidence"
-            git push origin HEAD:bootcamp/step-03-resources-and-prompts
+            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:bootcamp/step-03-resources-and-prompts
           fi
       - name: Upload MCP Inspector screenshots
         uses: actions/upload-artifact@v4
