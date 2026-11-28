@@ -1,0 +1,77 @@
+name: Step 03 — Bootstrap reproducible dependencies
+
+on:
+  push:
+    branches: ["bootcamp/step-03-resources-and-prompts"]
+    paths:
+      - "step-03-resources-and-prompts/package.json"
+      - ".github/workflows/step-03-lockfile-bootstrap.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile:
+    name: Resolve and pin Step 03 dependencies
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-03-resources-and-prompts
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Skip when lockfile already exists
+        id: guard
+        run: |
+          if [ -f package-lock.json ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "A lockfile already exists; bootstrap is complete."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Resolve dependency graph
+        if: steps.guard.outputs.needed == 'true'
+        run: npm install --package-lock-only --legacy-peer-deps --no-audit --no-fund
+      - name: Pin direct dependencies to resolved exact versions
+        if: steps.guard.outputs.needed == 'true'
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          for (const group of ['dependencies', 'devDependencies']) {
+            for (const name of Object.keys(pkg[group] ?? {})) {
+              const resolved = lock.packages?.[`node_modules/${name}`]?.version;
+              if (!resolved) throw new Error(`No resolved lockfile version for direct dependency: ${name}`);
+              pkg[group][name] = resolved;
+            }
+          }
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          NODE
+          npm install --package-lock-only --legacy-peer-deps --no-audit --no-fund
+      - name: Verify clean reproducible install
+        if: steps.guard.outputs.needed == 'true'
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Verify typecheck, tests and Worker bundle
+        if: steps.guard.outputs.needed == 'true'
+        run: |
+          npm run typecheck
+          npm test
+          npx wrangler deploy --dry-run --outdir dist
+      - name: Commit exact pins and lockfile
+        if: steps.guard.outputs.needed == 'true'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add step-03-resources-and-prompts/package.json step-03-resources-and-prompts/package-lock.json
+          git commit -m "build(step-03): pin dependencies and add npm lockfile"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:bootcamp/step-03-resources-and-prompts
