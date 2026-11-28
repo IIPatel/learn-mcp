@@ -51,7 +51,6 @@ jobs:
     needs: validate
     if: github.event_name != 'pull_request'
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: "b765580c3e9f4cf2487fd2f79ad1217e"
       MCP_URL: https://learn-mcp-step-03.ipatel-me.workers.dev/mcp
     steps:
@@ -60,6 +59,8 @@ jobs:
         with:
           node-version: 22
       - name: Verify deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Add the CLOUDFLARE_API_TOKEN Actions secret before running this workflow."
@@ -73,6 +74,8 @@ jobs:
         run: npx wrangler deploy --dry-run --outdir dist
       - name: Upload Worker directly through the Cloudflare API
         working-directory: step-03-resources-and-prompts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           cat > metadata.json <<'JSON'
           {
