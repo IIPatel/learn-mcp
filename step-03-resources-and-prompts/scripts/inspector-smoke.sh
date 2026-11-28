@@ -8,7 +8,8 @@ set -euo pipefail
 mkdir -p inspector-evidence
 cd inspector-evidence
 
-INSPECTOR=(npx --yes @modelcontextprotocol/inspector@latest --cli "$MCP_URL" --transport http --format json)
+# Pin the Inspector CLI to the same known version used by the UI capture workflow.
+INSPECTOR=(npx --yes @modelcontextprotocol/inspector@2.17.0 --cli "$MCP_URL" --transport http --format json)
 
 "${INSPECTOR[@]}" --method resources/list > resources-list.json
 jq -e --arg uri "$NOTE_URI" '.result.resources[]? | select(.uri == $uri)' resources-list.json >/dev/null
