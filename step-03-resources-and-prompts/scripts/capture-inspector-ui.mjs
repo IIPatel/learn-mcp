@@ -22,9 +22,11 @@ try {
   async function selectTab(name) {
     const radio = page.locator(`input[type="radio"][value="${name}"]`);
     await radio.waitFor({ state: "attached" });
-    // Mantine keeps the native radio input visually hidden; click its
-    // associated visible label, as a real user would.
-    await page.locator("label").filter({ has: radio }).click();
+    // Mantine renders the native radio input and its visible label as
+    // siblings. Resolve the label through the input's real HTML id/for link.
+    const inputId = await radio.getAttribute("id");
+    if (!inputId) throw new Error(`Inspector tab ${name} has no associated input id`);
+    await page.locator(`label[for="${inputId}"]`).click();
   }
   await page.getByText("learn-mcp-step-03", { exact: true }).first().waitFor();
   await selectTab("Resources");
