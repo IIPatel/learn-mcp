@@ -29,9 +29,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: |
-          npm cache clean --force
-          npm install --legacy-peer-deps --no-audit --no-fund
+        run: npm install --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - name: Bundle exact Worker upload
@@ -66,9 +64,32 @@ jobs:
       - name: Install dependencies
         working-directory: step-03-resources-and-prompts
         run: npm install --legacy-peer-deps --no-audit --no-fund
-      - name: Deploy isolated Step 03 Worker
+      - name: Build Worker bundle
         working-directory: step-03-resources-and-prompts
-        run: npx wrangler deploy
+        run: npx wrangler deploy --dry-run --outdir dist
+      - name: Upload Worker directly through the Cloudflare API
+        working-directory: step-03-resources-and-prompts
+        run: |
+          cat > metadata.json <<'JSON'
+          {
+            "main_module": "index.js",
+            "compatibility_date": "2026-11-27",
+            "compatibility_flags": ["nodejs_compat"],
+            "bindings": [
+              {
+                "type": "kv_namespace",
+                "name": "NOTES",
+                "namespace_id": "d0a149f22e5a4d1ca6ad2a68e3832f16"
+              }
+            ]
+          }
+          JSON
+          curl --fail-with-body --silent --show-error \
+            -X PUT \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -F "metadata=@metadata.json;type=application/json" \
+            -F "index.js=@dist/index.js;type=application/javascript+module" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/learn-mcp-step-03"
       - name: Verify live resources, prompts, tags and cleanup
         working-directory: step-03-resources-and-prompts
         run: npm run test:remote
