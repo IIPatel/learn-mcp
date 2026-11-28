@@ -12,6 +12,8 @@ async function rpc(method, params = {}, allowToolError = false) {
       "MCP-Protocol-Version": protocolVersion,
       "Mcp-Method": method,
       ...(method === "tools/call" && typeof params.name === "string" ? { "Mcp-Name": params.name } : {}),
+      ...(method === "prompts/get" && typeof params.name === "string" ? { "Mcp-Name": params.name } : {}),
+      ...(method === "resources/read" && typeof params.uri === "string" ? { "Mcp-Name": params.uri } : {}),
     },
     body: JSON.stringify({
       jsonrpc: "2.0", id, method,
