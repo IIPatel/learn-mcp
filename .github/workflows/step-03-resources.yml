@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -99,6 +99,46 @@ jobs:
           NOTE_URI: note://959dda85-7433-4db5-aabd-8a86f65516f5
           NOTE_TAG: bootcamp
         run: bash scripts/inspector-smoke.sh
+      - name: Install official Inspector UI and browser capture dependencies
+        working-directory: step-03-resources-and-prompts
+        run: |
+          npm install --no-save --legacy-peer-deps @modelcontextprotocol/inspector@2.17.0 playwright sharp
+          npx playwright install --with-deps chromium
+      - name: Start official MCP Inspector web UI
+        run: |
+          nohup env HOST=127.0.0.1 CLIENT_PORT=6274 MCP_INSPECTOR_API_TOKEN=step03-ci-inspector-token MCP_AUTO_OPEN_ENABLED=false npx --yes @modelcontextprotocol/inspector@2.17.0 --web > /tmp/mcp-inspector.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:6274/healthz >/dev/null; then
+              echo "Official MCP Inspector web UI is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/mcp-inspector.log
+          echo "::error::MCP Inspector web UI did not become ready."
+          exit 1
+      - name: Capture genuine Inspector resource and prompt UI evidence
+        working-directory: step-03-resources-and-prompts
+        env:
+          MCP_URL: https://learn-mcp-step-03.ipatel-me.workers.dev/mcp
+          INSPECTOR_API_TOKEN: step03-ci-inspector-token
+        run: node scripts/capture-inspector-ui.mjs
+      - name: Commit required screenshot files to the bootcamp branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add step-03-resources-and-prompts/claude.png step-03-resources-and-prompts/chatgpt.png
+          git commit -m "docs(step-03): add official MCP Inspector screenshot evidence"
+          git push origin HEAD:bootcamp/step-03-resources-and-prompts
+      - name: Upload MCP Inspector screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-03-mcp-inspector-screenshots
+          path: |
+            step-03-resources-and-prompts/claude.png
+            step-03-resources-and-prompts/chatgpt.png
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload MCP Inspector protocol evidence
         uses: actions/upload-artifact@v4
         with:
