@@ -106,3 +106,5 @@ jobs:
           path: step-03-resources-and-prompts/inspector-evidence/
           if-no-files-found: error
           retention-days: 30
+
+# CI also runs the official MCP Inspector CLI against deployed resource and prompt endpoints.
