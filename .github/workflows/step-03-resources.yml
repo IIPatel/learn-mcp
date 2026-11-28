@@ -128,8 +128,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add step-03-resources-and-prompts/claude.png step-03-resources-and-prompts/chatgpt.png
-          git commit -m "docs(step-03): add official MCP Inspector screenshot evidence"
-          git push origin HEAD:bootcamp/step-03-resources-and-prompts
+          if git diff --cached --quiet; then
+            echo "Screenshot files are already current; no commit is needed."
+          else
+            git commit -m "docs(step-03): refresh official MCP Inspector screenshot evidence"
+            git push origin HEAD:bootcamp/step-03-resources-and-prompts
+          fi
       - name: Upload MCP Inspector screenshots
         uses: actions/upload-artifact@v4
         with:
