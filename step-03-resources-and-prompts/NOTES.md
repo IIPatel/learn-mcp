@@ -96,7 +96,7 @@ The Inspector CLI JSON responses are also uploaded as supplementary protocol evi
 
 ## Submission screenshot status
 
-<badge>Committed</badge>
+**Committed**
 
 The Panaversity checklist requires these exact files in this folder:
 
