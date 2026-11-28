@@ -154,8 +154,8 @@ The local MCP endpoint is `http://localhost:8787/mcp`. The deployed smoke test i
 
 | Check | Result | Evidence |
 |---|---|---|
-| TypeScript / Wrangler type generation and typecheck | **Passed** | Successful end-to-end workflow run [#46119408136](https://github.com/IIPatel/learn-mcp/actions/runs/46119408136) |
-| Four Vitest tests | **Passed** | Same run |
+| TypeScript / Wrangler type generation and typecheck | **Passed** | Successful final end-to-end workflow run [#46128915524](https://github.com/IIPatel/learn-mcp/actions/runs/46128915524) |
+| Five Vitest tests | **Passed** | Same run; includes tag normalization, legacy-record compatibility and hostile-tag prompt encoding |
 | Wrangler Worker bundle dry-run | **Passed** | Same run |
 | Cloudflare Worker upload | **Passed** | Same run; Worker `learn-mcp-step-03` |
 | Live `tools/list` | **Passed** | Four expected note tools returned |
@@ -169,7 +169,7 @@ The local MCP endpoint is `http://localhost:8787/mcp`. The deployed smoke test i
 | Official Inspector web UI | **Passed** | Browser selected/read the note and selected/ran `summarize_notes` with `tag=bootcamp` |
 | Required screenshot files | **Committed** | Exact `claude.png` and `chatgpt.png` paths exist on this branch; details below |
 
-**Run record:** [GitHub Actions run 46119408136](https://github.com/IIPatel/learn-mcp/actions/runs/46119408136).
+**Final run record:** [GitHub Actions run 46128915524](https://github.com/IIPatel/learn-mcp/actions/runs/46128915524), successful against code commit `6ecd60af70d1ee8371c18184a1fc1c7763533526`.
 
 ### Consistency issue found and resolved
 
@@ -206,7 +206,7 @@ The Panaversity method distinguishes grades from pass/fail checks. These scores 
 
 | Area | Score | Evidence and remaining boundary |
 |---|---:|---|
-| Correctness | 9.5/10 | Typecheck, four tests, dry-run, deployed tool/resource/prompt checks, tag filtering, cleanup and Inspector operations passed. KV eventual consistency is documented and handled by polling in the smoke test. |
+| Correctness | 9.5/10 | Typecheck, five tests, dry-run, deployed tool/resource/prompt checks, tag filtering, cleanup and Inspector operations passed. Tests cover tag normalization, legacy notes without tags and JSON-safe prompt tag interpolation. KV eventual consistency is documented and handled by polling in the smoke test. |
 | Security and tenant isolation | 9.0/10 | Dedicated exercise namespace, bounded schemas, UUID validation, read-only resource path, destructive annotation and no committed secrets. Authentication and tenant isolation are deliberately not implemented until later bootcamp steps; this is not production multi-tenant security. |
 | Clarity | 9.5/10 | Explicit primitive ownership, feature classification, bounded inputs, operational boundaries, tests and client limitations are recorded here. |
 
@@ -218,18 +218,21 @@ The security score remains below the method's 9.5 target because this step inten
 2. The first browser capture attempt targeted hidden radio inputs. The automation was corrected to use the Inspector's visible tab labels.
 3. The next capture attempt found the URI in both the list and preview areas. The assertion was scoped to the resource preview panel.
 4. The workflow was made idempotent so already-committed screenshots are preserved instead of causing an empty Git commit on rerun.
+5. Corrected the `.dev.vars.example` Step 02/Step 03 label and pinned the Inspector CLI to version `2.17.0`.
+6. Hardened the summary prompt: tag arguments are JSON-encoded and treated as untrusted data; note titles and bodies are explicitly treated as untrusted source content. The regression test exercises quote/newline input, and the live-smoke and Inspector capture assertions were updated to the revised prompt wording.
+7. Tightened CI permissions: validation receives `contents: read`; only the deployment/evidence job receives `contents: write`. The Cloudflare token is scoped to the credential-check and upload steps. The deployment checkout does not persist Git credentials; the GitHub write token is exposed only to the screenshot-push step.
 
-These were evidence-driven implementation/test corrections. The run above is the recorded successful verification; later documentation/workflow housekeeping commits do not change the Worker behavior tested in that run.
+These were evidence-driven implementation/test and security corrections. The final run above passed typecheck, all five tests, Worker deployment, live protocol smoke checks, Inspector CLI and genuine Inspector UI evidence capture.
 
 ### Independent review
 
-Step 03 is not one of the bootcamp's specifically named milestone steps (4, 8, 10, 15, 18 and 21). No separate second-AI review was performed or claimed. This is a limitation of the review record; the user may request one before promotion if desired. The method's professional-work guidance recommends independent review, so the absence is disclosed rather than silently marked complete.
+A separate Codex review was requested on fork-internal PR [#3](https://github.com/IIPatel/learn-mcp/pull/3), against code commit `6ecd60af70d1ee8371c18184a1fc1c7763533526`. At this NOTES revision, GitHub's Codex review bot reports **running**; no completed findings or clean-review result has been returned. The reviewer was explicitly asked to ignore the self-review scores in this file. Do not mark the independent review complete until Codex posts its result and any valid findings are addressed. PR #3 is for review only and must not be merged.
 
 ### What could not be verified
 
 - The book lessons in the Step 03 README were not independently confirmed as studied by the learner.
-- A human review of every branch diff in GitHub Desktop has not been recorded.
-- A separate second-AI review has not been performed.
+- A human owner review/acceptance of the final branch diff has not been recorded.
+- The Codex independent review is still running; its final result is not yet available.
 - Claude and ChatGPT's current connected interfaces do not expose resource/prompt operations in this integration, so their UI behavior for those primitives cannot be demonstrated here; the documented Inspector fallback was used.
 - The final human decision to promote/tag/submit remains outstanding.
 
@@ -262,9 +265,9 @@ Step 03 is not one of the bootcamp's specifically named milestone steps (4, 8, 1
 
 | Panaversity Step 03 checklist item | Status / evidence |
 |---|---|
-| Fork synced with bootcamp repo | **Not re-verified in this Step 03 finalization pass**; confirm upstream sync using the repository's reviewed sync procedure, never the one-click Sync fork shortcut |
+| Fork synced with bootcamp repo | Latest upstream commit `b7dc8bbd0ef542027f9f2da8886d7ff7bf929683` merged into the Step 03 working branch by merge commit `f3ff3b8afb609f842a32d0ec4cde42df0721b159`; comparison confirms the branch is zero commits behind upstream. Fork `main` remains unchanged until promotion. |
 | Step code in `step-03-resources-and-prompts/` and pushed to fork | Present on `bootcamp/step-03-resources-and-prompts` |
-| No secrets committed | No secrets were intentionally added; human review of the complete final diff is still required before promotion |
+| No secrets committed | Reviewed all 14 changed files; no literal secret values found and no `.dev.vars` file is present. Cloudflare credentials use a protected Actions secret scoped to two steps; the GitHub write token is scoped to the screenshot-push step and checkout credentials are not persisted. Final owner review remains required. |
 | Deployed server and working `/mcp` URL | Passed; URL at top of this file |
 | Works in claude.ai or Claude Desktop | Four tools are exposed in the connected integration; resource/prompt UI capability is not exposed here |
 | ChatGPT behavior recorded if resource/prompt UI unsupported | Recorded above; tools exposed, resource/prompt primitives not exposed |
@@ -275,7 +278,7 @@ Step 03 is not one of the bootcamp's specifically named milestone steps (4, 8, 1
 
 ### Final decision boundary
 
-This branch contains implementation and technical evidence, but the step is not declared fully finalized under the Panaversity method. Before tagging, the user should review the complete diff, decide whether to request an independent second-AI review, accept the disclosed client/UI fallback and security-scope gap, and explicitly authorize promotion to fork `main`. Only then should the immutable `step-03-done` tag be created and the one-time submission form updated.
+This branch contains implementation and technical evidence, but the step is not declared fully finalized under the Panaversity method. Before tagging, the user should review the complete diff, wait for the Codex review to finish and address any valid findings, accept the disclosed client/UI fallback and no-auth/no-tenant-isolation scope boundary, and explicitly authorize promotion to fork `main`. Only then should the immutable `step-03-done` tag be created and the one-time submission form updated.
 
 ## References
 
