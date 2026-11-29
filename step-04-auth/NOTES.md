@@ -88,3 +88,10 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - CI now generates the Better Auth SQL schema into `migrations/0001_auth_schema.sql` from the pinned configuration, commits that migration on this branch, and applies the folder's D1 migration configuration in local tests. This pipeline is being validated; the migration is not yet confirmed generated or applied to the remote D1 database.
 - The first schema-generation attempt showed the Better Auth CLI does not populate Cloudflare Worker bindings when it loads `cloudflare:workers`. The auth config now falls back to the explicitly supplied CLI environment variables for the public base URL and test-only secret; production continues to use Worker bindings. Schema generation is being retried.
 - Validation concurrency was isolated for the schema-generation retry so an earlier non-interactive CLI attempt cannot hold up the corrected run.
+## D1 migration approach
+
+- The Better Auth CLI cannot read a Cloudflare D1 binding when loading this Worker config outside the Workers runtime. The CLI-based schema-generation attempt was therefore abandoned rather than committing an unverified schema.
+- Switched to Better Auth's documented programmatic migration API for Workers: `getMigrations(auth.options)` followed by `runMigrations()`, implemented in `src/migrate.ts`.
+- The Vitest suite applies that migration plan to its isolated D1 database before checking discovery metadata and the auth tables.
+- A temporary `POST /__internal/migrate` endpoint is secret-gated for the first remote D1 migration. It must be removed after successful application, and its one-time secret deleted.
+- The programmatic migration and tests have not yet passed; the next CI run is the verification checkpoint.
