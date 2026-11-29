@@ -93,10 +93,10 @@ jobs:
 
       - name: Verify dedicated deployment credential
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STEP04 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Create the CLOUDFLARE_API_TOKEN_STEP04 Actions secret with Workers Scripts Read/Edit permission for this Cloudflare account."
+            echo "::error::The existing CLOUDFLARE_API_TOKEN Actions secret is unavailable to this workflow. Reuse the same repository secret used by Steps 01–03; do not create a Step04-specific secret."
             exit 1
           fi
 
@@ -109,7 +109,7 @@ jobs:
       - name: Upload the independent Step 04 Worker with D1 and KV bindings
         working-directory: step-04-auth
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STEP04 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           cat > metadata.json <<'JSON'
           {
@@ -127,7 +127,7 @@ jobs:
 
       - name: Create or preserve the persistent Better Auth secret
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STEP04 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set +x
           SECRETS_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
@@ -145,7 +145,7 @@ jobs:
 
       - name: Apply Better Auth schema to the dedicated D1 database
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_STEP04 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set +x
           SECRETS_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
