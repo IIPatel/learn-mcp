@@ -131,3 +131,16 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - The final live smoke test in run `46237192279` passed protected-resource discovery, RFC 8414 authorization-server metadata, OpenID Connect discovery, DCR and CIMD advertisement, sign-in page availability, and unauthenticated MCP rejection with a resource-metadata challenge. The same run revalidated the DCR/CIMD consent display regression test.
 - The consent UI now displays URL-based CIMD client identifiers by host while preserving opaque DCR client IDs verbatim; a regression test covers both forms and passed in run `46237192279`.
 - The migration secret is masked in the GitHub Actions environment summary on the latest deployment and is deleted after the migration; Cloudflare confirms only the persistent Better Auth secret remains.
+
+## CIMD transport investigation (2026-11-29)
+
+A secret-gated diagnostic ran inside the deployed Step 04 Worker against the actual public metadata documents:
+
+- Claude: `https://claude.ai/oauth/mcp-oauth-client-metadata` — native Workers `fetch()` returned HTTP 200, `application/json`, valid JSON identifying Claude, with no redirect or Cloudflare challenge header.
+- ChatGPT: `https://chatgpt.com/oauth/client.json` — native Workers `fetch()` returned HTTP 200, `application/json; charset=utf-8`, valid JSON identifying ChatGPT, with no redirect or Cloudflare challenge header.
+- DNS-over-HTTPS A/AAAA preflight completed for both hosts; the failure occurred only when the previous transport attempted a raw TLS socket.
+- The previous `node:tls` transport failed with Cloudflare's `proxy request failed, cannot connect to the specified address`. Cloudflare documents that raw TCP sockets cannot connect to Cloudflare IP ranges and recommends `fetch()` for HTTP/HTTPS on ports 80/443.
+- A second issue was found in the DoH preflight: Workers does not implement Fetch redirect mode `error`. It now uses `manual` and rejects 3xx responses explicitly.
+- The transport has been changed to use Workers' HTTPS Fetch proxy after validating HTTPS URL shape and public DNS answers. Redirects are explicitly rejected; Cloudflare's outbound HTTP proxy is the network boundary preventing access to private/internal services. The preflight DNS result cannot be pinned into a Workers `fetch()` request, so this is a documented platform-specific adaptation rather than a claim of raw socket IP pinning.
+
+Code changes are on `bootcamp/step-04-auth`; no changes were made to `main`. Latest validation/deployment run: https://github.com/IIPatel/learn-mcp/actions/runs/46247764323 (pending at the time this note was written). The native-fetch metadata probe succeeded; the production Better Auth end-to-end sign-in must still be retried after the corrected transport is deployed.
