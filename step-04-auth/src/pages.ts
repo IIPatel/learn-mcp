@@ -42,6 +42,15 @@ ul{padding-left:20px;color:#334155}
   });
 }
 
+export function clientDisplayHost(clientId: string): string {
+  try {
+    return new URL(clientId).host || clientId;
+  } catch {
+    // OAuth DCR client IDs are opaque identifiers; only CIMD IDs are URLs.
+    return clientId;
+  }
+}
+
 function safeJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
@@ -83,7 +92,7 @@ export async function renderConsent(request: Request): Promise<Response> {
   if (!clientId) return html("<h1>Invalid authorization request</h1><p>No client identifier was supplied.</p>");
   try {
     const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers: request.headers });
-    const clientIdHost = new URL(clientId).host;
+    const clientIdHost = clientDisplayHost(clientId);
     const redirectUri = query.get("redirect_uri") ?? "";
     let redirectHost = redirectUri;
     try { redirectHost = new URL(redirectUri).host || redirectUri; } catch { /* native URI */ }
