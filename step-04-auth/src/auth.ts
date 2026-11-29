@@ -98,10 +98,33 @@ export const auth = betterAuth({
       scopes: ["openid", "profile", "email", "offline_access", "mcp:tools"],
       postLogin: {
         page: "/select-organization",
-        shouldRedirect: async ({ session }) => !session.activeOrganizationId,
-        consentReferenceId: ({ session }) => {
+        shouldRedirect: async ({ session, isContinuation }) => {
+          const memberships = await runtimeEnv.AUTH_DB
+            .prepare("SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt ASC")
+            .bind(session.userId)
+            .all<{ organizationId: string }>();
+          const organizationIds = (memberships.results ?? []).map((item) => item.organizationId);
+          const activeIsValid = typeof session.activeOrganizationId === "string"
+            && organizationIds.includes(session.activeOrganizationId);
+
+          // Ask on first authorization when the user has a choice, and always
+          // recover if the session's previously active company is no longer valid.
+          return !activeIsValid || (!isContinuation && organizationIds.length > 1);
+        },
+        consentReferenceId: async ({ session }) => {
           const organizationId = session.activeOrganizationId;
-          return typeof organizationId === "string" ? organizationId : undefined;
+          if (typeof organizationId !== "string" || !organizationId) return undefined;
+
+          // The consent reference is a browser/session choice, not proof of
+          // membership. Verify it before Better Auth binds it into the token.
+          const membership = await runtimeEnv.AUTH_DB
+            .prepare("SELECT id FROM member WHERE userId = ? AND organizationId = ? LIMIT 1")
+            .bind(session.userId, organizationId)
+            .first<{ id: string }>();
+          if (!membership) {
+            throw new Error("The selected company is not an active membership for this user.");
+          }
+          return organizationId;
         },
       },
       allowDynamicClientRegistration: true,
