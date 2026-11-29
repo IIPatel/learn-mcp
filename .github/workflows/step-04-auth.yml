@@ -1,0 +1,63 @@
+name: Step 04 Auth Validation
+
+on:
+  push:
+    branches:
+      - bootcamp/step-04-auth
+    paths:
+      - "step-04-auth/**"
+      - ".github/workflows/step-04-auth.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: step-04-auth-validation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-04-auth
+    steps:
+      - name: Check out the dedicated Step 04 branch
+        uses: actions/checkout@v4
+        with:
+          ref: bootcamp/step-04-auth
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: step-04-auth/package-lock.json
+
+      - name: Generate lockfile from exact package pins
+        run: npm install --package-lock-only --legacy-peer-deps --no-audit --no-fund
+
+      - name: Commit regenerated lockfile
+        working-directory: .
+        run: |
+          if ! git diff --quiet -- step-04-auth/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add step-04-auth/package-lock.json
+            git commit -m "step-04: refresh pinned dependency lockfile"
+            git push origin HEAD:bootcamp/step-04-auth
+          fi
+
+      - name: Install from lockfile
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Generate Worker types
+        run: npx wrangler types
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit and integration tests
+        run: npm test

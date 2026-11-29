@@ -12,7 +12,8 @@
     {
       "binding": "AUTH_DB",
       "database_name": "learn-mcp-step-04-auth",
-      "database_id": "a92392e6-9ccd-4dd2-af4c-1ec9a1608ca4"
+      "database_id": "a92392e6-9ccd-4dd2-af4c-1ec9a1608ca4",
+      "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
