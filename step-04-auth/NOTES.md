@@ -103,3 +103,9 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - Unit tests cover public versus private, loopback, link-local, documentation, multicast and reserved IP ranges. The implementation still needs CI verification and live OAuth client testing; no claim is made yet that Claude or ChatGPT CIMD discovery succeeds.
 - Added automated tenant-storage tests for two distinct boundaries (different users in the same company, and the same user in different companies), plus a legacy-unscoped-key check. Added identity/role tests that verify token-derived `sub` and organization claims, reject spoofed user/company fields, and re-read a changed membership role. The identity test now applies the Better Auth migration in its own isolated D1 test database; the first run exposed per-file D1 isolation and this setup was corrected.
 - CI workflow now includes a Wrangler deployment dry-run after typecheck and tests; this is build validation only and does not deploy the Worker.
+## CI verification checkpoint
+
+- <https://github.com/IIPatel/learn-mcp/actions/runs/46229988929> — **passed** on 2026-11-29.
+- The run installed from the pinned lockfile, generated Worker types, passed TypeScript typecheck, applied the Better Auth schema programmatically in isolated D1 test databases, passed OAuth-boundary/discovery tests, tenant/user note-isolation tests, current-membership/admin-role tests and CIMD IP-range tests, and completed `wrangler deploy --dry-run`.
+- This is a build/test result only. It is not a live deployment, and it does not yet prove OAuth sign-in from Claude or ChatGPT.
+- The official Step 04 `README.md` was byte-for-byte verified unchanged against the upstream file. The original Step 04 NOTES content is preserved, with progress appended.
