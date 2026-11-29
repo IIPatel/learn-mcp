@@ -1,1 +1,2 @@
-# Step 03 uses a Cloudflare KV binding and has no local secrets.
+# Local development only. Never commit real credentials.
+BETTER_AUTH_SECRET=replace-with-a-random-secret-at-least-32-characters

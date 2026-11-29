@@ -1,14 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "learn-mcp-step-03",
+  "name": "learn-mcp-step-04",
   "main": "src/index.ts",
-  "compatibility_date": "2026-11-27",
+  "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-04.ipatel-me.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "a92392e6-9ccd-4dd2-af4c-1ec9a1608ca4"
+    }
+  ],
   "kv_namespaces": [
     {
       "binding": "NOTES",
-      "id": "d0a149f22e5a4d1ca6ad2a68e3832f16"
+      "id": "c70e7a34a09d49f898c2407393e03379"
     }
   ]
 }
