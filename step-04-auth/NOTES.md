@@ -109,3 +109,9 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - The run installed from the pinned lockfile, generated Worker types, passed TypeScript typecheck, applied the Better Auth schema programmatically in isolated D1 test databases, passed OAuth-boundary/discovery tests, tenant/user note-isolation tests, current-membership/admin-role tests and CIMD IP-range tests, and completed `wrangler deploy --dry-run`.
 - This is a build/test result only. It is not a live deployment, and it does not yet prove OAuth sign-in from Claude or ChatGPT.
 - The official Step 04 `README.md` was byte-for-byte verified unchanged against the upstream file. The original Step 04 NOTES content is preserved, with progress appended.
+## Deployment access note
+
+- The first deployment attempt reached Cloudflare but the existing repository secret `CLOUDFLARE_API_TOKEN` received HTTP 403 on the Worker upload endpoint ("No access to the specified resource"). It remains untouched because it is used by the Step 03 workflow.
+- Cloudflare confirmed that `learn-mcp-step-04` does not yet exist. The dedicated D1 database remains un-migrated; no Step 04 Worker was deployed and no Better Auth secret was created.
+- Deployment is now manual-only and expects a separate GitHub Actions secret named `CLOUDFLARE_API_TOKEN_STEP04`. Give that token Workers Scripts Read and Workers Scripts Write permissions (or the equivalent Individual Workers Editor permission scoped to `learn-mcp-step-04), for the existing Cloudflare account. No D1 API permission is needed; the Worker applies its own D1 migration.
+- After adding the secret, run **Actions → Step 04 Auth Validation → Run workflow** on `bootcamp/step-04-auth`. The workflow uploads the isolated Worker, creates/preserves a persistent Better Auth secret in Cloudflare, applies the D1 schema with a temporary migration secret, deletes that temporary secret, and runs live discovery/401 smoke checks.
