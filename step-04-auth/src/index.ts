@@ -17,6 +17,20 @@ interface Identity {
 const baseURL = env.BETTER_AUTH_URL;
 const resource = `${baseURL}/mcp`;
 const organizationClaim = `${baseURL}/claims/organization_id`;
+
+async function constantTimeEqual(left: string, right: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [leftDigest, rightDigest] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(left)),
+    crypto.subtle.digest("SHA-256", encoder.encode(right)),
+  ]);
+  const a = new Uint8Array(leftDigest);
+  const b = new Uint8Array(rightDigest);
+  let difference = 0;
+  for (let index = 0; index < a.length; index++) difference |= a[index] ^ b[index];
+  return difference === 0;
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function createServer(identity: Identity): McpServer {
@@ -182,8 +196,13 @@ export default {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
       const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
       const expected = migrationEnv.MIGRATION_SECRET;
-      if (!expected || request.headers.get("authorization") !== `Bearer ${expected}`) {
-        return new Response("Unauthorized", { status: 401 });
+      const authorization = request.headers.get("authorization") ?? "";
+      const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!expected || !supplied || !(await constantTimeEqual(supplied, expected))) {
+        return new Response("Unauthorized", {
+          status: 401,
+          headers: { "cache-control": "no-store", "www-authenticate": "Bearer" },
+        });
       }
       const result = await applyAuthMigrations();
       return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
