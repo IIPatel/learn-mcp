@@ -177,7 +177,6 @@ async function fetchPinnedAddress(url: URL, address: string, request: Request): 
     port: 443,
     servername: ipaddr.isValid(hostname) ? undefined : hostname,
     rejectUnauthorized: true,
-    ALPNProtocols: ["http/1.1"],
   };
   const socket = tlsConnect(tlsOptions);
   const abort = () => socket.destroy(new Error("CIMD request aborted."));
