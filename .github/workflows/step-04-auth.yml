@@ -90,7 +90,7 @@ jobs:
         working-directory: step-04-auth
         run: |
           npm ci --legacy-peer-deps --no-audit --no-fund
-          npx wrangler deploy --dry-run --outdir dist
+          npx wrangler deploy --dry-run --outdir dist --no-minify
 
       - name: Upload the independent Step 04 Worker with D1 and KV bindings
         working-directory: step-04-auth
