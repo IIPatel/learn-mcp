@@ -65,3 +65,10 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 
 - Optional SSO (OIDC/SAML) is not part of the minimum acceptance path. It will be attempted only after core OAuth works and only if a test identity provider is available.
 - Any client limitation will be documented with a tested fallback; Inspector screenshots will not be represented as Claude or ChatGPT screenshots.
+## Official acceptance criteria confirmed (2026-11-29)
+
+- The official Step 04 README and repository submission guide have been re-read before implementation.
+- Required client evidence: sign in and use the user's own notes in claude.ai or Claude Desktop, and separately in ChatGPT; commit the genuine screenshots as `claude.png` and `chatgpt.png` (crop private information).
+- This is a milestone defence step: record a spoken screen defence of up to five minutes, accessible to graders without sign-in. It must show the running step, trace one tool end-to-end, explain one tenant-isolation decision and its test, and explain one implementation change/refusal.
+- SSO remains optional; core OAuth, tenant isolation, deployment and both client tests take priority.
+- Submission deadline confirmed in the official guide: Sunday 13 December 2026, 11:59 PM PKT.
