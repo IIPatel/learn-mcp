@@ -152,7 +152,7 @@ jobs:
           if printf '%s' "$existing" | jq -e '.result[]? | select(.name == "BETTER_AUTH_SECRET")' >/dev/null; then
             echo "Persistent BETTER_AUTH_SECRET already exists; preserving it across deployments."
           else
-            secret=$(openssl rand -base64 48 | tr -d '\\n')
+            secret=$(openssl rand -base64 48 | tr -d '\n')
             jq -n --arg text "$secret" '{name:"BETTER_AUTH_SECRET",type:"secret_text",text:$text}' > /tmp/better-auth-secret.json
             curl --fail-with-body --silent --show-error -X PUT \\
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \\
