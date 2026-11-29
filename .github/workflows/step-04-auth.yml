@@ -92,6 +92,24 @@ jobs:
           npm ci --legacy-peer-deps --no-audit --no-fund
           npx wrangler deploy --dry-run --outdir dist --no-minify
 
+      - name: Create or preserve the persistent Better Auth secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set +x
+          SECRETS_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
+          existing=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$SECRETS_URL")
+          if printf '%s' "$existing" | jq -e '.result[]? | select(.name == "BETTER_AUTH_SECRET")' >/dev/null; then
+            echo "Persistent BETTER_AUTH_SECRET already exists; preserving it across deployments."
+          else
+            secret=$(openssl rand -base64 48 | tr -d '\n')
+            jq -n --arg text "$secret" '{name:"BETTER_AUTH_SECRET",type:"secret_text",text:$text}' > /tmp/better-auth-secret.json
+            curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/better-auth-secret.json "$SECRETS_URL" >/dev/null
+            unset secret
+            rm -f /tmp/better-auth-secret.json
+            echo "Created persistent Better Auth secret in Cloudflare; no secret value was written to the repository or logs."
+          fi
+
       - name: Upload the independent Step 04 Worker with D1 and KV bindings
         working-directory: step-04-auth
         env:
@@ -110,24 +128,6 @@ jobs:
           }
           JSON
           curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -F "metadata=@metadata.json;type=application/json" -F "index.js=@dist/index.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME"
-
-      - name: Create or preserve the persistent Better Auth secret
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set +x
-          SECRETS_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
-          existing=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$SECRETS_URL")
-          if printf '%s' "$existing" | jq -e '.result[]? | select(.name == "BETTER_AUTH_SECRET")' >/dev/null; then
-            echo "Persistent BETTER_AUTH_SECRET already exists; preserving it across deployments."
-          else
-            secret=$(openssl rand -base64 48 | tr -d '\n')
-            jq -n --arg text "$secret" '{name:"BETTER_AUTH_SECRET",type:"secret_text",text:$text}' > /tmp/better-auth-secret.json
-            curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/better-auth-secret.json "$SECRETS_URL" >/dev/null
-            unset secret
-            rm -f /tmp/better-auth-secret.json
-            echo "Created persistent Better Auth secret in Cloudflare; no secret value was written to the repository or logs."
-          fi
 
       - name: Apply Better Auth schema to the dedicated D1 database
         env:
