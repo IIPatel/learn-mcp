@@ -3,6 +3,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
+import { applyAuthMigrations } from "./migrate";
 import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignUp } from "./pages";
 
 interface Note {
@@ -216,6 +217,16 @@ const protectedMcp = requireMcpAuth(
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/__internal/migrate") {
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
+      const expected = migrationEnv.MIGRATION_SECRET;
+      if (!expected || request.headers.get("authorization") !== `Bearer ${expected}`) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      const result = await applyAuthMigrations();
+      return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+    }
     if (url.pathname === "/mcp") return protectedMcp(request);
     if (url.pathname === "/sign-in") return renderSignIn(request);
     if (url.pathname === "/sign-up") return renderSignUp(request);
