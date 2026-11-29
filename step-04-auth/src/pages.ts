@@ -7,10 +7,24 @@ function escapeHtml(value: string): string {
   })[character] ?? character);
 }
 
-function signedOAuthQuery(request: Request): string | null {
+/**
+ * Rebuild Better Auth's signed OAuth query from the parameter-name allowlist
+ * carried in repeated `ba_param` values. Keeping only `sig` and `ba_param`
+ * drops the actual authorization fields (including `exp`) and guarantees
+ * invalid_signature when sign-in or consent resumes the flow.
+ */
+export function signedOAuthQuery(request: Request): string | null {
   const params = new URL(request.url).searchParams;
-  const signed = new Set(["sig", "ba_param"]);
-  const query = new URLSearchParams([...params].filter(([key]) => signed.has(key))).toString();
+  if (!params.has("sig")) return null;
+  const signedNames = new Set(params.getAll("ba_param"));
+  if (!signedNames.size) return null;
+  const signed = new URLSearchParams();
+  for (const [key, value] of params.entries()) {
+    if (key === "sig" || key === "ba_param" || signedNames.has(key)) {
+      signed.append(key, value);
+    }
+  }
+  const query = signed.toString();
   return query || null;
 }
 
