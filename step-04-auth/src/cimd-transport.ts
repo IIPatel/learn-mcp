@@ -1,4 +1,4 @@
-import { connect, type Socket } from "cloudflare:sockets";
+import { connect as tlsConnect } from "node:tls";
 import * as ipaddr from "ipaddr.js";
 
 interface DnsAnswer { type?: number; data?: string }
@@ -89,24 +89,6 @@ function concatBytes(chunks: Uint8Array[]): Uint8Array {
   return result;
 }
 
-async function readSocket(socket: Socket, signal: AbortSignal): Promise<Uint8Array> {
-  const reader = socket.readable.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      if (signal.aborted) throw signal.reason ?? new Error("CIMD request aborted.");
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      total += value.byteLength;
-      if (total > MAX_RESPONSE_BYTES) throw new Error("CIMD response exceeded the transport size limit.");
-      chunks.push(value);
-    }
-  } finally { reader.releaseLock(); }
-  return concatBytes(chunks);
-}
-
 function decodeChunked(body: Uint8Array): Uint8Array {
   const crlf = new Uint8Array([13, 10]);
   const decoder = new TextDecoder();
@@ -182,20 +164,29 @@ function parseHttpResponse(raw: Uint8Array, method: string): Response {
 }
 
 async function fetchPinnedAddress(url: URL, address: string, request: Request): Promise<Response> {
-  const plain = connect({ hostname: address, port: 443 }, { secureTransport: "starttls", allowHalfOpen: true });
-  let secure: Socket | undefined;
-  const abort = () => {
-    void plain.close();
-    if (secure) void secure.close();
+  const hostname = normalizedHostname(url.hostname);
+  const tlsOptions = {
+    host: address,
+    port: 443,
+    servername: ipaddr.isValid(hostname) ? undefined : hostname,
+    rejectUnauthorized: true,
+    ALPNProtocols: ["http/1.1"],
   };
+  const socket = tlsConnect(tlsOptions);
+  const abort = () => socket.destroy(new Error("CIMD request aborted."));
   request.signal.addEventListener("abort", abort, { once: true });
 
   try {
-    await plain.opened;
-    if (request.signal.aborted) throw request.signal.reason ?? new Error("CIMD request aborted.");
-    const tlsSocket = plain as unknown as { startTls(options: { expectedServerHostname: string }): Socket };
-    secure = tlsSocket.startTls({ expectedServerHostname: normalizedHostname(url.hostname) });
-    await secure.opened;
+    await new Promise<void>((resolve, reject) => {
+      socket.once("error", reject);
+      socket.once("secureConnect", () => {
+        if (!socket.authorized) {
+          reject(new Error("CIMD TLS certificate verification failed: " + String(socket.authorizationError ?? "unknown error")));
+          return;
+        }
+        resolve();
+      });
+    });
 
     const headers = new Headers({
       host: url.host,
@@ -206,17 +197,30 @@ async function fetchPinnedAddress(url: URL, address: string, request: Request): 
     for (const [name, value] of request.headers) {
       if (ALLOWED_REQUEST_HEADERS.has(name.toLowerCase())) headers.set(name, value);
     }
-
     const requestLines = [request.method + " " + url.pathname + url.search + " HTTP/1.1"];
     for (const [name, value] of headers) requestLines.push(name + ": " + value);
-    const writer = secure.writable.getWriter();
-    await writer.write(new TextEncoder().encode(requestLines.join("\r\n") + "\r\n\r\n"));
-    await writer.close();
 
-    return parseHttpResponse(await readSocket(secure, request.signal), request.method);
+    const raw = await new Promise<Uint8Array>((resolve, reject) => {
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      socket.on("data", (chunk: Uint8Array) => {
+        total += chunk.byteLength;
+        if (total > MAX_RESPONSE_BYTES) {
+          socket.destroy(new Error("CIMD response exceeded the transport size limit."));
+          reject(new Error("CIMD response exceeded the transport size limit."));
+          return;
+        }
+        chunks.push(new Uint8Array(chunk));
+      });
+      socket.once("end", () => resolve(concatBytes(chunks)));
+      socket.once("error", reject);
+      socket.end(requestLines.join("\\r\\n") + "\\r\\n\\r\\n");
+    });
+
+    return parseHttpResponse(raw, request.method);
   } finally {
     request.signal.removeEventListener("abort", abort);
-    await Promise.allSettled([plain.close(), secure?.close() ?? Promise.resolve()]);
+    socket.destroy();
   }
 }
 
