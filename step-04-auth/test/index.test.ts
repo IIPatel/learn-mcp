@@ -1,7 +1,22 @@
-import { SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { env, SELF } from "cloudflare:test";
+import { beforeAll, describe, expect, it } from "vitest";
+import { applyAuthMigrations } from "../src/migrate";
+
+beforeAll(async () => {
+  await applyAuthMigrations();
+}, 30_000);
 
 describe("learn-mcp-step-04 OAuth boundary", () => {
+  it("creates the Better Auth and organization schema in D1", async () => {
+    const result = await env.AUTH_DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    ).all<{ name: string }>();
+    const tables = new Set((result.results ?? []).map((row) => row.name));
+    for (const table of ["user", "session", "account", "verification", "organization", "member", "oauthClient", "oauthAccessToken"]) {
+      expect(tables.has(table), `expected D1 table ${table}`).toBe(true);
+    }
+  });
+
   it("rejects an unauthenticated MCP request with a protected-resource challenge", async () => {
     const response = await SELF.fetch("https://learn-mcp-step-04.test/mcp", {
       method: "POST",
