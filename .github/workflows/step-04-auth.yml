@@ -171,6 +171,17 @@ jobs:
           rm -f /tmp/migration-response.json
           echo "Applied Better Auth and organization schema to the dedicated Step 04 D1 database."
 
+          echo "Running outbound CIMD transport diagnostics against Claude and ChatGPT metadata URLs."
+          diagnostic_status=$(curl --silent --show-error -o /tmp/cimd-diagnostic.json -w '%{http_code}' -X POST -H "Authorization: Bearer $MIGRATION_SECRET" -H "Content-Type: application/json" --data '{}' "$WORKER_ORIGIN/__internal/cimd-diagnostic" || true)
+          if [ "$diagnostic_status" != "200" ]; then
+            echo "CIMD diagnostic endpoint returned HTTP ${diagnostic_status:-unknown}."
+            cat /tmp/cimd-diagnostic.json 2>/dev/null || true
+            exit 1
+          fi
+          jq . /tmp/cimd-diagnostic.json
+          rm -f /tmp/cimd-diagnostic.json
+
+
       - name: Verify live protected-resource discovery and unauthenticated rejection
         working-directory: step-04-auth
         env:
