@@ -15,6 +15,31 @@ assert(resourceMetadata.resource === MCP_URL, "Protected-resource metadata adver
 assert(Array.isArray(resourceMetadata.authorization_servers) && resourceMetadata.authorization_servers.length > 0,
   "Protected-resource metadata did not advertise an authorization server.");
 
+const issuer = resourceMetadata.authorization_servers[0];
+const authorizationServerResponse = await fetch(issuer.replace(/\\/$/, "") + "/.well-known/oauth-authorization-server", {
+  headers: { accept: "application/json" },
+  redirect: "error",
+});
+assert(authorizationServerResponse.status === 200, "OAuth authorization-server metadata did not return HTTP 200.");
+const authorizationServerMetadata = await authorizationServerResponse.json();
+assert(authorizationServerMetadata.issuer === issuer, "OAuth metadata issuer did not match protected-resource discovery.");
+assert(typeof authorizationServerMetadata.authorization_endpoint === "string", "OAuth metadata omitted authorization_endpoint.");
+assert(typeof authorizationServerMetadata.token_endpoint === "string", "OAuth metadata omitted token_endpoint.");
+assert(typeof authorizationServerMetadata.registration_endpoint === "string", "OAuth metadata omitted the enabled dynamic registration endpoint.");
+assert(authorizationServerMetadata.client_id_metadata_document_supported === true,
+  "OAuth metadata did not advertise the enabled CIMD client discovery profile.");
+
+const openIdResponse = await fetch(issuer.replace(/\\/$/, "") + "/.well-known/openid-configuration", {
+  headers: { accept: "application/json" },
+  redirect: "error",
+});
+assert(openIdResponse.status === 200, "OpenID Connect discovery did not return HTTP 200.");
+const openIdMetadata = await openIdResponse.json();
+assert(openIdMetadata.issuer === issuer, "OpenID discovery issuer did not match OAuth issuer.");
+
+const signInResponse = await fetch(origin + "/sign-in", { redirect: "error" });
+assert(signInResponse.status === 200, "The sign-in page did not return HTTP 200.");
+
 const initializeResponse = await fetch(MCP_URL, {
   method: "POST",
   headers: {
@@ -44,6 +69,11 @@ console.log(JSON.stringify({
   ok: true,
   mcpUrl: MCP_URL,
   protectedResourceMetadata: true,
+  authorizationServerMetadata: true,
+  openIdDiscovery: true,
+  dynamicClientRegistrationAdvertised: true,
+  cimdAdvertised: true,
+  signInPage: true,
   authorizationServers: resourceMetadata.authorization_servers,
   unauthenticatedInitializeRejected: true,
   challengeIncludesResourceMetadata: true,
