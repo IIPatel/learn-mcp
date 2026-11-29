@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: step-04-auth-validation-v2
@@ -71,9 +71,9 @@ jobs:
     name: Deploy Step 04 and run live OAuth boundary smoke test
     runs-on: ubuntu-latest
     needs: validate
-    # Keep deployment explicitly manual: validate every push, deploy only after
-    # the dedicated Cloudflare credential is confirmed available.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/bootcamp/step-04-auth'
+    # Deploy only from the dedicated Step 04 branch, after all validation jobs
+    # pass. Never deploy from a pull request or any other branch.
+    if: github.ref == 'refs/heads/bootcamp/step-04-auth' && github.event_name != 'pull_request'
     env:
       CLOUDFLARE_ACCOUNT_ID: "b765580c3e9f4cf2487fd2f79ad1217e"
       WORKER_NAME: learn-mcp-step-04
