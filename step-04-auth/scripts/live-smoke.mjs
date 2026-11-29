@@ -16,7 +16,7 @@ assert(Array.isArray(resourceMetadata.authorization_servers) && resourceMetadata
   "Protected-resource metadata did not advertise an authorization server.");
 
 const issuer = resourceMetadata.authorization_servers[0];
-const authorizationServerResponse = await fetch(issuer.replace(/\\/$/, "") + "/.well-known/oauth-authorization-server", {
+const authorizationServerResponse = await fetch(issuer.replace(/\/$/, "") + "/.well-known/oauth-authorization-server", {
   headers: { accept: "application/json" },
   redirect: "error",
 });
@@ -29,7 +29,7 @@ assert(typeof authorizationServerMetadata.registration_endpoint === "string", "O
 assert(authorizationServerMetadata.client_id_metadata_document_supported === true,
   "OAuth metadata did not advertise the enabled CIMD client discovery profile.");
 
-const openIdResponse = await fetch(issuer.replace(/\\/$/, "") + "/.well-known/openid-configuration", {
+const openIdResponse = await fetch(issuer.replace(/\/$/, "") + "/.well-known/openid-configuration", {
   headers: { accept: "application/json" },
   redirect: "error",
 });
