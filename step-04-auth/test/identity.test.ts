@@ -1,5 +1,10 @@
 import { env } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { applyAuthMigrations } from "../src/migrate";
+
+beforeAll(async () => {
+  await applyAuthMigrations();
+}, 30_000);
 import { canListCompanyMembers, resolveTenantIdentity } from "../src/identity";
 
 describe("verified tenant identity and role checks", () => {
