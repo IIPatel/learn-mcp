@@ -5,6 +5,7 @@ import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
 import { createTenantNotesStore, type TenantNote } from "./tenant-notes";
+import { canListCompanyMembers, resolveTenantIdentity } from "./identity";
 import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignUp } from "./pages";
 
 interface Identity {
@@ -86,7 +87,7 @@ function createServer(identity: Identity): McpServer {
     inputSchema: {},
     annotations: { readOnlyHint: true },
   }, async (_args) => {
-    if (identity.role !== "admin") {
+    if (!canListCompanyMembers(identity.role)) {
       return { isError: true, content: [{ type: "text" as const, text: "Forbidden: list_company_members requires the admin role in the selected company." }] };
     }
     const result = await env.AUTH_DB.prepare(
@@ -148,23 +149,10 @@ function createServer(identity: Identity): McpServer {
   return server;
 }
 
-async function resolveIdentity(claims: Record<string, unknown>): Promise<Identity | null> {
-  const userId = typeof claims.sub === "string" ? claims.sub : "";
-  const organizationId = typeof claims[organizationClaim] === "string" ? claims[organizationClaim] as string : "";
-  if (!userId || !organizationId) return null;
-
-  const membership = await env.AUTH_DB.prepare(
-    "SELECT role FROM member WHERE userId = ? AND organizationId = ? LIMIT 1",
-  ).bind(userId, organizationId).first<{ role: string }>();
-
-  if (!membership) return null;
-  return { userId, organizationId, role: membership.role };
-}
-
 const protectedMcp = requireMcpAuth(
   auth,
   async (request, claims) => {
-    const identity = await resolveIdentity(claims as Record<string, unknown>);
+    const identity = await resolveTenantIdentity(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
     if (!identity) {
       return new Response(JSON.stringify({ error: "forbidden", message: "No active membership in the selected company." }), {
         status: 403, headers: { "content-type": "application/json" },
