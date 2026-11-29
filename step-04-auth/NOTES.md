@@ -105,7 +105,7 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - CI workflow now includes a Wrangler deployment dry-run after typecheck and tests; this is build validation only and does not deploy the Worker.
 ## CI verification checkpoint
 
-- <https://github.com/IIPatel/learn-mcp/actions/runs/46237067714> — **passed** on 2026-11-29.
+- <https://github.com/IIPatel/learn-mcp/actions/runs/46237192279> — **passed** on 2026-11-29.
 - The run installed from the pinned lockfile, generated Worker types, passed TypeScript typecheck, applied the Better Auth schema programmatically in isolated D1 test databases, passed OAuth-boundary/discovery tests, tenant/user note-isolation tests, current-membership/admin-role tests and CIMD IP-range tests, and completed `wrangler deploy --dry-run`.
 - This is a build/test result only. It is not a live deployment, and it does not yet prove OAuth sign-in from Claude or ChatGPT.
 - The official Step 04 `README.md` was byte-for-byte verified unchanged against the upstream file. The original Step 04 NOTES content is preserved, with progress appended.
@@ -128,6 +128,6 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - Added constant-time comparison for the temporary migration credential and no-store/WWW-Authenticate headers on rejection.
 - Cloudflare rejected the first bundle with a Zod initialization error. The Worker bundle now pins the tested Zod baseline, unifies the Zod v4 import path through Wrangler aliasing, and uploads successfully.
 - The first upload attempt also demonstrated that Better Auth's persistent secret must exist before Worker startup validation. The workflow now provisions persistent and one-use secrets before uploading code, applies migrations with bounded retries, then deletes the one-use secret.
-- The latest live smoke test passed protected-resource discovery, RFC 8414 authorization-server metadata, OpenID Connect discovery, DCR and CIMD advertisement, sign-in page availability, and unauthenticated MCP rejection with a resource-metadata challenge.
-- The consent UI now displays URL-based CIMD client identifiers by host while preserving opaque DCR client IDs verbatim; a regression test covers both forms and passed in run `46237067714`.
+- The final live smoke test in run `46237192279` passed protected-resource discovery, RFC 8414 authorization-server metadata, OpenID Connect discovery, DCR and CIMD advertisement, sign-in page availability, and unauthenticated MCP rejection with a resource-metadata challenge. The same run revalidated the DCR/CIMD consent display regression test.
+- The consent UI now displays URL-based CIMD client identifiers by host while preserving opaque DCR client IDs verbatim; a regression test covers both forms and passed in run `46237192279`.
 - The migration secret is masked in the GitHub Actions environment summary on the latest deployment and is deleted after the migration; Cloudflare confirms only the persistent Better Auth secret remains.
