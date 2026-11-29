@@ -9,7 +9,7 @@
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "test:remote": "node scripts/live-smoke.mjs",
-    "auth:generate": "npx auth@1.7.28 generate --config ./src/auth.ts --output ./migrations/0001_auth_schema.sql"
+    "auth:generate": "npx auth@1.7.28 generate --config ./src/auth.ts --output ./migrations/0001_auth_schema.sql --yes"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
