@@ -1,6 +1,6 @@
 # Step 04 — Implementation Notes
 
-Live MCP URL: PENDING DEPLOYMENT
+Live MCP URL: https://learn-mcp-step-04.ipatel-me.workers.dev/mcp
 
 ## Objective
 
@@ -129,3 +129,4 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - Cloudflare rejected the first bundle with a Zod initialization error. The Worker bundle now pins the tested Zod baseline, unifies the Zod v4 import path through Wrangler aliasing, and uploads successfully.
 - The first upload attempt also demonstrated that Better Auth's persistent secret must exist before Worker startup validation. The workflow now provisions persistent and one-use secrets before uploading code, applies migrations with bounded retries, then deletes the one-use secret.
 - The latest live smoke test passed protected-resource discovery, RFC 8414 authorization-server metadata, OpenID Connect discovery, DCR and CIMD advertisement, sign-in page availability, and unauthenticated MCP rejection with a resource-metadata challenge.
+- The consent UI now displays URL-based CIMD client identifiers by host while preserving opaque DCR client IDs verbatim; a regression test covers both forms.
