@@ -75,7 +75,7 @@ function createServer(identity: Identity): McpServer {
     inputSchema: { id: z.string().uuid() },
     annotations: { destructiveHint: true },
   }, async ({ id }) => {
-    const note = await readNote(identity, id);
+    const note = await noteStore.get(id);
     if (!note) return { isError: true, content: [{ type: "text" as const, text: "Note not found in your personal workspace; nothing was deleted." }] };
     await noteStore.delete(id);
     return { structuredContent: { deleted: true, id }, content: [{ type: "text" as const, text: `Deleted note "${note.title}" (${id}).` }] };
@@ -105,7 +105,7 @@ function createServer(identity: Identity): McpServer {
     "notes",
     new ResourceTemplate("note://{id}", {
       list: async () => {
-        const notes = await listNotes(identity);
+        const notes = await noteStore.list();
         return { resources: notes.map((note) => ({
           uri: `note://${note.id}`, name: note.title, title: note.title,
           description: `Your company note; tags: ${(note.tags ?? []).join(", ") || "none"}`,
@@ -117,7 +117,7 @@ function createServer(identity: Identity): McpServer {
     async (uri, variables) => {
       const id = String(variables.id ?? "");
       if (!UUID_PATTERN.test(id)) throw new Error("The note resource URI must contain a valid UUID.");
-      const note = await readNote(identity, id);
+      const note = await noteStore.get(id);
       if (!note) throw new Error("Note not found in your personal workspace.");
       return { contents: [{
         uri: uri.href, mimeType: "text/markdown",
