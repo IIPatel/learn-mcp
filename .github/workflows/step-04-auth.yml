@@ -62,5 +62,22 @@ jobs:
       - name: Configure an ephemeral local-only auth secret
         run: printf 'BETTER_AUTH_SECRET=step-04-ci-only-not-a-production-secret-change-me\n' > .dev.vars
 
+      - name: Generate Better Auth D1 schema migration
+        run: npm run auth:generate
+        env:
+          BETTER_AUTH_URL: https://learn-mcp-step-04.ipatel-me.workers.dev
+          BETTER_AUTH_SECRET: step-04-ci-only-not-a-production-secret-change-me
+
+      - name: Commit generated auth schema
+        working-directory: .
+        run: |
+          if [ -f step-04-auth/migrations/0001_auth_schema.sql ] && ! git diff --quiet -- step-04-auth/migrations/0001_auth_schema.sql; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add step-04-auth/migrations/0001_auth_schema.sql
+            git commit -m "step-04: add Better Auth D1 schema migration"
+            git push origin HEAD:bootcamp/step-04-auth
+          fi
+
       - name: Unit and integration tests
         run: npm test
