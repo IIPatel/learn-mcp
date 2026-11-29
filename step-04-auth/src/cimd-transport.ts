@@ -135,7 +135,7 @@ function parseHttpResponse(raw: Uint8Array, method: string): Response {
     throw new Error("CIMD host returned an unsupported content encoding.");
   }
 
-  let body = raw.slice(headerEnd + 4);
+  let body: Uint8Array<ArrayBufferLike> = raw.slice(headerEnd + 4);
   const transferEncoding = headers.get("transfer-encoding")?.toLowerCase() ?? "";
   if (transferEncoding.split(",").map((value) => value.trim()).includes("chunked")) {
     body = decodeChunked(body);
@@ -160,7 +160,7 @@ function parseHttpResponse(raw: Uint8Array, method: string): Response {
     return new Response(null, { status, statusText, headers });
   }
   headers.set("content-length", String(body.byteLength));
-  return new Response(body, { status, statusText, headers });
+  return new Response(new Uint8Array(body), { status, statusText, headers });
 }
 
 async function fetchPinnedAddress(url: URL, address: string, request: Request): Promise<Response> {
