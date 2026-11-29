@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "./cimd-transport";
 
 type RuntimeEnv = typeof env & { BETTER_AUTH_SECRET: string };
 const runtimeEnv = env as RuntimeEnv;
@@ -102,6 +104,7 @@ export const auth = betterAuth({
           return typeof organizationId === "string" ? organizationId : undefined;
         },
       },
+      allowDynamicClientRegistration: true,
       customAccessTokenClaims: ({ referenceId }) => {
         if (typeof referenceId !== "string" || !referenceId) {
           throw new Error("A company must be selected before issuing an MCP access token.");
@@ -110,6 +113,10 @@ export const auth = betterAuth({
           [`${baseURL}/claims/organization_id`]: referenceId,
         };
       },
+    }),
+    cimd({
+      fetchClientMetadataResource,
+      metadataProfile: "mcp-2026-07-28",
     }),
   ],
 });
