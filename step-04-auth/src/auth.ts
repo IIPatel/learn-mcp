@@ -3,24 +3,24 @@ import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 
-const baseURL = env.BETTER_AUTH_URL;
+type RuntimeEnv = typeof env & { BETTER_AUTH_SECRET: string };
+const runtimeEnv = env as RuntimeEnv;
+const baseURL = runtimeEnv.BETTER_AUTH_URL;
 
-if (!baseURL || !env.BETTER_AUTH_SECRET) {
+if (!baseURL || !runtimeEnv.BETTER_AUTH_SECRET) {
   throw new Error("BETTER_AUTH_URL and BETTER_AUTH_SECRET must be configured.");
 }
 
 /**
  * Step 04 identity foundation.
- *
- * The OAuth access token carries the organization selected during the
- * authorization flow. The user's current membership and role are deliberately
- * re-read from D1 by the MCP request handler on every call.
+ * OAuth access tokens carry the company selected during authorization.
+ * Current membership and role are re-read from D1 on every MCP request.
  */
 export const auth = betterAuth({
   appName: "Learn MCP Step 04",
   baseURL,
-  secret: env.BETTER_AUTH_SECRET,
-  database: env.AUTH_DB,
+  secret: runtimeEnv.BETTER_AUTH_SECRET,
+  database: runtimeEnv.AUTH_DB,
   trustedOrigins: [baseURL],
   emailAndPassword: {
     enabled: true,
@@ -34,7 +34,7 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          const existing = await env.AUTH_DB
+          const existing = await runtimeEnv.AUTH_DB
             .prepare("SELECT id FROM member WHERE userId = ? LIMIT 1")
             .bind(user.id)
             .first<{ id: string }>();
@@ -47,11 +47,11 @@ export const auth = betterAuth({
           const slug = `personal-${user.id}`;
           const displayName = user.name?.trim() || user.email;
 
-          await env.AUTH_DB.batch([
-            env.AUTH_DB.prepare(
+          await runtimeEnv.AUTH_DB.batch([
+            runtimeEnv.AUTH_DB.prepare(
               "INSERT INTO organization (id, name, slug, createdAt) VALUES (?, ?, ?, ?)",
             ).bind(organizationId, `${displayName}'s Personal Company`, slug, now),
-            env.AUTH_DB.prepare(
+            runtimeEnv.AUTH_DB.prepare(
               "INSERT INTO member (id, organizationId, userId, role, createdAt) VALUES (?, ?, ?, ?, ?)",
             ).bind(memberId, organizationId, user.id, "admin", now),
           ]);
@@ -63,7 +63,7 @@ export const auth = betterAuth({
         before: async (session) => {
           if (session.activeOrganizationId) return;
 
-          const membership = await env.AUTH_DB
+          const membership = await runtimeEnv.AUTH_DB
             .prepare(
               "SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt ASC LIMIT 1",
             )
@@ -93,10 +93,13 @@ export const auth = betterAuth({
       postLogin: {
         page: "/select-organization",
         shouldRedirect: async ({ session }) => !session.activeOrganizationId,
-        consentReferenceId: ({ session }) => session.activeOrganizationId ?? undefined,
+        consentReferenceId: ({ session }) => {
+          const organizationId = session.activeOrganizationId;
+          return typeof organizationId === "string" ? organizationId : undefined;
+        },
       },
       customAccessTokenClaims: ({ referenceId }) => {
-        if (!referenceId) {
+        if (typeof referenceId !== "string" || !referenceId) {
           throw new Error("A company must be selected before issuing an MCP access token.");
         }
         return {

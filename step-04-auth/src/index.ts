@@ -59,7 +59,7 @@ function createServer(identity: Identity): McpServer {
     const notes = (await listNotes(identity, tag)).slice(0, limit);
     return {
       structuredContent: { notes },
-      content: [{ type: "text", text: notes.length
+      content: [{ type: "text" as const, text: notes.length
         ? notes.map((note) => `[${note.id}] ${note.title} — tags: ${(note.tags ?? []).join(", ") || "none"} — updated ${note.updatedAt}`).join("\n")
         : "No matching notes have been saved in your company workspace." }],
     };
@@ -71,10 +71,10 @@ function createServer(identity: Identity): McpServer {
     annotations: { readOnlyHint: true },
   }, async ({ id }) => {
     const note = await readNote(identity, id);
-    if (!note) return { isError: true, content: [{ type: "text", text: "Note not found in your personal workspace." }] };
+    if (!note) return { isError: true, content: [{ type: "text" as const, text: "Note not found in your personal workspace." }] };
     return {
       structuredContent: { note },
-      content: [{ type: "text", text: `# ${note.title}\n\n${note.body}\n\nTags: ${(note.tags ?? []).join(", ") || "none"}\nID: ${note.id}\nCreated: ${note.createdAt}\nUpdated: ${note.updatedAt}` }],
+      content: [{ type: "text" as const, text: `# ${note.title}\n\n${note.body}\n\nTags: ${(note.tags ?? []).join(", ") || "none"}\nID: ${note.id}\nCreated: ${note.createdAt}\nUpdated: ${note.updatedAt}` }],
     };
   });
 
@@ -93,7 +93,7 @@ function createServer(identity: Identity): McpServer {
       createdAt: now, updatedAt: now,
     };
     await env.NOTES.put(`${notePrefix(identity)}${note.id}`, JSON.stringify(note));
-    return { structuredContent: { note }, content: [{ type: "text", text: `Created note "${note.title}" with ID ${note.id}.` }] };
+    return { structuredContent: { note }, content: [{ type: "text" as const, text: `Created note "${note.title}" with ID ${note.id}.` }] };
   });
 
   server.registerTool("delete_note", {
@@ -102,18 +102,18 @@ function createServer(identity: Identity): McpServer {
     annotations: { destructiveHint: true },
   }, async ({ id }) => {
     const note = await readNote(identity, id);
-    if (!note) return { isError: true, content: [{ type: "text", text: "Note not found in your personal workspace; nothing was deleted." }] };
+    if (!note) return { isError: true, content: [{ type: "text" as const, text: "Note not found in your personal workspace; nothing was deleted." }] };
     await env.NOTES.delete(`${notePrefix(identity)}${id}`);
-    return { structuredContent: { deleted: true, id }, content: [{ type: "text", text: `Deleted note "${note.title}" (${id}).` }] };
+    return { structuredContent: { deleted: true, id }, content: [{ type: "text" as const, text: `Deleted note "${note.title}" (${id}).` }] };
   });
 
   server.registerTool("list_company_members", {
     description: "List members of the selected company. Admins only.",
     inputSchema: {},
     annotations: { readOnlyHint: true },
-  }, async () => {
+  }, async (_args) => {
     if (identity.role !== "admin") {
-      return { isError: true, content: [{ type: "text", text: "Forbidden: list_company_members requires the admin role in the selected company." }] };
+      return { isError: true, content: [{ type: "text" as const, text: "Forbidden: list_company_members requires the admin role in the selected company." }] };
     }
     const result = await env.AUTH_DB.prepare(
       "SELECT u.id, u.name, u.email, m.role FROM member m JOIN user u ON u.id = m.userId WHERE m.organizationId = ? ORDER BY u.name",
@@ -121,7 +121,7 @@ function createServer(identity: Identity): McpServer {
     const members = result.results ?? [];
     return {
       structuredContent: { members },
-      content: [{ type: "text", text: members.length
+      content: [{ type: "text" as const, text: members.length
         ? members.map((member) => `${member.name} <${member.email}> — ${member.role}`).join("\n")
         : "No company members found." }],
     };
@@ -204,7 +204,7 @@ const protectedMcp = requireMcpAuth(
       clientId: typeof claims.client_id === "string" ? claims.client_id : "unknown",
       scopes: scope,
       expiresAt: typeof claims.exp === "number" ? claims.exp : undefined,
-      resource,
+      resource: new URL(resource),
       extra: claims,
     };
     const handler = createMcpHandler(() => createServer(identity), { legacy: "reject" });

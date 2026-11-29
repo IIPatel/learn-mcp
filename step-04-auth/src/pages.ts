@@ -9,7 +9,7 @@ function escapeHtml(value: string): string {
 
 function signedOAuthQuery(request: Request): string | null {
   const params = new URL(request.url).searchParams;
-  const signed = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);
+  const signed = new Set(["sig", "ba_param"]);
   const query = new URLSearchParams([...params].filter(([key]) => signed.has(key))).toString();
   return query || null;
 }
@@ -35,8 +35,8 @@ label{display:block;font-size:.9rem;font-weight:600;margin:14px 0 6px}
 input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
 button{width:100%;padding:12px;margin-top:16px;border:0;border-radius:8px;background:#1d4ed8;color:white;font:inherit;font-weight:650;cursor:pointer}
 button.secondary{background:#e8edf5;color:#172033}
-small{color:#64748b}#status{min-height:1.5em;margin-top:12px;color:#b42318}
-ul{padding-left:20px;color:#334155}a{color:#1d4ed8}
+#status{min-height:1.5em;margin-top:12px;color:#b42318}
+ul{padding-left:20px;color:#334155}
 </style></head><body><main>${body}</main></body></html>`, {
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
   });
@@ -53,11 +53,11 @@ export function renderSignIn(request: Request): Response {
 <form id="form"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in</button></form>
-<p>New here? <a href="/sign-up?${encodeURIComponent(oauthQuery)}">Create an account</a>.</p><div id="status" role="status"></div>
+<p>New here? <a href="/sign-up?${oauthQuery}">Create an account</a>.</p><div id="status" role="status"></div>
 <script>
 const oauth_query=${safeJson(oauthQuery)};
 document.querySelector("#form").addEventListener("submit",async(e)=>{e.preventDefault();const status=document.querySelector("#status");status.textContent="Signing in…";
-try{const r=await fetch("/api/auth/sign-in/email",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({email:document.querySelector("#email").value,password:document.querySelector("#password").value,oauth_query})});const d=await r.json();if(!r.ok)throw new Error(d.message||d.error||"Sign-in failed");if(d.url)location.assign(d.url);else{const next=await fetch("/api/auth/oauth2/continue",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({oauth_query})});const n=await next.json();if(!next.ok||!n.url)throw new Error(n.message||"Could not resume authorization");location.assign(n.url);}}catch(err){status.textContent=err.message||"Sign-in failed";}});
+try{const r=await fetch("/api/auth/sign-in/email",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({email:document.querySelector("#email").value,password:document.querySelector("#password").value,oauth_query})});const d=await r.json();if(!r.ok)throw new Error(d.message||d.error||"Sign-in failed");if(d.url){location.assign(d.url);return;}const next=await fetch("/api/auth/oauth2/continue",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({postLogin:true,oauth_query})});const n=await next.json();if(!next.ok||!n.url)throw new Error(n.message||"Could not resume authorization");location.assign(n.url);}catch(err){status.textContent=err.message||"Sign-in failed";}});
 </script>`);
 }
 
@@ -72,7 +72,7 @@ export function renderSignUp(request: Request): Response {
 <script>
 const oauth_query=${safeJson(oauthQuery)};
 document.querySelector("#form").addEventListener("submit",async(e)=>{e.preventDefault();const status=document.querySelector("#status");status.textContent="Creating account…";
-try{const r=await fetch("/api/auth/sign-up/email",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({name:document.querySelector("#name").value,email:document.querySelector("#email").value,password:document.querySelector("#password").value,oauth_query})});const d=await r.json();if(!r.ok)throw new Error(d.message||d.error||"Sign-up failed");if(d.url)location.assign(d.url);else{const next=await fetch("/api/auth/oauth2/continue",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({created:true,oauth_query})});const n=await next.json();if(!next.ok||!n.url)throw new Error(n.message||"Could not resume authorization");location.assign(n.url);}}catch(err){status.textContent=err.message||"Sign-up failed";}});
+try{const r=await fetch("/api/auth/sign-up/email",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({name:document.querySelector("#name").value,email:document.querySelector("#email").value,password:document.querySelector("#password").value,oauth_query})});const d=await r.json();if(!r.ok)throw new Error(d.message||d.error||"Sign-up failed");if(d.url){location.assign(d.url);return;}const next=await fetch("/api/auth/oauth2/continue",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({created:true,oauth_query})});const n=await next.json();if(!next.ok||!n.url)throw new Error(n.message||"Could not resume authorization");location.assign(n.url);}catch(err){status.textContent=err.message||"Sign-up failed";}});
 </script>`);
 }
 
