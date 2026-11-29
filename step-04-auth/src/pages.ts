@@ -83,6 +83,7 @@ export async function renderConsent(request: Request): Promise<Response> {
   if (!clientId) return html("<h1>Invalid authorization request</h1><p>No client identifier was supplied.</p>");
   try {
     const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers: request.headers });
+    const clientIdHost = new URL(clientId).host;
     const redirectUri = query.get("redirect_uri") ?? "";
     let redirectHost = redirectUri;
     try { redirectHost = new URL(redirectUri).host || redirectUri; } catch { /* native URI */ }
@@ -90,7 +91,7 @@ export async function renderConsent(request: Request): Promise<Response> {
     const name = typeof client.client_name === "string" ? client.client_name : "This MCP client";
     const oauthQuery = signedOAuthQuery(request) ?? "";
     return html(`<h1>Authorize connection</h1><p><strong>${escapeHtml(name)}</strong> is requesting access to your Stockroom account.</p>
-<p>Authorization will return to: <strong>${escapeHtml(redirectHost)}</strong></p>
+<p>Client ID host: <strong>${escapeHtml(clientIdHost)}</strong></p><p>Authorization will return to: <strong>${escapeHtml(redirectHost)}</strong></p>
 <p>Requested permissions:</p><ul>${scopes.map((scope) => `<li>${escapeHtml(scope)}</li>`).join("")}</ul>
 <p>Client-provided details are not independently verified. Approve only if you initiated this connection in Claude or ChatGPT.</p>
 <button id="accept">Approve</button><button class="secondary" id="deny">Deny</button><div id="status" role="status"></div>
