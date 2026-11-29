@@ -110,6 +110,15 @@ jobs:
             echo "Created persistent Better Auth secret in Cloudflare; no secret value was written to the repository or logs."
           fi
 
+          # Provision a one-use migration credential before uploading code so
+          # the first validated Worker version already has every required secret.
+          migration_secret=$(openssl rand -hex 32)
+          jq -n --arg text "$migration_secret" '{name:"MIGRATION_SECRET",type:"secret_text",text:$text}' > /tmp/migration-secret.json
+          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/migration-secret.json "$SECRETS_URL" >/dev/null
+          rm -f /tmp/migration-secret.json
+          printf 'MIGRATION_SECRET=%s\n' "$migration_secret" >> "$GITHUB_ENV"
+          unset migration_secret
+
       - name: Upload the independent Step 04 Worker with D1 and KV bindings
         working-directory: step-04-auth
         env:
@@ -135,20 +144,29 @@ jobs:
         run: |
           set +x
           SECRETS_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
-          MIGRATION_SECRET=$(openssl rand -hex 32)
           cleanup() {
             curl --silent --show-error -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$SECRETS_URL/MIGRATION_SECRET" >/dev/null || true
             unset MIGRATION_SECRET
           }
           trap cleanup EXIT
-          jq -n --arg text "$MIGRATION_SECRET" '{name:"MIGRATION_SECRET",type:"secret_text",text:$text}' > /tmp/migration-secret.json
-          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/migration-secret.json "$SECRETS_URL" >/dev/null
-          rm -f /tmp/migration-secret.json
-          RESULT=$(curl --fail-with-body --silent --show-error -X POST -H "Authorization: Bearer $MIGRATION_SECRET" -H "Content-Type: application/json" --data '{}' "$WORKER_ORIGIN/__internal/migrate")
-          printf '%s' "$RESULT" | jq -e '.ok == true' >/dev/null
+
+          applied=false
+          for attempt in $(seq 1 10); do
+            status=$(curl --silent --show-error -o /tmp/migration-response.json -w '%{http_code}' -X POST -H "Authorization: Bearer $MIGRATION_SECRET" -H "Content-Type: application/json" --data '{}' "$WORKER_ORIGIN/__internal/migrate" || true)
+            if [ "$status" = "200" ] && jq -e '.ok == true' /tmp/migration-response.json >/dev/null; then
+              applied=true
+              break
+            fi
+            echo "Migration attempt $attempt returned HTTP ${status:-unknown}; retrying shortly."
+            sleep 2
+          done
+          if [ "$applied" != true ]; then
+            echo "D1 migration failed. Sanitized Worker response:"
+            jq -c '{error, message, ok}' /tmp/migration-response.json 2>/dev/null || true
+            exit 1
+          fi
+          rm -f /tmp/migration-response.json
           echo "Applied Better Auth and organization schema to the dedicated Step 04 D1 database."
-          cleanup
-          trap - EXIT
 
       - name: Verify live protected-resource discovery and unauthenticated rejection
         working-directory: step-04-auth
