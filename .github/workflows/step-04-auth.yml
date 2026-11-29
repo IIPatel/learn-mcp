@@ -64,3 +64,6 @@ jobs:
 
       - name: Unit and integration tests
         run: npm test
+
+      - name: Build Worker bundle without deploying
+        run: npx wrangler deploy --dry-run
