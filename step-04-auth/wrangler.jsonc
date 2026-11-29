@@ -3,7 +3,9 @@
   "name": "learn-mcp-step-04",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-29",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
   "vars": {
     "BETTER_AUTH_URL": "https://learn-mcp-step-04.ipatel-me.workers.dev"
@@ -21,5 +23,8 @@
       "binding": "NOTES",
       "id": "c70e7a34a09d49f898c2407393e03379"
     }
-  ]
+  ],
+  "alias": {
+    "zod/v4": "zod"
+  }
 }
