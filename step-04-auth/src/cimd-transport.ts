@@ -26,6 +26,12 @@ export function isPublicIp(address: string): boolean {
   catch { return false; }
 }
 
+export function assertNoRedirect(response: Response): void {
+  if (response.status >= 300 && response.status < 400) {
+    throw new Error("DNS-over-HTTPS resolver attempted a redirect (HTTP " + response.status + ").");
+  }
+}
+
 async function resolveDns(hostname: string, type: "A" | "AAAA", signal: AbortSignal): Promise<DnsJson> {
   const url = new URL(DNS_ENDPOINT);
   url.searchParams.set("name", hostname);
@@ -33,9 +39,10 @@ async function resolveDns(hostname: string, type: "A" | "AAAA", signal: AbortSig
   const response = await fetch(url, {
     method: "GET",
     headers: { accept: "application/dns-json" },
-    redirect: "error",
+    redirect: "manual",
     signal,
   });
+  assertNoRedirect(response);
   if (!response.ok) throw new Error("DNS-over-HTTPS resolver returned HTTP " + response.status + ".");
   return await response.json() as DnsJson;
 }
