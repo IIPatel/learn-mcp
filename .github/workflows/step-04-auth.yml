@@ -6,6 +6,8 @@ on:
       - bootcamp/step-04-auth
     paths:
       - "step-04-auth/**"
+      - "!step-04-auth/NOTES.md"
+      - "!step-04-auth/README.md"
       - ".github/workflows/step-04-auth.yml"
   workflow_dispatch:
 
