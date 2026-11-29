@@ -5,10 +5,14 @@ import { mcp } from "@better-auth/mcp";
 
 type RuntimeEnv = typeof env & { BETTER_AUTH_SECRET: string };
 const runtimeEnv = env as RuntimeEnv;
-const baseURL = runtimeEnv.BETTER_AUTH_URL;
+// The process.env fallback is used by the Better Auth CLI when it loads this
+// config outside the Workers runtime. Production requests use the binding.
+const baseURL = runtimeEnv.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL
+  ?? "https://learn-mcp-step-04.ipatel-me.workers.dev";
+const authSecret = runtimeEnv.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
 
-if (!baseURL || !runtimeEnv.BETTER_AUTH_SECRET) {
-  throw new Error("BETTER_AUTH_URL and BETTER_AUTH_SECRET must be configured.");
+if (!authSecret) {
+  throw new Error("BETTER_AUTH_SECRET must be configured.");
 }
 
 /**
@@ -19,7 +23,7 @@ if (!baseURL || !runtimeEnv.BETTER_AUTH_SECRET) {
 export const auth = betterAuth({
   appName: "Learn MCP Step 04",
   baseURL,
-  secret: runtimeEnv.BETTER_AUTH_SECRET,
+  secret: authSecret,
   database: runtimeEnv.AUTH_DB,
   trustedOrigins: [baseURL],
   emailAndPassword: {
