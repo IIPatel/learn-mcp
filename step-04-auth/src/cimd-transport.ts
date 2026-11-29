@@ -214,7 +214,7 @@ async function fetchPinnedAddress(url: URL, address: string, request: Request): 
       });
       socket.once("end", () => resolve(concatBytes(chunks)));
       socket.once("error", reject);
-      socket.end(requestLines.join("\\r\\n") + "\\r\\n\\r\\n");
+      socket.end(requestLines.join("\r\n") + "\r\n\r\n");
     });
 
     return parseHttpResponse(raw, request.method);
