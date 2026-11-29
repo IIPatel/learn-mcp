@@ -72,3 +72,16 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - This is a milestone defence step: record a spoken screen defence of up to five minutes, accessible to graders without sign-in. It must show the running step, trace one tool end-to-end, explain one tenant-isolation decision and its test, and explain one implementation change/refusal.
 - SSO remains optional; core OAuth, tenant isolation, deployment and both client tests take priority.
 - Submission deadline confirmed in the official guide: Sunday 13 December 2026, 11:59 PM PKT.
+## Implementation progress (2026-11-29)
+
+- Copied the cumulative Step 03 implementation into this folder: MCP tools, resources, prompts, KV storage baseline, tests, scripts, TypeScript and Vitest configuration. The Step 04 README and this NOTES file were preserved.
+- Created dedicated Cloudflare resources:
+  - D1 auth database: `learn-mcp-step-04-auth` (APAC).
+  - KV notes namespace: `learn-mcp-step-04-notes`.
+- Updated the Worker name to `learn-mcp-step-04` and bound only the Step 04 D1/KV resources.
+- Added pinned Better Auth, MCP authorization and OAuth-provider dependencies; the branch CI generated and committed the matching lockfile.
+- Added initial Better Auth configuration, personal-company provisioning, active-organization session selection, signed OAuth consent pages, and company/user-scoped note keys.
+- Added the initial unauthenticated MCP boundary and protected-resource discovery tests.
+- Initial CI run `46229233202` installed dependencies and generated Worker types successfully, then found TypeScript errors in the first implementation. Those compile issues were corrected in commit `fdee4c781ea9aabd77fec3b0edd19bee63977139`; a fresh validation run is still required.
+- OAuth CIMD is not yet enabled. The current Better Auth documentation requires a DNS-resolving, IP-pinning transport for CIMD in Workers; a plain DNS pre-check followed by global `fetch()` would be unsafe. This transport and DCR compatibility will be resolved before client sign-in testing.
+- No D1 schema migration has been generated or applied yet. No Worker deployment has been made. The live URL remains pending.
