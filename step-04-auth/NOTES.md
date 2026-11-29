@@ -95,3 +95,9 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - The Vitest suite applies that migration plan to its isolated D1 database before checking discovery metadata and the auth tables.
 - A temporary `POST /__internal/migrate` endpoint is secret-gated for the first remote D1 migration. It must be removed after successful application, and its one-time secret deleted.
 - The programmatic migration and tests have not yet passed; the next CI run is the verification checkpoint.
+## CIMD and client-registration compatibility
+
+- Composed Better Auth's MCP plugin with its CIMD plugin using the MCP 2026-07-28 metadata profile. Dynamic Client Registration is enabled only as a compatibility fallback for older clients.
+- Added a Worker-specific CIMD transport. It resolves A and AAAA records through a fixed DNS-over-HTTPS resolver, rejects every non-public/special-use answer, connects to the selected literal IP, and uses TLS SNI/certificate verification against the original hostname. It allows only HTTPS port 443 and GET/HEAD, requests identity encoding, enforces a response-size ceiling, and does not follow redirects.
+- The initial Cloudflare TCP-socket approach was discarded because the documented `startTls()` API does not expose a hostname override. The current implementation uses the Workers-supported `node:tls` client with the validated IP as the connection host and the original hostname as `servername`.
+- Unit tests cover public versus private, loopback, link-local, documentation, multicast and reserved IP ranges. The implementation still needs CI verification and live OAuth client testing; no claim is made yet that Claude or ChatGPT CIMD discovery succeeds.
