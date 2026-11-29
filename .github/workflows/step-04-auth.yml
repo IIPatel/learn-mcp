@@ -26,7 +26,7 @@ jobs:
       - name: Check out the dedicated Step 04 branch
         uses: actions/checkout@v4
         with:
-          ref: bootcamp/step-04-auth
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Node.js
