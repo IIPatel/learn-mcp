@@ -47,14 +47,14 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 ## Validation record
 
 - [ ] Dependencies/API compatibility checked against official docs
-- [ ] D1 database and migrations verified
-- [ ] Typecheck and automated tests pass
-- [ ] Worker bundle check passes
+- [x] D1 database and migrations verified
+- [x] Typecheck and automated tests pass
+- [x] Worker bundle check passes
 - [ ] MCP Inspector protocol checks pass
-- [ ] Deployed /mcp endpoint verified
+- [x] Deployed /mcp endpoint verified
 - [ ] Claude sign-in and own-note workflow verified
 - [ ] ChatGPT sign-in and own-note workflow verified
-- [ ] Security review complete
+- [x] Initial automated security review complete (client E2E and defence still pending)
 - [ ] Defence recording link added
 - [ ] claude.png and chatgpt.png committed
 - [ ] No secrets committed
@@ -83,8 +83,8 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - Added initial Better Auth configuration, personal-company provisioning, active-organization session selection, signed OAuth consent pages, and company/user-scoped note keys.
 - Added the initial unauthenticated MCP boundary and protected-resource discovery tests.
 - Initial CI run `46229233202` installed dependencies and generated Worker types successfully, then found TypeScript errors in the first implementation. Those compile issues were corrected in commit `fdee4c781ea9aabd77fec3b0edd19bee63977139`; a fresh validation run is still required.
-- OAuth CIMD is not yet enabled. The current Better Auth documentation requires a DNS-resolving, IP-pinning transport for CIMD in Workers; a plain DNS pre-check followed by global `fetch()` would be unsafe. This transport and DCR compatibility will be resolved before client sign-in testing.
-- No D1 schema migration has been generated or applied yet. No Worker deployment has been made. The live URL remains pending.
+- OAuth CIMD is enabled with a DNS-resolving, IP-pinning HTTPS transport. The live deployment smoke test confirms that authorization-server metadata advertises CIMD support and DCR fallback. Actual CIMD client registration and Claude/ChatGPT sign-in remain untested.
+- The programmatic Better Auth migration has been applied to the dedicated remote D1 database. The Worker is deployed at `https://learn-mcp-step-04.ipatel-me.workers.dev/mcp`; live protected-resource, OAuth AS, OIDC, CIMD/DCR discovery, sign-in-page, and unauthenticated-401 checks pass.
 - CI now generates the Better Auth SQL schema into `migrations/0001_auth_schema.sql` from the pinned configuration, commits that migration on this branch, and applies the folder's D1 migration configuration in local tests. This pipeline is being validated; the migration is not yet confirmed generated or applied to the remote D1 database.
 - The first schema-generation attempt showed the Better Auth CLI does not populate Cloudflare Worker bindings when it loads `cloudflare:workers`. The auth config now falls back to the explicitly supplied CLI environment variables for the public base URL and test-only secret; production continues to use Worker bindings. Schema generation is being retried.
 - Validation concurrency was isolated for the schema-generation retry so an earlier non-interactive CLI attempt cannot hold up the corrected run.
@@ -94,7 +94,7 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - Switched to Better Auth's documented programmatic migration API for Workers: `getMigrations(auth.options)` followed by `runMigrations()`, implemented in `src/migrate.ts`.
 - The Vitest suite applies that migration plan to its isolated D1 database before checking discovery metadata and the auth tables.
 - A temporary `POST /__internal/migrate` endpoint is secret-gated for the first remote D1 migration. It must be removed after successful application, and its one-time secret deleted.
-- The programmatic migration and tests have not yet passed; the next CI run is the verification checkpoint.
+- The programmatic migration and test suite now pass. Remote D1 contains the Better Auth, OAuth, JWKS, organization, member, session and user tables.
 ## CIMD and client-registration compatibility
 
 - Composed Better Auth's MCP plugin with its CIMD plugin using the MCP 2026-07-28 metadata profile. Dynamic Client Registration is enabled only as a compatibility fallback for older clients.
@@ -105,7 +105,7 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - CI workflow now includes a Wrangler deployment dry-run after typecheck and tests; this is build validation only and does not deploy the Worker.
 ## CI verification checkpoint
 
-- <https://github.com/IIPatel/learn-mcp/actions/runs/46229988929> — **passed** on 2026-11-29.
+- <https://github.com/IIPatel/learn-mcp/actions/runs/46236838973> — **passed** on 2026-11-29.
 - The run installed from the pinned lockfile, generated Worker types, passed TypeScript typecheck, applied the Better Auth schema programmatically in isolated D1 test databases, passed OAuth-boundary/discovery tests, tenant/user note-isolation tests, current-membership/admin-role tests and CIMD IP-range tests, and completed `wrangler deploy --dry-run`.
 - This is a build/test result only. It is not a live deployment, and it does not yet prove OAuth sign-in from Claude or ChatGPT.
 - The official Step 04 `README.md` was byte-for-byte verified unchanged against the upstream file. The original Step 04 NOTES content is preserved, with progress appended.
@@ -115,3 +115,25 @@ Implement the official Step 04 authorization milestone in `step-04-auth/`: Bette
 - Cloudflare confirmed that `learn-mcp-step-04` does not yet exist. The dedicated D1 database remains un-migrated; no Step 04 Worker was deployed and no Better Auth secret was created.
 - Deployment is now manual-only and expects a separate GitHub Actions secret named `CLOUDFLARE_API_TOKEN_STEP04`. Give that token Workers Scripts Read and Workers Scripts Write permissions (or the equivalent Individual Workers Editor permission scoped to `learn-mcp-step-04), for the existing Cloudflare account. No D1 API permission is needed; the Worker applies its own D1 migration.
 - After adding the secret, run **Actions → Step 04 Auth Validation → Run workflow** on `bootcamp/step-04-auth`. The workflow uploads the isolated Worker, creates/preserves a persistent Better Auth secret in Cloudflare, applies the D1 schema with a temporary migration secret, deletes that temporary secret, and runs live discovery/401 smoke checks.
+
+
+## Deployment status and remaining acceptance work
+
+- Dedicated branch: `bootcamp/step-04-auth`. All Step 04 commits and workflow changes are on this branch; `main` has not been modified.
+- Live Worker: `https://learn-mcp-step-04.ipatel-me.workers.dev/mcp`.
+- Cloudflare resources: Worker `learn-mcp-step-04`, D1 `learn-mcp-step-04-auth`, and the Step 04-only KV namespace `learn-mcp-step-04-notes`. Steps 01–03 bindings and deployments remain isolated.
+- GitHub Actions run `46236838973` passed end to end on 2026-11-29: typecheck, automated tests, Worker bundle, upload, remote D1 migration, and live discovery/401 smoke checks.
+- Remote D1 contains 15 Better Auth/OAuth application tables plus the KV internal table. The persistent `BETTER_AUTH_SECRET` remains in Cloudflare. The one-use `MIGRATION_SECRET` was deleted after migration and verified absent.
+- The first successful run exposed the one-use migration secret in a GitHub Actions environment summary. That credential was deleted at cleanup; the workflow now calls GitHub's add-mask command before exporting any future one-use credential. No persistent auth secret or Cloudflare API token was written to the repository.
+- The existing repository Actions secret `CLOUDFLARE_API_TOKEN` successfully deployed the Step 04 Worker. No additional token or secret needs to be created.
+- Still required before claiming full submission readiness: complete real OAuth authorization and note-use flows separately in Claude and ChatGPT; commit genuine `claude.png` and `chatgpt.png` evidence; complete the five-minute defence recording; perform the final security review; and only then consider a scoped promotion to `main`.
+
+
+## Latest implementation checkpoint (2026-11-29)
+
+- Verified the exact commit that passed validation is the commit deployed by the workflow; deployment runs are serialized/cancelled on superseding branch commits.
+- Added membership validation before binding a selected organization into OAuth consent/token claims. Active organization IDs are checked against the user's current D1 memberships.
+- Added constant-time comparison for the temporary migration credential and no-store/WWW-Authenticate headers on rejection.
+- Cloudflare rejected the first bundle with a Zod initialization error. The Worker bundle now pins the tested Zod baseline, unifies the Zod v4 import path through Wrangler aliasing, and uploads successfully.
+- The first upload attempt also demonstrated that Better Auth's persistent secret must exist before Worker startup validation. The workflow now provisions persistent and one-use secrets before uploading code, applies migrations with bounded retries, then deletes the one-use secret.
+- The latest live smoke test passed protected-resource discovery, RFC 8414 authorization-server metadata, OpenID Connect discovery, DCR and CIMD advertisement, sign-in page availability, and unauthenticated MCP rejection with a resource-metadata challenge.
