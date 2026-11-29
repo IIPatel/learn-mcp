@@ -21,7 +21,7 @@ describe("CIMD DNS resolver redirect handling", () => {
     expect(() => assertNoRedirect(new Response("{}", { status: 200 }))).not.toThrow();
   });
 
-  it("rejects redirects explicitly while using Workers-compatible manual redirect mode", () => {
+  it("rejects metadata redirects explicitly while using Workers-compatible manual redirect mode", () => {
     expect(() => assertNoRedirect(new Response(null, {
       status: 302,
       headers: { location: "https://example.com/elsewhere" },
