@@ -1,4 +1,4 @@
-name: Step 04 Auth Validation
+name: Step 04 Auth Validation and Deployment
 
 on:
   push:
@@ -68,11 +68,12 @@ jobs:
       - name: Build Worker bundle without deploying
         run: npx wrangler deploy --dry-run
   deploy-and-smoke:
-    name: Manually deploy Step 04 and run live OAuth boundary smoke test
+    name: Deploy Step 04 and run live OAuth boundary smoke test
     runs-on: ubuntu-latest
     needs: validate
-    # Keep deployment opt-in until the dedicated Step 04 Cloudflare token is installed.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/bootcamp/step-04-auth'
+    # Deploy only from the dedicated Step 04 branch. This branch owns an isolated Worker,
+    # D1 database, and KV namespace; pushes here are safe to deploy automatically.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/bootcamp/step-04-auth'
     env:
       CLOUDFLARE_ACCOUNT_ID: "b765580c3e9f4cf2487fd2f79ad1217e"
       WORKER_NAME: learn-mcp-step-04
