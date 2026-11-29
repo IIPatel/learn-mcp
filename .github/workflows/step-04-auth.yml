@@ -59,5 +59,8 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Configure an ephemeral local-only auth secret
+        run: printf 'BETTER_AUTH_SECRET=step-04-ci-only-not-a-production-secret-change-me\n' > .dev.vars
+
       - name: Unit and integration tests
         run: npm test
