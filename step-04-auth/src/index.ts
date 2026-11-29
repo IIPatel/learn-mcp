@@ -4,16 +4,8 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
+import { createTenantNotesStore, type TenantNote } from "./tenant-notes";
 import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignUp } from "./pages";
-
-interface Note {
-  id: string;
-  title: string;
-  body: string;
-  tags?: string[];
-  createdAt: string;
-  updatedAt: string;
-}
 
 interface Identity {
   userId: string;
@@ -26,27 +18,8 @@ const resource = `${baseURL}/mcp`;
 const organizationClaim = `${baseURL}/claims/organization_id`;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function notePrefix(identity: Identity): string {
-  return `org:${identity.organizationId}:user:${identity.userId}:note:`;
-}
-
-async function readNote(identity: Identity, id: string): Promise<Note | null> {
-  return env.NOTES.get(`${notePrefix(identity)}${id}`, "json") as Promise<Note | null>;
-}
-
-async function listNotes(identity: Identity, tag?: string): Promise<Note[]> {
-  const prefix = notePrefix(identity);
-  const listed = await env.NOTES.list({ prefix });
-  const notes = await Promise.all(listed.keys.map(({ name }) =>
-    env.NOTES.get(name, "json") as Promise<Note | null>,
-  ));
-  return notes
-    .filter((note): note is Note => note !== null)
-    .filter((note) => !tag || (note.tags ?? []).some((item) => item.toLowerCase() === tag.toLowerCase()))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-}
-
 function createServer(identity: Identity): McpServer {
+  const noteStore = createTenantNotesStore(env.NOTES, identity);
   const server = new McpServer({ name: "learn-mcp-step-04", version: "1.0.0" });
 
   server.registerTool("list_notes", {
@@ -57,7 +30,7 @@ function createServer(identity: Identity): McpServer {
     },
     annotations: { readOnlyHint: true },
   }, async ({ limit, tag }) => {
-    const notes = (await listNotes(identity, tag)).slice(0, limit);
+    const notes = (await noteStore.list(tag)).slice(0, limit);
     return {
       structuredContent: { notes },
       content: [{ type: "text" as const, text: notes.length
@@ -71,7 +44,7 @@ function createServer(identity: Identity): McpServer {
     inputSchema: { id: z.string().uuid() },
     annotations: { readOnlyHint: true },
   }, async ({ id }) => {
-    const note = await readNote(identity, id);
+    const note = await noteStore.get(id);
     if (!note) return { isError: true, content: [{ type: "text" as const, text: "Note not found in your personal workspace." }] };
     return {
       structuredContent: { note },
@@ -88,12 +61,12 @@ function createServer(identity: Identity): McpServer {
     },
   }, async ({ title, body, tags }) => {
     const now = new Date().toISOString();
-    const note: Note = {
+    const note: TenantNote = {
       id: crypto.randomUUID(), title, body,
       tags: [...new Set(tags.map((tag) => tag.toLowerCase()))],
       createdAt: now, updatedAt: now,
     };
-    await env.NOTES.put(`${notePrefix(identity)}${note.id}`, JSON.stringify(note));
+    await noteStore.put(note);
     return { structuredContent: { note }, content: [{ type: "text" as const, text: `Created note "${note.title}" with ID ${note.id}.` }] };
   });
 
@@ -104,7 +77,7 @@ function createServer(identity: Identity): McpServer {
   }, async ({ id }) => {
     const note = await readNote(identity, id);
     if (!note) return { isError: true, content: [{ type: "text" as const, text: "Note not found in your personal workspace; nothing was deleted." }] };
-    await env.NOTES.delete(`${notePrefix(identity)}${id}`);
+    await noteStore.delete(id);
     return { structuredContent: { deleted: true, id }, content: [{ type: "text" as const, text: `Deleted note "${note.title}" (${id}).` }] };
   });
 
