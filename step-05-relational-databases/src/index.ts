@@ -1,4 +1,4 @@
-import { McpServer, ResourceTemplate, createMcpHandler } from "@modelcontextprotocol/server";
+import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
