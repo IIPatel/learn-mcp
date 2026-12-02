@@ -12,7 +12,7 @@ describe("verified tenant identity and role checks", () => {
     const userId = crypto.randomUUID();
     const organizationId = crypto.randomUUID();
     const memberId = crypto.randomUUID();
-    const claim = "https://learn-mcp-step-04.ipatel-me.workers.dev/claims/organization_id";
+    const claim = "https://learn-mcp-step-05.ipatel-me.workers.dev/claims/organization_id";
     const now = Date.now();
 
     await env.AUTH_DB.batch([
