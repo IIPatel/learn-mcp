@@ -9,7 +9,8 @@
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "test:remote": "node scripts/live-smoke.mjs",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed-company": "tsx scripts/seed-company.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
@@ -19,13 +20,12 @@
     "agents": "0.34.1",
     "better-auth": "1.7.28",
     "ipaddr.js": "2.2.0",
-    "pg": "^8.16.3",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@neondatabase/serverless": "^1.0.2"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.0",
     "@types/node": "26.6.11",
-    "@types/pg": "^8.15.5",
     "tsx": "^4.20.6",
     "typescript": "7.0.2",
     "vitest": "4.1.12",
