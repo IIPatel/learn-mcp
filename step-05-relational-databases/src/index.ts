@@ -35,10 +35,9 @@ function createServer(identity: Identity): McpServer {
     description: "Describe the five normalized sales tables, columns and keys. Use this to explain the schema. No arbitrary SQL is accepted.",
     inputSchema: {}, annotations: { readOnlyHint: true },
   }, async () => {
-    const rows = await sales.describe() as Array<{table_name:string;column_name:string;data_type:string;is_nullable:string}>;
-    const schema = Object.groupBy(rows, row => row.table_name);
-    return { structuredContent: { schema, tenantKey: "org_id participates in every primary and foreign key" },
-      content: [{ type: "text" as const, text: Object.entries(schema).map(([name,cols]) => name + ": " + cols?.map(x => x.column_name + " (" + x.data_type + ")").join(", ")).join("\n") + "\nComposite tenant keys prevent cross-company references." }] };
+    const schema = await sales.describe();
+    return { structuredContent: { ...schema, tenantKey: "org_id participates in every primary and foreign key" },
+      content: [{ type: "text" as const, text: JSON.stringify(schema) + "\\nComposite tenant keys prevent cross-company references." }] };
   });
   server.registerTool("answer_business_question", {
     description: "Answer one of ten named sales questions using fixed parameterized SQL scoped to the signed-in company. Never accept or generate SQL.",
