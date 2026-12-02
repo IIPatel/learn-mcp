@@ -1,37 +1,44 @@
 # Step 05 — Relational Databases and Normal Forms
 
-**Live MCP URL:** Pending Neon setup and deployment.
+**Live MCP URL:** Pending deployment — https://learn-mcp-step-05.ipatel-me.workers.dev/mcp
 
-## Status
+## Architecture
+Better Auth and membership remain in D1. Neon PostgreSQL is the business-data system of record. The MCP server exposes exactly three read-only business tools: `describe_schema`, `answer_business_question`, and `compare_designs`. Tenant identity comes from verified OAuth claims and a fresh D1 membership lookup; the client cannot supply an org ID or SQL.
 
-- [x] Dedicated working branch created: `bootcamp/step-05-relational-databases`
-- [x] Step 04 application source copied into this step's folder as the starting point
-- [x] Dedicated Step 05 D1 authentication database created in Cloudflare
-- [ ] Neon project and isolated `step-05` / development branches created
-- [ ] PostgreSQL schema, migrations and migration runner implemented
-- [ ] 1NF, 2NF and 3NF walkthrough with anomalies documented
-- [ ] Tenant-safe composite keys and foreign keys verified
-- [ ] Three fixed-query, read-only MCP tools implemented
-- [ ] Automated integration tests run against a real test database
-- [ ] Fresh Neon branch migration verification
-- [ ] Worker deployed and live `/mcp` smoke-tested
-- [ ] Claude and ChatGPT manual tests and screenshots
-- [ ] Final reflection, tag and submission
+## Normalization walkthrough
+- **Flat spreadsheet:** `staging.flat_sales` repeats customer and product facts on every order line. `multi_product_cell` deliberately contains multiple products in one cell. A customer email is recorded with more than one city, demonstrating an update anomaly. Insert anomaly: a new customer/product cannot be recorded without inventing an order. Delete anomaly: deleting the last order can erase the only copy of customer/product facts.
+- **1NF — one value per cell:** migration 002 expands the comma-separated multi-product cell into atomic rows in `staging.sales_1nf`; no cell contains a list of products.
+- **2NF — every non-key fact depends on the whole key:** migration 003 separates order/customer facts, product/category facts and order-line facts in staging projections. Quantity and sale price belong to an order-product line; customer details depend on customer, not on a partial order-line key.
+- **3NF — no transitive non-key dependency:** migration 004 creates `customers`, `categories`, `products`, `orders`, and `order_items`. Category names belong in categories rather than being repeated in products; customer details belong in customers rather than orders. Every PK and FK includes `org_id`, with NOT NULL, CHECK and UNIQUE constraints.
+- **Historical copy on purpose:** `order_items.unit_price` records the price charged at the time of sale. A later change to `products.catalog_price` must not rewrite past invoices.
 
-## Architecture decisions
+## ER diagram
+```mermaid
+erDiagram
+  customers ||--o{ orders : places
+  orders ||--|{ order_items : contains
+  products ||--o{ order_items : sold_as
+  categories ||--o{ products : groups
+  customers { text org_id PK text customer_id PK text email }
+  categories { text org_id PK text category_id PK text category_name }
+  products { text org_id PK text product_id PK text category_id FK numeric catalog_price }
+  orders { text org_id PK text order_id PK text customer_id FK date order_date }
+  order_items { text org_id PK text order_id PK text line_no PK text product_id FK numeric unit_price }
+```
 
-- Better Auth and company membership remain in the dedicated D1 database.
-- Neon PostgreSQL becomes the business-data system of record.
-- The old KV notes store and notes tools are removed from this step's Worker.
-- Every business table is tenant-owned; tenant identity is derived from verified OAuth context, never from tool arguments.
-- SQL is fixed and parameterized in server code. The model chooses a named business question, never arbitrary SQL.
-- The order-line `unit_price` is retained as the historical transaction price even if the catalogue price changes.
-- Migrations are numbered, applied in order and recorded in a migration ledger.
+## Ten named business questions
+`monthly_revenue`, `top_products`, `best_customers`, `revenue_by_category`, `order_count`, `average_order_value`, `top_cities`, `monthly_orders`, `repeat_customers`, `recent_orders`.
 
-## Learning record
+## Migration and seed
+Use `DATABASE_URL` locally (never commit it), run `npm run db:migrate`, and optionally set `TARGET_ORG_ID` to the exact company ID obtained from D1 membership before `npm run db:seed-company`. The seed script copies demo tenant rows into the chosen tenant. The Wrangler Worker uses a secret binding named `DATABASE_URL`; D1 remains the only auth store.
 
-Before implementation, work through the official Step 05 reading list and explain each SQL statement and expected result before execution. The 1NF/2NF/3NF walkthrough and ER diagram will be added here as the schema is built.
-
-## Outstanding external setup
-
-Create a Neon project and a dedicated branch named `step-05`, then a child development branch. Do not reuse a production database or the Step 04 resources. Keep the connection string out of Git; provide it only as a Wrangler secret and local `.dev.vars`.
+## Progress
+- [x] Dedicated Step 05 Worker branch and separate D1 auth database
+- [x] Neon project with `step-05` and child `step-05-dev` branches
+- [x] 1NF/2NF/3NF migration files and normalized schema
+- [x] Three fixed-query, tenant-scoped, read-only MCP tools
+- [ ] Regenerate package lockfile; typecheck and automated tests
+- [ ] Fresh-branch migration verification and constraint/anomaly checks
+- [ ] Set Cloudflare secrets, deploy and live smoke test
+- [ ] Claude and ChatGPT client tests with genuine screenshots
+- [ ] Tag `step-05-done` and submit through official form
