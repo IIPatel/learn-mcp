@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
@@ -136,7 +136,7 @@ export const auth = betterAuth({
           [`${baseURL}/claims/organization_id`]: referenceId,
         };
       },
-    }),
+    }) as unknown as BetterAuthPlugin,
     cimd({
       fetchClientMetadataResource,
       metadataProfile: "mcp-2026-07-28",

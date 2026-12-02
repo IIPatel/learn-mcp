@@ -1,6 +1,12 @@
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { auth } from "./auth";
 
+// These plugin endpoints exist at runtime; Better Auth 1.7.28 currently omits them from InferAPI.
+const authApi = auth.api as unknown as {
+  getOAuthClientPublic(input: { query: { client_id: string }; headers: Headers }): Promise<{ client_name?: string | null }>;
+  listOrganizations(input: { headers: Headers }): Promise<Array<{ id: string; name: string }>>;
+};
+
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -105,7 +111,7 @@ export async function renderConsent(request: Request): Promise<Response> {
   const clientId = query.get("client_id");
   if (!clientId) return html("<h1>Invalid authorization request</h1><p>No client identifier was supplied.</p>");
   try {
-    const client = await auth.api.getOAuthClientPublic({ query: { client_id: clientId }, headers: request.headers });
+    const client = await authApi.getOAuthClientPublic({ query: { client_id: clientId }, headers: request.headers });
     const clientIdHost = clientDisplayHost(clientId);
     const redirectUri = query.get("redirect_uri") ?? "";
     let redirectHost = redirectUri;
@@ -132,7 +138,7 @@ export async function renderOrganizationPicker(request: Request): Promise<Respon
   const oauthQuery = signedOAuthQuery(request);
   if (!oauthQuery) return html("<h1>Invalid request</h1><p>Return to your MCP client and try again.</p>");
   try {
-    const organizations = await auth.api.listOrganizations({ headers: request.headers });
+    const organizations = await authApi.listOrganizations({ headers: request.headers });
     if (!organizations.length) return html("<h1>No company workspace</h1><p>Your account does not have a company membership. Contact the server administrator.</p>");
     return html(`<h1>Choose your company</h1><p>Select the company whose notes this MCP connection may access.</p>
 <form id="form"><label for="organization">Company</label><select id="organization" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px">${organizations.map((org) => `<option value="${escapeHtml(org.id)}">${escapeHtml(org.name)}</option>`).join("")}</select>

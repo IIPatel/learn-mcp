@@ -57,7 +57,7 @@ function createServer(identity: Identity): McpServer {
 }
 
 const protectedMcp = requireMcpAuth(
-  auth,
+  auth as unknown as Parameters<typeof requireMcpAuth>[0],
   async (request, claims) => {
     const identity = await resolveTenantIdentity(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
     if (!identity) {
