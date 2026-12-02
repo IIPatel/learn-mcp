@@ -17,7 +17,7 @@
     }
   ],
   "secrets": {
-    "required": ["DATABASE_URL", "BETTER_AUTH_SECRET"]
+    "required": ["DATABASE_URL", "BETTER_AUTH_SECRET", "MIGRATION_SECRET"]
   },
   "alias": {
     "zod/v4": "zod"
