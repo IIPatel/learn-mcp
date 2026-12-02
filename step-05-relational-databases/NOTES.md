@@ -32,13 +32,13 @@ erDiagram
 ## Migration and seed
 Use `DATABASE_URL` locally (never commit it), run `npm run db:migrate`, and optionally set `TARGET_ORG_ID` to the exact company ID obtained from D1 membership before `npm run db:seed-company`. The seed script copies demo tenant rows into the chosen tenant. The Wrangler Worker uses a secret binding named `DATABASE_URL`; D1 remains the only auth store.
 
-## Progress
+## Verified database results\n\nOn the isolated development branch: 52 flat sales rows, 60 atomic 1NF rows, 4 customers, 4 products, 52 orders and 60 order items. Amina's repeated email appears with Karachi and Lahore in the flat data, demonstrating an update anomaly. All ten fixed query variants were executed against both flat and normalized models. Their revenue differences are visible because the flat representation hides the extra products stored in its multi-product cell.\n\nThe old Step 04 lockfile was removed because it did not describe the new Neon driver dependency. Run `npm install` in this folder to generate the correct lockfile before local `npm ci` use.\n\n## Progress
 - [x] Dedicated Step 05 Worker branch and separate D1 auth database
 - [x] Neon project with `step-05` and child `step-05-dev` branches
 - [x] 1NF/2NF/3NF migration files and normalized schema
-- [x] Three fixed-query, tenant-scoped, read-only MCP tools
-- [ ] Regenerate package lockfile; typecheck and automated tests
-- [ ] Fresh-branch migration verification and constraint/anomaly checks
+- [x] Three fixed-query, tenant-scoped, read-only MCP tools (ten named business questions; flat-vs-normalized comparison)
+- [ ] Run npm install to generate a fresh package-lock.json; typecheck and automated tests
+- [x] Apply full schema and sample data on isolated step-05 and step-05-dev branches; verify table counts, tenant composite keys/FKs and city anomaly\n- [x] Execute all ten normalized and all ten flat-query variants successfully on step-05-dev
 - [ ] Set Cloudflare secrets, deploy and live smoke test
 - [ ] Claude and ChatGPT client tests with genuine screenshots
 - [ ] Tag `step-05-done` and submit through official form
