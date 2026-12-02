@@ -37,8 +37,9 @@ Use `DATABASE_URL` locally (never commit it), run `npm run db:migrate`, and opti
 - [x] Neon project with `step-05` and child `step-05-dev` branches
 - [x] 1NF/2NF/3NF migration files and normalized schema
 - [x] Three fixed-query, tenant-scoped, read-only MCP tools (ten named business questions; flat-vs-normalized comparison)
-- [ ] Run npm install to generate a fresh package-lock.json; typecheck and automated tests
+- [x] Generated a fresh package-lock.json in the isolated Node 24 build environment; `npm run typecheck` passes after narrowing Better Auth plugin API type gaps; `npm test` passes (5 files, 44 tests). The generated lockfile still needs to be committed to this branch.
 - [x] Apply full schema and sample data on isolated step-05 and step-05-dev branches; verify table counts, tenant composite keys/FKs and city anomaly\n- [x] Execute all ten normalized and all ten flat-query variants successfully on step-05-dev
+- [x] Run `npm run db:migrate` itself against a new Neon branch `step-05-migration-verify-20261202` forked from `main`; all four numbered migration files applied successfully and `public.schema_migrations` recorded versions 001–004
 - [ ] Set Cloudflare secrets, deploy and live smoke test
 - [ ] Claude and ChatGPT client tests with genuine screenshots
 - [ ] Tag `step-05-done` and submit through official form
