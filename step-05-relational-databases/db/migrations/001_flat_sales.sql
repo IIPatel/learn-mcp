@@ -10,3 +10,8 @@ SELECT 'demo-stockroom','ORD-'||n,1,DATE '2025-01-01'+n*7,
 (CASE p WHEN 1 THEN 18 WHEN 2 THEN 14 WHEN 3 THEN 32 ELSE 9.5 END),1+n%3,
 CASE WHEN n%11=0 THEN 'Thermal Bottle, Canvas Tote' END
 FROM (SELECT n,1+n%4 c,1+n%4 p FROM generate_series(1,52)n) x;
+
+-- A one-time customer makes the delete anomaly observable without deleting data.
+INSERT INTO staging.flat_sales
+(org_id,order_id,line_no,order_date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity)
+VALUES ('demo-stockroom','ORD-ONE-OFF',1,DATE '2025-12-30','Layla Noor','layla@example.test','Multan','Notebook Set','Stationery',9.50,1);
