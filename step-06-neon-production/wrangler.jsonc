@@ -19,7 +19,7 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "00000000000000000000000000000000",
+      "id": "HYPERDRIVE_ID_PENDING",
       "localConnectionString": "postgresql://mcp_connector:replace-me@localhost:5432/neondb"
     }
   ],
