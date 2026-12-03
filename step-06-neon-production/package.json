@@ -21,7 +21,8 @@
     "better-auth": "1.7.28",
     "ipaddr.js": "2.2.0",
     "zod": "4.6.7",
-    "@neondatabase/serverless": "^1.0.2"
+    "@neondatabase/serverless": "^1.0.2",
+    "postgres": "^3.4.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.0",
