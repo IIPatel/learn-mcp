@@ -7,7 +7,7 @@ on:
       - ".github/workflows/step-05-relational-databases.yml"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: step-05-relational-databases
   cancel-in-progress: true
@@ -27,6 +27,21 @@ jobs:
           node-version: "22"
       - name: Install dependencies and refresh lockfile in CI
         run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Commit freshly generated dependency lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo "npm install did not generate package-lock.json" >&2
+            exit 1
+          fi
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "Add fresh Step 05 dependency lockfile"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Generate Worker types
         run: npx wrangler types
       - name: Typecheck
