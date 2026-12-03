@@ -87,6 +87,15 @@ jobs:
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
           npx wrangler deploy --dry-run --outdir dist --no-minify
+      - name: Upload isolated Step 05 Worker with D1 auth binding
+        working-directory: step-05-relational-databases
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cat > metadata.json <<'JSON'
+          {"main_module":"index.js","compatibility_date":"2026-12-02","compatibility_flags":["nodejs_compat"],"bindings":[{"type":"d1","name":"AUTH_DB","database_id":"0dedbc65-b545-401e-86ba-84a213bad18c"},{"type":"plain_text","name":"BETTER_AUTH_URL","text":"https://learn-mcp-step-05.ipatel-me.workers.dev"}]}
+          JSON
+          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -F "metadata=@metadata.json;type=application/json" -F "index.js=@dist/index.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME"
       - name: Provision persistent Better Auth and temporary migration secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -110,15 +119,6 @@ jobs:
           rm -f /tmp/secret.json
           echo "MIGRATION_SECRET=$migration" >> "$GITHUB_ENV"
           unset migration
-      - name: Upload isolated Step 05 Worker with D1 auth binding
-        working-directory: step-05-relational-databases
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          cat > metadata.json <<'JSON'
-          {"main_module":"index.js","compatibility_date":"2026-12-02","compatibility_flags":["nodejs_compat"],"bindings":[{"type":"d1","name":"AUTH_DB","database_id":"0dedbc65-b545-401e-86ba-84a213bad18c"},{"type":"plain_text","name":"BETTER_AUTH_URL","text":"https://learn-mcp-step-05.ipatel-me.workers.dev"}]}
-          JSON
-          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -F "metadata=@metadata.json;type=application/json" -F "index.js=@dist/index.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME"
       - name: Apply D1 auth migrations and remove temporary secret
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
