@@ -1,0 +1,7 @@
+# Local development only. Never commit real credentials.
+BETTER_AUTH_SECRET=replace-with-a-random-secret-at-least-32-characters
+MIGRATION_SECRET=replace-with-a-separate-random-one-time-migration-secret
+
+# Set this to the Step 06 development branch's connector-role URL locally.
+# Production uses the HYPERDRIVE binding instead.
+HYPERDRIVE_LOCAL_CONNECTION_STRING=postgresql://mcp_connector:replace-me@localhost:5432/neondb
