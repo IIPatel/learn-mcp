@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-06.ipatel-me.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-05-auth",
+      "database_id": "0dedbc65-b545-401e-86ba-84a213bad18c",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_STEP_06_HYPERDRIVE_ID",
+      "localConnectionString": "postgresql://mcp_connector:replace-me@localhost:5432/neondb"
+    }
+  ],
+  "secrets": {
+    "required": ["BETTER_AUTH_SECRET"]
+  },
+  "alias": {
+    "zod/v4": "zod"
+  }
+}
