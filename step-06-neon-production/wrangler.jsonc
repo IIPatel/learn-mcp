@@ -19,12 +19,12 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "HYPERDRIVE_ID_PENDING",
+      "id": "00000000000000000000000000000000",
       "localConnectionString": "postgresql://mcp_connector:replace-me@localhost:5432/neondb"
     }
   ],
   "secrets": {
-    "required": ["BETTER_AUTH_SECRET"]
+    "required": ["BETTER_AUTH_SECRET", "MIGRATION_SECRET"]
   },
   "alias": {
     "zod/v4": "zod"
