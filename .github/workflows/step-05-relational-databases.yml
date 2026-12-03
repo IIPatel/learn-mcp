@@ -1,5 +1,10 @@
 name: Step 05 Relational Database Validation and Deployment
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "step-05-relational-databases/**"
+      - ".github/workflows/step-05-relational-databases.yml"
   push:
     branches: [bootcamp/step-05-relational-databases]
     paths:
@@ -35,7 +40,7 @@ jobs:
             echo "npm install did not generate package-lock.json" >&2
             exit 1
           fi
-          if ! git diff --quiet -- package-lock.json; then
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && ! git diff --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
