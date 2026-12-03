@@ -1,6 +1,8 @@
 # Step 05 — Relational Databases and Normal Forms
 
-**Live MCP URL:** Pending deployment — https://learn-mcp-step-05.ipatel-me.workers.dev/mcp
+**Live MCP URL:** https://learn-mcp-step-05.ipatel-me.workers.dev/mcp
+
+**Deployment status:** Worker deployment succeeded in Cloudflare. `BETTER_AUTH_SECRET` and the Neon `DATABASE_URL` are provisioned as Worker secrets. The live authenticated `/mcp` client smoke test and Claude/ChatGPT screenshots remain to be completed.
 
 ## Architecture
 Better Auth and membership remain in D1. Neon PostgreSQL is the business-data system of record. The MCP server exposes exactly three read-only business tools: `describe_schema`, `answer_business_question`, and `compare_designs`. Tenant identity comes from verified OAuth claims and a fresh D1 membership lookup; the client cannot supply an org ID or SQL.
@@ -40,7 +42,8 @@ Use `DATABASE_URL` locally (never commit it), run `npm run db:migrate`, and opti
 - [x] Generated a fresh package-lock.json in the isolated Node 24 build environment; `npm run typecheck` passes after narrowing Better Auth plugin API type gaps; `npm test` passes (5 files, 44 tests). The generated lockfile still needs to be committed to this branch.
 - [x] Apply full schema and sample data on isolated step-05 and step-05-dev branches; verify table counts, tenant composite keys/FKs and city anomaly\n- [x] Execute all ten normalized and all ten flat-query variants successfully on step-05-dev
 - [x] Run `npm run db:migrate` itself against a new Neon branch `step-05-migration-verify-20261202` forked from `main`; all four numbered migration files applied successfully and `public.schema_migrations` recorded versions 001–004
-- [ ] Set Cloudflare secrets, deploy and live smoke test
+- [x] Provision Cloudflare `BETTER_AUTH_SECRET` and Neon `DATABASE_URL` Worker secrets; deploy the Step 05 Worker successfully
+- [ ] Verify the live authenticated `/mcp` flow end-to-end
 - [ ] Claude and ChatGPT client tests with genuine screenshots
 - [ ] Tag `step-05-done` and submit through official form
 
