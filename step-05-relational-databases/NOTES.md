@@ -34,7 +34,26 @@ erDiagram
 ## Migration and seed
 Use `DATABASE_URL` locally (never commit it), run `npm run db:migrate`, and optionally set `TARGET_ORG_ID` to the exact company ID obtained from D1 membership before `npm run db:seed-company`. The seed script copies demo tenant rows into the chosen tenant. The Wrangler Worker uses a secret binding named `DATABASE_URL`; D1 remains the only auth store.
 
-## Verified database results\n\nOn the isolated development branch: 53 flat sales rows, 61 atomic 1NF rows, 5 customers, 4 products, 53 orders and 61 order items. Layla Noor has exactly one order, making the delete anomaly observable without deleting data. Amina's repeated email appears with Karachi and Lahore in the flat data, demonstrating an update anomaly. All ten fixed query variants were executed against both flat and normalized models. The live monthly-revenue comparison returned four differing months. Code inspection confirmed that the normalized query calculates revenue with `order_items.unit_price` (the historical transaction price), while the flat query uses `staging.flat_sales.catalog_price`. These are different price semantics: the flat representation does not preserve the actual price charged on each transaction. Therefore, the four differences expose loss of historical pricing information in the flat model; they should not be described simply as arithmetic errors or as differences caused only by multi-product cells.\n\nThe old Step 04 lockfile was removed because it did not describe the new Neon driver dependency. Run `npm install` in this folder to generate the correct lockfile before local `npm ci` use.\n\n## Progress
+## Verified database results
+
+On the isolated development branch: 53 flat sales rows, 61 atomic 1NF rows, 5 customers, 4 products, 53 orders and 61 order items. Layla Noor has exactly one order, making the delete anomaly observable without deleting data. Amina's repeated email appears with Karachi and Lahore in the flat data, demonstrating an update anomaly. All ten fixed query variants were executed against both flat and normalized models.
+
+The old Step 04 lockfile was removed because it did not describe the new Neon driver dependency. Run `npm install` in this folder to generate the correct lockfile before local `npm ci` use.
+
+## Live ChatGPT MCP verification
+
+The user connected ChatGPT to the live Step 05 MCP endpoint and confirmed successful authenticated calls to all three tools against the populated tenant:
+
+- `describe_schema` returned the five normalized tables (`customers`, `orders`, `order_items`, `products`, `categories`), tenant-aware keys, constraints and relationships.
+- `answer_business_question` with `question=monthly_revenue` and `since=null` returned 12 monthly records for 2025. January–December values: 169.50, 147.00, 156.50, 211.50, 119.00, 170.50, 215.50, 183.00, 170.50, 138.50, 192.50, 197.00. No currency is asserted because the tool response does not specify one.
+- `compare_designs` with `question=monthly_revenue` returned both normalized and flat results. March (156.50 vs 124.50), June (170.50 vs 138.50), August (183.00 vs 151.00), and November (192.50 vs 160.50) differed; the other eight months matched.
+- The comparison detected one customer email with two city values: `amina@example.test` (Karachi and Lahore). The tool also described the corresponding update, insert and delete anomalies.
+
+Code inspection confirmed why the four revenue values differ: the normalized query uses `order_items.unit_price` (historical transaction price), while the flat query uses `staging.flat_sales.catalog_price` (catalog price). The flat model therefore does not preserve the actual historical price charged on each transaction. This is a price-semantics/data-loss difference, not evidence of an arithmetic failure.
+
+These were user-confirmed live tool responses, not simulated examples. No arbitrary SQL was submitted. Claude testing and genuine client screenshots are still outstanding.
+
+## Progress
 - [x] Dedicated Step 05 Worker branch and separate D1 auth database
 - [x] Neon project with `step-05` and child `step-05-dev` branches
 - [x] 1NF/2NF/3NF migration files and normalized schema
