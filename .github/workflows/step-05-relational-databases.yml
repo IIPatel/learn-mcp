@@ -1,5 +1,10 @@
 name: Step 05 Relational Database Validation and Deployment
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "step-05-relational-databases/**"
+      - ".github/workflows/step-05-relational-databases.yml"
   push:
     branches: [bootcamp/step-05-relational-databases]
     paths:
