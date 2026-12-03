@@ -1,8 +1,8 @@
 import { neon } from "@neondatabase/serverless";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-const url=process.env.DATABASE_URL;
-if(!url) throw new Error("DATABASE_URL is required");
+const url=process.env.MIGRATION_DATABASE_URL;
+if(!url) throw new Error("MIGRATION_DATABASE_URL is required");
 const sql=neon(url);
 await sql`CREATE TABLE IF NOT EXISTS public.schema_migrations(version text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())`;
 const files=(await readdir(resolve("db/migrations"))).filter(x=>/^\d+_[\w-]+\.sql$/.test(x)).sort();
