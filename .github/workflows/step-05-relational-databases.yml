@@ -1,0 +1,131 @@
+name: Step 05 Relational Database Validation and Deployment
+on:
+  push:
+    branches: [bootcamp/step-05-relational-databases]
+    paths:
+      - "step-05-relational-databases/**"
+      - ".github/workflows/step-05-relational-databases.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: step-05-relational-databases
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-05-relational-databases
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Install dependencies and refresh lockfile in CI
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Commit freshly generated dependency lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo "npm install did not generate package-lock.json" >&2
+            exit 1
+          fi
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "Add fresh Step 05 dependency lockfile"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Generate Worker types
+        run: npx wrangler types
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Configure isolated test auth secret
+        run: printf 'BETTER_AUTH_SECRET=step-05-ci-only-not-a-production-secret-change-me\n' > .dev.vars
+      - name: Automated tests
+        run: npm test
+      - name: Bundle Worker
+        run: npx wrangler deploy --dry-run --outdir dist --no-minify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step-05-worker-bundle
+          path: step-05-relational-databases/dist/
+          retention-days: 7
+  deploy:
+    runs-on: ubuntu-latest
+    needs: validate
+    if: github.ref == 'refs/heads/bootcamp/step-05-relational-databases' && github.event_name != 'pull_request'
+    env:
+      CLOUDFLARE_ACCOUNT_ID: b765580c3e9f4cf2487fd2f79ad1217e
+      WORKER_NAME: learn-mcp-step-05
+      WORKER_ORIGIN: https://learn-mcp-step-05.ipatel-me.workers.dev
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: bootcamp/step-05-relational-databases
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Verify Cloudflare deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: test -n "$CLOUDFLARE_API_TOKEN"
+      - name: Install and bundle
+        working-directory: step-05-relational-databases
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npx wrangler deploy --dry-run --outdir dist --no-minify
+      - name: Provision persistent Better Auth and temporary migration secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set +x
+          URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
+          for name in BETTER_AUTH_SECRET; do
+            existing=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$URL" 2>/dev/null || true)
+            if ! printf '%s' "$existing" | jq -e --arg n "$name" '.result[]? | select(.name == $n)' >/dev/null; then
+              value=$(openssl rand -base64 48 | tr -d '\n')
+              jq -n --arg name "$name" --arg text "$value" '{name:$name,type:"secret_text",text:$text}' >/tmp/secret.json
+              curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/secret.json "$URL" >/dev/null
+              rm -f /tmp/secret.json
+              unset value
+            fi
+          done
+          migration=$(openssl rand -hex 32)
+          echo "::add-mask::$migration"
+          jq -n --arg text "$migration" '{name:"MIGRATION_SECRET",type:"secret_text",text:$text}' >/tmp/secret.json
+          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/secret.json "$URL" >/dev/null
+          rm -f /tmp/secret.json
+          echo "MIGRATION_SECRET=$migration" >> "$GITHUB_ENV"
+          unset migration
+      - name: Upload isolated Step 05 Worker with D1 auth binding
+        working-directory: step-05-relational-databases
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cat > metadata.json <<'JSON'
+          {"main_module":"index.js","compatibility_date":"2026-12-02","compatibility_flags":["nodejs_compat"],"bindings":[{"type":"d1","name":"AUTH_DB","database_id":"0dedbc65-b545-401e-86ba-84a213bad18c"},{"type":"plain_text","name":"BETTER_AUTH_URL","text":"https://learn-mcp-step-05.ipatel-me.workers.dev"}]}
+          JSON
+          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -F "metadata=@metadata.json;type=application/json" -F "index.js=@dist/index.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME"
+      - name: Apply D1 auth migrations and remove temporary secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set +x
+          URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
+          trap 'curl --silent --show-error -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$URL/MIGRATION_SECRET" >/dev/null || true; unset MIGRATION_SECRET' EXIT
+          ok=false
+          for attempt in $(seq 1 10); do
+            code=$(curl --silent --show-error -o /tmp/migrate.json -w '%{http_code}' -X POST -H "Authorization: Bearer $MIGRATION_SECRET" -H "Content-Type: application/json" --data '{}' "$WORKER_ORIGIN/__internal/migrate" || true)
+            if [ "$code" = 200 ] && jq -e '.ok == true' /tmp/migrate.json >/dev/null; then ok=true; break; fi
+            sleep 2
+          done
+          test "$ok" = true
+          rm -f /tmp/migrate.json
