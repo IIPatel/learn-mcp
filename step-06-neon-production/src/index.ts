@@ -49,13 +49,6 @@ function createServer(identity: Identity): McpServer {
     const rows = await sales.answer(question as BusinessQuestion, since ?? null);
     return { structuredContent: { question, since: since ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
   });
-  server.registerTool("compare_designs", {
-    description: "Compare the normalized answer with the flat spreadsheet and report customer-city update anomalies for the signed-in company. Fixed SQL only.",
-    inputSchema: { question, since: z.string().date().nullable().optional() }, annotations: { readOnlyHint: true },
-  }, async ({question, since}) => {
-    const result = await sales.compare(question as BusinessQuestion, since ?? null);
-    return { structuredContent: { question, since: since ?? null, ...result }, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
-  });
   server.registerTool("list_orders", {
     description: "List this company's orders with optional date, customer and product filters. Results are cursor-paginated; use nextCursor to fetch the next page. Never provide a company ID.",
     inputSchema: {
