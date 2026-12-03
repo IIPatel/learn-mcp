@@ -28,8 +28,11 @@ async function constantTimeEqual(left: string, right: string): Promise<boolean> 
 }
 
 function createServer(identity: Identity): McpServer {
-  const sales = createSalesRepository(env.DATABASE_URL, identity);
-  const server = new McpServer({ name: "learn-mcp-step-05", version: "1.0.0" });
+  const hyperdrive = (env as typeof env & { HYPERDRIVE?: { connectionString: string }; HYPERDRIVE_LOCAL_CONNECTION_STRING?: string }).HYPERDRIVE;
+  const connectionString = hyperdrive?.connectionString ?? (env as typeof env & { HYPERDRIVE_LOCAL_CONNECTION_STRING?: string }).HYPERDRIVE_LOCAL_CONNECTION_STRING;
+  if (!connectionString) throw new Error("Hyperdrive connection is not configured");
+  const sales = createSalesRepository(connectionString, identity);
+  const server = new McpServer({ name: "learn-mcp-step-06", version: "1.0.0" });
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
     description: "Describe the five normalized sales tables, columns and keys. Use this to explain the schema. No arbitrary SQL is accepted.",
@@ -53,6 +56,52 @@ function createServer(identity: Identity): McpServer {
     const result = await sales.compare(question as BusinessQuestion, since ?? null);
     return { structuredContent: { question, since: since ?? null, ...result }, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
+  server.registerTool("list_orders", {
+    description: "List this company's orders with optional date, customer and product filters. Results are cursor-paginated; use nextCursor to fetch the next page. Never provide a company ID.",
+    inputSchema: {
+      fromDate: z.string().date().nullable().optional(),
+      toDate: z.string().date().nullable().optional(),
+      customerId: z.string().min(1).max(128).nullable().optional(),
+      productId: z.string().min(1).max(128).nullable().optional(),
+      limit: z.number().int().min(1).max(50).optional(),
+      cursor: z.string().max(512).nullable().optional(),
+    },
+    annotations: { readOnlyHint: true },
+  }, async (input) => {
+    if (input.fromDate && input.toDate && input.fromDate > input.toDate) {
+      throw new Error("fromDate must be on or before toDate");
+    }
+    const result = await sales.listOrders(input);
+    return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+  });
+
+  server.registerTool("get_sales_summary", {
+    description: "Summarize this company's sales by month, product or customer. Returns bounded aggregates, not raw tables.",
+    inputSchema: {
+      groupBy: z.enum(["month", "product", "customer"]),
+      since: z.string().date().nullable().optional(),
+    },
+    annotations: { readOnlyHint: true },
+  }, async ({ groupBy, since }) => {
+    const rows = await sales.getSummary(groupBy, since ?? null);
+    return { structuredContent: { groupBy, since: since ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
+  });
+
+  server.registerTool("create_order", {
+    description: "Create an order for a customer in the signed-in company. Product prices are read from the catalog and copied to order_items in the same transaction. The company is always taken from verified authentication.",
+    inputSchema: {
+      customerId: z.string().min(1).max(128),
+      items: z.array(z.object({
+        productId: z.string().min(1).max(128),
+        quantity: z.number().int().min(1).max(10000),
+      })).min(1).max(25),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async (input) => {
+    const result = await sales.createOrder(input);
+    return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+  });
+
   return server;
 }
 
