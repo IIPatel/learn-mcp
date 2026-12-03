@@ -40,10 +40,10 @@ jobs:
             echo "npm install did not generate package-lock.json" >&2
             exit 1
           fi
-          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && ! git diff --quiet -- package-lock.json; then
+          git add package-lock.json
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && ! git diff --cached --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
             git commit -m "Add fresh Step 05 dependency lockfile"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
@@ -82,6 +82,17 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: test -n "$CLOUDFLARE_API_TOKEN"
+      - name: Verify persistent Neon database secret before deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
+          response=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$URL")
+          printf '%s' "$response" | jq -e '.success == true and any(.result[]?; .name == "DATABASE_URL" and .type == "secret_text")' >/dev/null || {
+            echo "Required persistent Worker secret DATABASE_URL is missing; refusing to deploy." >&2
+            exit 1
+          }
       - name: Install and bundle
         working-directory: step-05-relational-databases
         run: |
