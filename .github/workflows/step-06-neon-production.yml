@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -25,27 +25,20 @@ jobs:
         working-directory: step-06-neon-production
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: step-06-neon-production/package-lock.json
-      - name: Install dependencies and reconcile the inherited lockfile
-        run: npm install --no-audit --no-fund
-      - name: Commit a generated lockfile correction if required
-        working-directory: .
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Provide non-production secrets for isolated tests
         run: |
-          if ! git diff --quiet -- step-06-neon-production/package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add step-06-neon-production/package-lock.json
-            git commit -m "chore(step-06): synchronize npm lockfile"
-            git push
-          fi
-      - name: Run tenant query and transaction regression tests
+          printf 'BETTER_AUTH_SECRET=ci-only-secret-not-used-for-deployment-1234567890\nMIGRATION_SECRET=ci-only-migration-secret-not-used-for-deployment\n' > .dev.vars
+      - name: Run Worker-compatible unit tests
         run: npm test
+      - name: Run query and transaction security regression checks
+        run: npm run test:security
       - name: Type-check and generate Worker types
         run: npm run typecheck
       - name: Smoke-test the deployed Step 06 OAuth and MCP boundary
