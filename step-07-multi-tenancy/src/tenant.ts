@@ -1,4 +1,3 @@
-import type { D1Database } from "@cloudflare/workers-types";
 export type IsolationTier = "shared" | "enterprise";
 export interface TenantContext { userId:string; orgId:string; role:string; tier:IsolationTier; hyperdriveBinding:"HYPERDRIVE_SHARED"|"HYPERDRIVE_ENTERPRISE"; }
 export interface TenantEnvelope { orgId:string; userId:string; requestId:string; }
