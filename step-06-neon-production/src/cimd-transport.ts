@@ -93,26 +93,68 @@ async function resolvePublicAddresses(hostname: string, signal: AbortSignal): Pr
 export async function fetchClientMetadataResource(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = new Request(input, { ...init, redirect: "manual" });
   const url = new URL(request.url);
-  if (url.protocol !== "https:" || url.username || url.password || url.hash) {
-    throw new Error("CIMD metadata requests must use credential-free HTTPS URLs without fragments.");
-  }
-  if (url.port && url.port !== "443") throw new Error("CIMD metadata transport only permits HTTPS port 443.");
-  if (request.method !== "GET" && request.method !== "HEAD") throw new Error("CIMD metadata transport permits only GET and HEAD.");
-  if (request.signal.aborted) throw request.signal.reason ?? new Error("CIMD request aborted.");
+  const host = url.hostname;
+  let stage = "request_validation";
+  const startedAt = Date.now();
+  const log = (outcome: "ok" | "error", details: Record<string, unknown> = {}) => {
+    // Deliberately exclude URL paths/query strings, headers, bodies, tokens and auth codes.
+    console.log(JSON.stringify({ event: "cimd_transport", outcome, stage, host, elapsedMs: Date.now() - startedAt, ...details }));
+  };
 
-  await resolvePublicAddresses(url.hostname, request.signal);
+  try {
+    if (url.protocol !== "https:" || url.username || url.password || url.hash) {
+      throw new Error("CIMD metadata requests must use credential-free HTTPS URLs without fragments.");
+    }
+    if (url.port && url.port !== "443") throw new Error("CIMD metadata transport only permits HTTPS port 443.");
+    if (request.method !== "GET" && request.method !== "HEAD") throw new Error("CIMD metadata transport permits only GET and HEAD.");
+    if (request.signal.aborted) throw request.signal.reason ?? new Error("CIMD request aborted.");
 
-  const headers = new Headers();
-  for (const [name, value] of request.headers) {
-    if (ALLOWED_REQUEST_HEADERS.has(name.toLowerCase())) headers.set(name, value);
+    stage = "dns_resolution";
+    const addresses = await resolvePublicAddresses(url.hostname, request.signal);
+    log("ok", { resolvedAddressCount: addresses.length });
+
+    stage = "outbound_https";
+    const headers = new Headers();
+    for (const [name, value] of request.headers) {
+      if (ALLOWED_REQUEST_HEADERS.has(name.toLowerCase())) headers.set(name, value);
+    }
+    const outboundRequest = new Request(url, {
+      method: request.method,
+      headers,
+      redirect: "manual",
+      signal: request.signal,
+    });
+    const response = await fetch(outboundRequest);
+
+    stage = "http_status";
+    if (response.status >= 300 && response.status < 400) {
+      log("error", { httpStatus: response.status, redirectBlocked: true });
+      assertNoRedirect(response);
+    }
+    if (!response.ok) {
+      log("error", { httpStatus: response.status });
+      throw new Error("CIMD metadata host returned HTTP " + response.status + ".");
+    }
+    log("ok", { httpStatus: response.status, contentType: response.headers.get("content-type") });
+
+    stage = "json_validation";
+    if (request.method === "GET") {
+      let validJson = false;
+      let objectDocument = false;
+      try {
+        const parsed: unknown = await response.clone().json();
+        validJson = true;
+        objectDocument = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+      } catch {
+        // Do not log the response body; the CIMD library will report its own parse error.
+      }
+      log(validJson && objectDocument ? "ok" : "error", { validJson, objectDocument });
+    }
+
+    return response;
+  } catch (error) {
+    const errorName = error instanceof Error ? error.name : "UnknownError";
+    log("error", { errorName });
+    throw error;
   }
-  const outboundRequest = new Request(url, {
-    method: request.method,
-    headers,
-    redirect: "manual",
-    signal: request.signal,
-  });
-  const response = await fetch(outboundRequest);
-  assertNoRedirect(response);
-  return response;
 }
