@@ -1,0 +1,23 @@
+import type { D1Database } from "@cloudflare/workers-types";
+export type IsolationTier = "shared" | "enterprise";
+export interface TenantContext { userId:string; orgId:string; role:string; tier:IsolationTier; hyperdriveBinding:"HYPERDRIVE_SHARED"|"HYPERDRIVE_ENTERPRISE"; }
+export interface TenantEnvelope { orgId:string; userId:string; requestId:string; }
+const CLAIM_SUFFIX="/claims/organization_id";
+export async function resolveTenantContext(db:D1Database,claims:Record<string,unknown>,organizationClaim:string):Promise<TenantContext|null>{
+ const userId=typeof claims.sub==="string"?claims.sub:"";
+ const orgId=typeof claims[organizationClaim]==="string"?claims[organizationClaim] as string:"";
+ if(!userId||!orgId||!organizationClaim.endsWith(CLAIM_SUFFIX)) return null;
+ const member=await db.prepare("SELECT role FROM member WHERE userId = ? AND organizationId = ? LIMIT 1").bind(userId,orgId).first<{role:string}>();
+ if(!member)return null;
+ const config=await db.prepare("SELECT tier FROM tenant_config WHERE organizationId = ? LIMIT 1").bind(orgId).first<{tier:string}>();
+ const tier:IsolationTier=config?.tier==="enterprise"?"enterprise":"shared";
+ return {userId,orgId,role:member.role,tier,hyperdriveBinding:tier==="enterprise"?"HYPERDRIVE_ENTERPRISE":"HYPERDRIVE_SHARED"};
+}
+export function tenantKey(ctx:Pick<TenantContext,"orgId">,...parts:string[]):string{
+ const segments=[ctx.orgId,...parts];
+ if(segments.some(p=>!p||p.includes(":")||p.includes("\\")||p.includes("/")))throw new Error("Invalid tenant key segment");
+ return "org:"+segments.join(":");
+}
+export function tenantObjectName(ctx:Pick<TenantContext,"orgId">):string{if(!ctx.orgId)throw new Error("Tenant organization is required");return "org:"+ctx.orgId;}
+export function tenantEnvelope(ctx:Pick<TenantContext,"orgId"|"userId">,requestId=crypto.randomUUID()):TenantEnvelope{if(!ctx.orgId||!ctx.userId)throw new Error("Tenant context is incomplete");return {orgId:ctx.orgId,userId:ctx.userId,requestId};}
+export function requireTenantAdmin(ctx:Pick<TenantContext,"role">):void{if(ctx.role!=="admin")throw new Error("Forbidden: company administrator role required");}
