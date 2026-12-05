@@ -6,7 +6,7 @@ export async function applyAuthMigrations(): Promise<{ created: number; added: n
   const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
   await runMigrations();
   await env.AUTH_DB.prepare(
-    "CREATE TABLE IF NOT EXISTS tenant_config (organizationId TEXT PRIMARY KEY, tier TEXT NOT NULL DEFAULT 'shared' CHECK (tier IN ('shared','enterprise')), updatedAt INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS tenant_config (organizationId TEXT PRIMARY KEY, tier TEXT NOT NULL DEFAULT 'shared' CHECK (tier IN ('shared','enterprise')), databaseBinding TEXT NOT NULL DEFAULT 'HYPERDRIVE_SHARED' CHECK (databaseBinding IN ('HYPERDRIVE_SHARED','HYPERDRIVE_ENTERPRISE')), updatedAt INTEGER NOT NULL)",
   ).run();
   await env.AUTH_DB.prepare(
     "CREATE INDEX IF NOT EXISTS tenant_config_tier_idx ON tenant_config(tier)",
