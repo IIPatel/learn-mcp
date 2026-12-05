@@ -8,8 +8,8 @@ ON CONFLICT (org_id) DO UPDATE SET currency=EXCLUDED.currency;
 SELECT set_config('app.tenant_id','__step07_tenant_b__',true);
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.company_settings WHERE org_id='__step07_tenant_a__') THEN
-    RAISE EXCEPTION 'FAIL: tenant B can read tenant A settings';
+  IF EXISTS (SELECT 1 FROM public.company_settings) THEN
+    RAISE EXCEPTION 'FAIL: tenant B can read rows when the tenant WHERE clause is omitted';
   END IF;
   BEGIN
     INSERT INTO public.company_settings (org_id,currency,fiscal_year_start,sales_threshold)
