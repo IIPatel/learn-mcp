@@ -200,7 +200,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
     requireTenantAdmin(tenant);
     const settings = await sales.updateCompanySettings(input);
     const kv = (env as typeof env & { COMPANY_SETTINGS?: KVNamespace }).COMPANY_SETTINGS;
-    if (kv) await kv.put(tenantKey(tenant, "settings"), JSON.stringify(settings), { expirationTtl: 300 });
+    if (kv) await kv.delete(tenantKey(tenant, "settings"));
     return { structuredContent: settings, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
   });
 
@@ -276,7 +276,7 @@ const protectedMcp = requireMcpAuth(
       extra: claims,
     };
     const bindings = env as typeof env & { HYPERDRIVE_SHARED?: { connectionString: string }; HYPERDRIVE_ENTERPRISE?: { connectionString: string } };
-    const connection = tenant.tier === "enterprise" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
+    const connection = tenant.hyperdriveBinding === "HYPERDRIVE_ENTERPRISE" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
     if (!connection?.connectionString) return new Response(JSON.stringify({error:"tenant_database_unavailable",message:"The selected tenant database binding is not configured."}), {status:503,headers:{"content-type":"application/json"}});
     const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: tenant.role };
     const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "reject" });
