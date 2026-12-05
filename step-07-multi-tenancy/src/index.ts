@@ -252,6 +252,28 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
       content: [{type:"text" as const,text:"Member removed. Their next MCP request will be denied by the fresh membership check."}] };
   });
 
+
+  server.registerTool("close_company", {
+    description: "Close the company represented by this token. Admin only. This removes the organization and all memberships from D1; retained Postgres business records remain inaccessible pending the configured retention/purge process.",
+    inputSchema: { confirmCompanyName: z.string().min(1).max(200) },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+  }, async ({ confirmCompanyName }) => {
+    requireTenantAdmin(tenant);
+    const organization = await env.AUTH_DB.prepare(
+      "SELECT name FROM organization WHERE id=? LIMIT 1",
+    ).bind(tenant.orgId).first<{name:string}>();
+    if (!organization) throw new Error("Company was not found or is already closed.");
+    if (confirmCompanyName.trim() !== organization.name) throw new Error("Company name confirmation did not match.");
+    await env.AUTH_DB.batch([
+      env.AUTH_DB.prepare("DELETE FROM invitation WHERE organizationId=?").bind(tenant.orgId),
+      env.AUTH_DB.prepare("DELETE FROM member WHERE organizationId=?").bind(tenant.orgId),
+      env.AUTH_DB.prepare("DELETE FROM tenant_config WHERE organizationId=?").bind(tenant.orgId),
+      env.AUTH_DB.prepare("DELETE FROM organization WHERE id=?").bind(tenant.orgId),
+    ]);
+    return { structuredContent: { closed: true, company: organization.name, businessData: "retained under the configured retention policy" },
+      content: [{type:"text" as const,text:"Company closed. All memberships have been removed; existing tokens will fail the next membership check."}] };
+  });
+
   return server;
 }
 
