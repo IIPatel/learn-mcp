@@ -128,6 +128,28 @@ export function createSalesRepository(connectionString: string, identity: Identi
       });
     },
 
+
+    async getCompanySettings() {
+      return forTenant(async (tx) => {
+        const rows = await tx`SELECT currency, fiscal_year_start AS "fiscalYearStart", sales_threshold::text AS "salesThreshold" FROM company_settings WHERE org_id=${identity.organizationId} LIMIT 1`;
+        return rows[0] ?? { currency: "USD", fiscalYearStart: 1, salesThreshold: "1000.00" };
+      });
+    },
+
+    async updateCompanySettings(input: { currency?: string; fiscalYearStart?: number; salesThreshold?: number }) {
+      return forTenant(async (tx) => {
+        const current = await tx`SELECT currency, fiscal_year_start AS "fiscalYearStart", sales_threshold::text AS "salesThreshold" FROM company_settings WHERE org_id=${identity.organizationId} LIMIT 1`;
+        const prior = current[0] ?? { currency: "USD", fiscalYearStart: 1, salesThreshold: "1000.00" };
+        const currency = input.currency ?? String(prior.currency);
+        const fiscalYearStart = input.fiscalYearStart ?? Number(prior.fiscalYearStart);
+        const salesThreshold = input.salesThreshold ?? Number(prior.salesThreshold);
+        await tx`INSERT INTO company_settings (org_id,currency,fiscal_year_start,sales_threshold,updated_at)
+          VALUES (${identity.organizationId},${currency},${fiscalYearStart},${salesThreshold},now())
+          ON CONFLICT (org_id) DO UPDATE SET currency=EXCLUDED.currency,fiscal_year_start=EXCLUDED.fiscal_year_start,sales_threshold=EXCLUDED.sales_threshold,updated_at=now()`;
+        return { currency, fiscalYearStart, salesThreshold: String(salesThreshold) };
+      });
+    },
+
     async createOrder(input: NewOrder) {
       if (input.items.length < 1 || input.items.length > 25) throw new Error("An order must contain between 1 and 25 items");
       return forTenant(async (tx) => {
