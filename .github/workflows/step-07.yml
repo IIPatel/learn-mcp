@@ -12,6 +12,9 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      BETTER_AUTH_SECRET: test-only-secret-for-ci-not-production
+      BETTER_AUTH_URL: http://localhost:8787
     defaults:
       run:
         working-directory: step-07-multi-tenancy
