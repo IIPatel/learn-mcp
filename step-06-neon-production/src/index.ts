@@ -21,7 +21,7 @@ const organizationClaim = `${baseURL}/claims/organization_id`;
  */
 async function handleAuthRequestWithDiagnostics(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const isAuthorize = /\\/(?:oauth2?\\/)?authorize$/.test(url.pathname);
+  const isAuthorize = url.pathname.endsWith("/oauth2/authorize") || url.pathname.endsWith("/oauth/authorize");
   const clientId = url.searchParams.get("client_id");
   const redirectUri = url.searchParams.get("redirect_uri");
   const safeHost = (value: string | null): string | null => {
