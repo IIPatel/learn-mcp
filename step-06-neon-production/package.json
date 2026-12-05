@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:remote": "node scripts/live-smoke.mjs",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:seed-company": "tsx scripts/seed-company.ts"
+    "db:seed-company": "tsx scripts/seed-company.ts",
+    "test:security": "node scripts/query-security-check.mjs"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
