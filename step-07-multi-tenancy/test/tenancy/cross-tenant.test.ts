@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   resolveTenantContext,
@@ -102,5 +103,23 @@ describe("required two-company isolation checks", () => {
       fakeDb(members(), configs()), { sub: "user-a", evil_org: "company-a" }, "evil_org",
     );
     expect(result).toBeNull();
+  });
+});
+
+const workerSource = readFileSync(new URL("../../src/index.ts", import.meta.url), "utf8");
+
+describe("MCP tenant input boundary", () => {
+  it("does not accept a company or user ID in any registered tool input schema", () => {
+    const schemas = [...workerSource.matchAll(/inputSchema:\\s*\\{([\\s\\S]*?)\\}\\s*,\\s*annotations/g)]
+      .map((match) => match[1]);
+    expect(schemas.length).toBeGreaterThan(0);
+    for (const schema of schemas) {
+      expect(schema).not.toMatch(/\\b(?:orgId|organizationId|userId)\\s*:/);
+    }
+  });
+
+  it("has no resource or prompt handlers outside the tenant-scoped tool boundary", () => {
+    expect(workerSource).not.toMatch(/server\\.registerResource\\s*\\(/);
+    expect(workerSource).not.toMatch(/server\\.registerPrompt\\s*\\(/);
   });
 });
