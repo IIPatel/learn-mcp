@@ -1,0 +1,61 @@
+https://learn-mcp-step-06.ipatel-me.workers.dev/mcp
+
+# Step 06 — Production data tools on Neon
+
+## What I built
+
+Step 06 extends the authenticated Step 05 MCP server with production-oriented sales data access:
+
+- Cloudflare Hyperdrive connects the Worker to the dedicated Neon `step-06` branch. The Worker uses the `HYPERDRIVE` binding; Hyperdrive query caching is disabled.
+- The Worker uses the `mcp_connector` database role for sales queries. The owner role is kept separate for migrations.
+- `list_orders` supports date, customer and product filters plus cursor pagination.
+- `get_sales_summary` returns bounded summaries by month, product or customer.
+- `create_order` validates the customer and products, then inserts the order and its items in one transaction, copying catalog prices into order lines.
+- `describe_schema` and the named `answer_business_question` tools remain available. Business questions use fixed, parameterized SQL; the client cannot submit arbitrary SQL.
+- Tenant identity is resolved from verified OAuth claims and checked against current D1 organization membership. The company ID is not accepted as a tool argument.
+
+## Tenant-isolation design and verification
+
+Every business table carries `org_id`. Composite primary and foreign keys include `org_id`, preventing cross-company references. The five business tables (`categories`, `customers`, `products`, `orders`, and `order_items`) have both RLS and FORCE RLS enabled. Each has a `tenant_isolation` policy with matching `USING` and `WITH CHECK` expressions based on `current_setting('app.tenant_id', true)`.
+
+The repository helper opens a transaction and sets the authenticated organization with transaction-local `set_config('app.tenant_id', ..., true)` before running each sales operation. This avoids tenant context leaking through pooled connections.
+
+Verified against the dedicated Neon Step 06 branch using the actual `mcp_connector` role:
+
+- The role is not superuser, has no `BYPASSRLS`, `CREATEROLE`, or `CREATEDB` privilege, and does not have `TRUNCATE` on the orders table.
+- Tenant `0e55e3cc-dff0-40f2-9906-71cb35a0ebbf` saw 53 orders and zero foreign-tenant orders.
+- Tenant `demo-stockroom` saw 53 orders and zero foreign-tenant orders.
+- With an empty tenant context, the role saw zero orders.
+- The five business tables have the expected composite keys and foreign-key constraints. No application views or non-system functions were found in the inspected database.
+
+These are targeted live database checks, not a claim that the full bootcamp data-matrix exercise has passed.
+
+## Deployment and client checks
+
+- Live MCP endpoint: https://learn-mcp-step-06.ipatel-me.workers.dev/mcp
+- OAuth/JWKS endpoint: https://learn-mcp-step-06.ipatel-me.workers.dev/api/auth/jwks
+- Production data branch: Neon branch `step-06` (`br-long-wind-bird7bv0`), database `neondb`.
+- ChatGPT: connected to the Step 06 MCP server; schema discovery returned the five sales tables, and a live `top_products` query returned product units and revenue.
+- Claude: not yet evidenced in this submission.
+- A live `create_order` call has not been performed as part of the read-only verification, and client screenshots have not yet been committed.
+
+## How to run locally
+
+1. Install dependencies with `npm install`.
+2. Copy `.dev.vars.example` to `.dev.vars` and supply local-only secrets and a development-branch connector URL. Keep the owner/migration URL separate from the Worker connection.
+3. Run `npm run dev` for the local Worker.
+4. Run `npm test` and `npm run typecheck`.
+5. Apply database migrations only with the owner/migration role. Never put real credentials in Git or bind the owner role to the Worker.
+
+## Remaining submission checks — do these before tagging
+
+- [ ] Complete the RLS data-matrix exercise against two test tenants for every business table and every tool. The checked-in `test/rls-matrix.sql` still contains placeholder tenant IDs and does not yet demonstrate the three planted-bug detections required by the README.
+- [ ] Confirm the matrix catches the missing-`WHERE`, missing-`WITH CHECK`, and query-outside-`forTenant` bugs, then remove the planted bugs.
+- [ ] Run and record the local test suite, typecheck, and a Step 06 remote smoke test. Note: the current `test:remote` script defaults to the Step 05 URL; set `MCP_URL` explicitly or correct that default before using it.
+- [ ] Test the deployed server in Claude and capture `claude.png`.
+- [ ] In both Claude and ChatGPT, demonstrate paging through orders and creating an order; capture `chatgpt.png` and any additional screenshots needed. Use a clearly identified test customer and verify the resulting order. Do not use production customer data.
+- [ ] Confirm the Step 06 package metadata is correct: the current `package.json` name still says `learn-mcp-step-05`.
+- [ ] Confirm no real secrets, connection strings, tokens, or `.dev.vars` files are committed.
+- [ ] Commit the completed notes, code and screenshots to your fork's `main`; then create and push the immutable `step-06-done` tag. Submit through the bootcamp form, not a pull request to the upstream bootcamp repository.
+
+Step 05 remains a separate Worker and D1 database; it was not changed during Step 06 Hyperdrive or tenant-isolation work.
