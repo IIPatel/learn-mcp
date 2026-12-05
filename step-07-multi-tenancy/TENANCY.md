@@ -2,7 +2,7 @@
 
 ## Decision
 
-Use a pool-and-silo model. Standard companies share the Step 06 PostgreSQL schema and are isolated by forced row-level security (RLS). Enterprise companies receive a dedicated Neon branch/database and a dedicated Cloudflare Hyperdrive binding. The verified OAuth organization claim is the sole source of company identity. The current D1 member row is checked on every request; its current role is authoritative. D1 tenant_config is the routing catalogue. Missing configuration defaults to shared; only the exact enterprise tier selects the enterprise binding. Workers KV settings use org:<orgId>:... keys. No user- or model-supplied company ID is accepted by a tool.
+Use a pool-and-silo model. Standard companies share the Step 06 PostgreSQL schema and are isolated by forced row-level security (RLS). Enterprise companies receive a dedicated Neon branch/database and a dedicated Cloudflare Hyperdrive binding. The verified OAuth organization claim is the sole source of company identity. The current D1 member row is checked on every request; its current role is authoritative. D1 tenant_config is the routing catalogue (organizationId, tier, databaseBinding). Missing configuration defaults to shared; only the fixed HYPERDRIVE_ENTERPRISE binding is accepted for enterprise tenants, and only HYPERDRIVE_SHARED for shared tenants. Workers KV settings use org:<orgId>:... keys. No user- or model-supplied company ID is accepted by a tool.
 
 ## Isolation model comparison
 
@@ -28,4 +28,4 @@ Company selection happens during OAuth authorization. A token is bound to one co
 
 ## Operational checklist
 
-Apply the same numbered sales migrations to shared and dedicated databases. Provision the dedicated Hyperdrive binding before assigning any organization the enterprise tier. Keep the database connector role non-superuser and without BYPASSRLS. Run unit tests and the cross-tenant matrix before deployment.
+Apply the same numbered sales migrations to shared and dedicated databases. Provision the dedicated Hyperdrive binding before assigning any organization the enterprise tier. Keep the database connector role non-superuser and without BYPASSRLS. Run unit tests and the cross-tenant matrix before deployment. The current RLS regression was executed against both the shared and enterprise Neon branches: tenant B could not read or write tenant A's settings row.
