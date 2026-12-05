@@ -8,7 +8,7 @@ const questionsBlock = source.match(/const questionSql:[\s\S]*?= \{([\s\S]*?)\n\
 assert.ok(questionsBlock, "Could not locate the fixed business-question SQL allowlist.");
 const questions = [...questionsBlock[1].matchAll(/^\s{2}([a-z_]+):\s*"([^"]+)"/gm)];
 assert.equal(questions.length, 10, "Expected ten fixed business-question queries.");
-for (const [name, sql] of questions) {
+for (const [, name, sql] of questions) {
   assert.match(sql, /org_id=\$1/, name + " is missing its tenant WHERE predicate");
   assert.match(sql, /\$2/, name + " lost its optional date parameter");
   assert.doesNotMatch(sql, /;|--|\/\*/, name + " contains SQL statement/comment injection syntax");
