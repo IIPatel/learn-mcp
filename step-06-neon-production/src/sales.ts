@@ -56,7 +56,7 @@ export function createSalesRepository(connectionString: string, identity: Identi
     return db.begin(async (tx) => {
       await tx`SELECT set_config('app.tenant_id', ${identity.organizationId}, true)`;
       return fn(tx);
-    });
+    }) as unknown as Promise<T>;
   }
 
   return {
