@@ -49,12 +49,14 @@ These are targeted live database checks, not a claim that the full bootcamp data
 
 ## Remaining submission checks — do these before tagging
 
-- [ ] Complete the RLS data matrix and the separate query check required by the current Step 06 README. The checked-in `test/rls-matrix.sql` still contains placeholder tenant IDs and does not yet demonstrate the three planted-bug detections.
-- [ ] Confirm the matrix catches the missing-`WHERE`, missing-`WITH CHECK`, and query-outside-`forTenant` bugs, then remove the planted bugs.
-- [ ] Run and record the local test suite, typecheck, and a Step 06 remote smoke test. Note: the current `test:remote` script defaults to the Step 05 URL; set `MCP_URL` explicitly or correct that default before using it.
+- [x] Added a read-only RLS matrix for the two seeded demo tenants across all five business tables. It checks the connector role, ENABLE + FORCE RLS, tenant USING + WITH CHECK policies, fail-closed empty context, no TRUNCATE, and no readable unsafe views or executable SECURITY DEFINER functions.
+- [x] Executed the matrix's database audit block against the dedicated Neon Step 06 branch as `mcp_connector`; it completed without an exception for both seeded tenants and all five business tables.
+- [x] Added a separate automated query-security check for tenant predicates in all ten fixed business questions, list_orders, each summary branch, and create_order; it also checks composite tenant joins and that every repository method remains inside `forTenant`.
+- [ ] Run the local Vitest suite and typecheck to execute the new source-level checks. They have been committed but not yet run in a local Node environment.
+- [ ] Run and record the Step 06 remote smoke test (`npm run test:remote` now defaults to the Step 06 URL).
 - [ ] Test the deployed server in Claude and capture `claude.png`.
 - [ ] In both Claude and ChatGPT, demonstrate paging through orders and creating an order; capture `chatgpt.png` and any additional screenshots needed. Use a clearly identified test customer and verify the resulting order. Do not use production customer data.
-- [ ] Confirm the Step 06 package metadata is correct: the current `package.json` name still says `learn-mcp-step-05`.
+- [x] Corrected `package.json` and `package-lock.json` names to `learn-mcp-step-06`; corrected the remote smoke test default URL and MCP client label to Step 06.
 - [ ] Confirm no real secrets, connection strings, tokens, or `.dev.vars` files are committed.
 - [ ] Commit the completed notes, code and screenshots to your fork's `main`; then create and push the immutable `step-06-done` tag. Submit through the bootcamp form, not a pull request to the upstream bootcamp repository.
 
