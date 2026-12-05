@@ -64,7 +64,9 @@ These were user-confirmed live tool responses, not simulated examples. No arbitr
 - [x] Provision Cloudflare `BETTER_AUTH_SECRET` and Neon `DATABASE_URL` Worker secrets; deploy the Step 05 Worker successfully
 - [x] Verify the authenticated ChatGPT `/mcp` connection and execute `describe_schema`, `answer_business_question`, and `compare_designs` against the populated tenant
 - [x] Test the deployed server in both ChatGPT and Claude; genuine screenshots are committed as `chatgpt.png` and `claude.png`
-- [ ] Confirm final CI run and committed lockfile; tag `step-05-done` and submit through official form
+- [x] Confirm CI validation and committed lockfile (44 tests across 5 files; lockfile is present)
+- [x] Create and push the `step-05-done` tag
+- [ ] Confirm or update the official submission form (submission status not visible from the repository)
 
 
 ## Release checks
@@ -72,3 +74,16 @@ These were user-confirmed live tool responses, not simulated examples. No arbitr
 - The live smoke-test script defaults to this Step 05 Worker URL (and can be overridden with `MCP_URL`). It checks OAuth protected-resource metadata, authorization-server metadata, OIDC discovery, sign-in page availability, and that unauthenticated MCP initialization is rejected with a metadata challenge.
 - The deployment workflow checks for the persistent `DATABASE_URL` Worker secret before uploading a new Worker version. The temporary `MIGRATION_SECRET` is created only for D1 migration and removed afterward.
 - CI stages `package-lock.json` before checking for changes, ensuring the generated dependency lockfile is actually committed on push.
+
+
+## Evidence reconciliation (2026-12-05)
+
+The required canonical client screenshots `claude.png` and `chatgpt.png` are present in this folder, along with the numbered supporting captures. The ER diagram and 1NF/2NF/3NF walkthrough are present above. The CI and lockfile evidence are recorded in the progress section, and the `step-05-done` tag is pushed.
+
+The only repository-side checklist item still requiring learner input is the three-line reflection below. The official guide explicitly requires these in the learner's own words, so they have deliberately not been invented. The form submission cannot be verified from GitHub; check the form's response/edit confirmation.
+
+## Reflection — complete in your own words
+
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:
