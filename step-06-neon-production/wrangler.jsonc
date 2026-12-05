@@ -11,8 +11,8 @@
   "d1_databases": [
     {
       "binding": "AUTH_DB",
-      "database_name": "learn-mcp-step-05-auth",
-      "database_id": "0dedbc65-b545-401e-86ba-84a213bad18c",
+      "database_name": "learn-mcp-step-06",
+      "database_id": "19422de8-12f8-4698-92ab-c6726a9af5f7",
       "migrations_dir": "migrations"
     }
   ],
