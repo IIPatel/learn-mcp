@@ -62,7 +62,8 @@ The live baseline matrix passed for both seeded tenants across all five business
 - [x] In both Claude and ChatGPT, demonstrated two-page order pagination and created one identified test order per client; returned order IDs and supporting screenshots are recorded above.
 - [x] Corrected `package.json` and `package-lock.json` names to `learn-mcp-step-06`; corrected the remote smoke test default URL and MCP client label to Step 06.
 - [x] Reviewed the Step 06 tracked tree: `.dev.vars.example` is the only vars file; `.dev.vars`, `.env`, and Wrangler local state are excluded by `.gitignore`. Reviewed the source and migration files for common GitHub, cloud-key, bearer-token, private-key, and credential-bearing Postgres URL patterns; no matches were found. The example values are placeholders, and `wrangler.jsonc` contains public Worker/resource identifiers plus a placeholder local connection string, not credentials.
-- [ ] Merge the completed working branch into your fork's `main`; then create and push the immutable `step-06-done` tag. Submit through the bootcamp form, not a pull request to the upstream bootcamp repository.
+- [x] Merged the completed working branch into your fork's `main` after syncing the fork with current upstream. The merge preserved current upstream bootcamp documentation and the Step 04–06 implementation files.
+- [ ] Create and push the immutable `step-06-done` tag at the final Step 06 commit, then submit through the bootcamp form—not a pull request to the upstream bootcamp repository.
 
 Step 05 remains a separate Worker and D1 database; it was not changed during Step 06 Hyperdrive or tenant-isolation work.
 
