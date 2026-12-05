@@ -37,7 +37,7 @@ The live baseline matrix passed for both seeded tenants across all five business
 - Production data branch: Neon branch `step-06` (`br-long-wind-bird7bv0`), database `neondb`.
 - ChatGPT: connected to the Step 06 MCP server. The client demonstrated two-page `list_orders` pagination with `limit: 2`, exact cursor reuse, and a successful `create_order` call. Created order: `b218f1db-d496-4276-a98b-1b515f10818a`.
 - Claude: connected to the Step 06 MCP integration. The client demonstrated two-page `list_orders` pagination with `limit: 2`, exact cursor reuse, and a successful `create_order` call. Created order: `33891dad-d497-409c-8f21-88da97cd27b8`.
-- Both order-creation calls succeeded on the first attempt; neither client retried. These are real records in the authenticated organization's database, not mocked responses.
+- Both order-creation calls succeeded on the first attempt; neither client retried. These are real inserts in the authenticated tenant, using customer and product rows copied from the repository's seeded `demo-stockroom` dataset (not mocked responses).
 - Canonical evidence files: `claude.png` and `chatgpt.png`. Additional screenshots preserve the full multi-screen evidence: `claude-6-1-auth.png`, `claude-6-2.png` through `claude-6-6.png`; `chatgpt-6-1-auth.png`, `chatgpt-6-2.png`, `chatgpt-6-3.png`, and `chatgpt-6-5.png`.
 - Note for reviewers: the Claude chat header still displays the older connector display label `learn-mcp-step-05`; the same screenshots show the Step 06 tool integration being used and its live pagination and order-creation responses. The Worker endpoint and tool calls are Step 06.
 
