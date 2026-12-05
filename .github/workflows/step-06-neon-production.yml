@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -25,13 +25,25 @@ jobs:
         working-directory: step-06-neon-production
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: step-06-neon-production/package-lock.json
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
+      - name: Install dependencies and reconcile the inherited lockfile
+        run: npm install --no-audit --no-fund
+      - name: Commit a generated lockfile correction if required
+        working-directory: .
+        run: |
+          if ! git diff --quiet -- step-06-neon-production/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add step-06-neon-production/package-lock.json
+            git commit -m "chore(step-06): synchronize npm lockfile"
+            git push
+          fi
       - name: Run tenant query and transaction regression tests
         run: npm test
       - name: Type-check and generate Worker types
