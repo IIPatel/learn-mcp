@@ -28,4 +28,4 @@ Company selection happens during OAuth authorization. A token is bound to one co
 
 ## Operational checklist
 
-Apply the same numbered sales migrations to shared and dedicated databases. Provision the dedicated Hyperdrive binding before assigning any organization the enterprise tier. Keep the database connector role non-superuser and without BYPASSRLS. Run unit tests and the cross-tenant matrix before deployment. The current RLS regression was executed against both the shared and enterprise Neon branches: tenant B could not read or write tenant A's settings row.
+Apply the same numbered sales migrations to shared and dedicated databases. Both Step 07 Hyperdrive bindings are provisioned; only assign an organization the enterprise tier after the dedicated binding and its migration version have been verified. Keep the database connector role non-superuser and without BYPASSRLS. Run unit tests and the cross-tenant matrix before deployment. The RLS regression was executed using the least-privilege mcp_step07 login against both Step 07 Neon branches: tenant B saw zero rows when the query omitted its tenant WHERE clause, and a cross-tenant write was rejected.
