@@ -144,3 +144,16 @@ A secret-gated diagnostic ran inside the deployed Step 04 Worker against the act
 - The transport has been changed to use Workers' HTTPS Fetch proxy after validating HTTPS URL shape and public DNS answers. Redirects are explicitly rejected; Cloudflare's outbound HTTP proxy is the network boundary preventing access to private/internal services. The preflight DNS result cannot be pinned into a Workers `fetch()` request, so this is a documented platform-specific adaptation rather than a claim of raw socket IP pinning.
 
 Code changes are on `bootcamp/step-04-auth`; no changes were made to `main`. Latest validation/deployment run: https://github.com/IIPatel/learn-mcp/actions/runs/46247764323 (pending at the time this note was written). The native-fetch metadata probe succeeded; the production Better Auth end-to-end sign-in must still be retried after the corrected transport is deployed.
+
+
+## Evidence reconciliation (2026-12-05)
+
+The client evidence was already committed: ChatGPT captures are `chatgpt-4-1.png` through `chatgpt-4-4.png`, and the Claude capture is `claude.png`. The ChatGPT captures were not missing; the only issue was that the required canonical filename `chatgpt.png` was absent. A byte-identical Git blob alias has now been added at `step-04-auth/chatgpt.png` on `main`; the original numbered captures remain unchanged.
+
+The live client workflows are confirmed by the submitted client evidence. The earlier checklist entries saying the Claude/ChatGPT screenshots were not committed were stale and are superseded by this reconciliation. The Step 04 validation/deployment workflow also passed (run 46237192279). The remaining acceptance item that cannot be completed by repository edits is the spoken project-defence recording: add its public, grader-accessible link here after recording. The three reflection lines below also need to be written by the learner in their own words, as required by the official guide.
+
+## Reflection — complete in your own words before creating a v2 tag
+
+- What I learned:
+- What was hard, and how I got past it:
+- What I will learn next on my own:
