@@ -9,24 +9,24 @@ assert.ok(questionsBlock, "Could not locate the fixed business-question SQL allo
 const questions = [...questionsBlock[1].matchAll(/^\s{2}([a-z_]+):\s*"([^"]+)"/gm)];
 assert.equal(questions.length, 10, "Expected ten fixed business-question queries.");
 for (const [name, sql] of questions) {
-  assert.match(sql, /org_id=\$1/, \`question is missing its tenant WHERE predicate\`);
-  assert.match(sql, /\$2/, \`question lost its optional date parameter\`);
-  assert.doesNotMatch(sql, /;|--|\/\*/, \`question contains SQL statement/comment injection syntax\`);
+  assert.match(sql, /org_id=\$1/, name + " is missing its tenant WHERE predicate");
+  assert.match(sql, /\$2/, name + " lost its optional date parameter");
+  assert.doesNotMatch(sql, /;|--|\/\*/, name + " contains SQL statement/comment injection syntax");
   if (/\bJOIN\b/i.test(sql)) {
-    assert.match(sql, /USING\s*\(org_id\s*,/i, \`question must join on tenant-aware composite keys\`);
+    assert.match(sql, /USING\s*\(org_id\s*,/i, name + " must join on tenant-aware composite keys");
   }
 }
 
 function methodBody(name) {
-  const start = source.indexOf(\`async \${"name"}(\`);
-  assert.notEqual(start, -1, \`Missing repository method \${"name"}\`);
+  const start = source.indexOf("async " + name + "(");
+  assert.notEqual(start, -1, "Missing repository method " + name);
   const next = source.indexOf("\n    async ", start + 1);
   return source.slice(start, next === -1 ? source.length : next);
 }
 
 const methods = ["describe", "answer", "listOrders", "getSummary", "createOrder"];
 for (const name of methods) {
-  assert.match(methodBody(name), /forTenant\(async \(tx\)/, \`name runs outside forTenant\`);
+  assert.match(methodBody(name), /forTenant\(async \(tx\)/, name + " runs outside forTenant");
 }
 
 const listOrders = methodBody("listOrders");
