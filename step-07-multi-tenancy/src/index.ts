@@ -10,7 +10,8 @@ import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
 
-// Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.\nconst baseURL = env.BETTER_AUTH_URL;
+// Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
+const baseURL = env.BETTER_AUTH_URL;
 const resource = `${baseURL}/mcp`;
 const organizationClaim = `${baseURL}/claims/organization_id`;
 
@@ -109,7 +110,8 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   }, async () => {
     const schema = await sales.describe();
     return { structuredContent: { ...schema, tenantKey: "org_id participates in every primary and foreign key" },
-      content: [{ type: "text" as const, text: JSON.stringify(schema) + "\\nComposite tenant keys prevent cross-company references." }] };
+      content: [{ type: "text" as const, text: JSON.stringify(schema) + "\
+Composite tenant keys prevent cross-company references." }] };
   });
   server.registerTool("answer_business_question", {
     description: "Answer one of ten named sales questions using fixed parameterized SQL scoped to the signed-in company. Never accept or generate SQL.",
