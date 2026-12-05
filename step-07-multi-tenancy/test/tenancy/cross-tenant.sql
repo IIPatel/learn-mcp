@@ -1,23 +1,99 @@
--- Cross-tenant RLS regression test. Run as the mcp_connector role on each Neon branch.
--- The script is transaction-scoped and leaves no test data behind.
+-- Step 07 cross-tenant database regression matrix.
+-- Run against BOTH Step 07 Neon branches as the least-privilege mcp_step07 role:
+--   psql "$STEP07_CONNECTOR_URL" -v ON_ERROR_STOP=1 -f test/tenancy/cross-tenant.sql
+-- The test is read-only except for one deliberately rejected cross-tenant INSERT;
+-- no fixture rows are created or changed.
 BEGIN;
-SELECT set_config('app.tenant_id','__step07_tenant_a__',true);
-INSERT INTO public.company_settings (org_id,currency,fiscal_year_start,sales_threshold)
-VALUES ('__step07_tenant_a__','USD',1,1000)
-ON CONFLICT (org_id) DO UPDATE SET currency=EXCLUDED.currency;
-SELECT set_config('app.tenant_id','__step07_tenant_b__',true);
-DO $$
+DO $matrix$
+DECLARE
+  business_tables text[] := ARRAY['categories','customers','products','orders','order_items','company_settings'];
+  tenant_a text := '0e55e3cc-dff0-40f2-9906-71cb35a0ebbf';
+  tenant_b text := 'demo-stockroom';
+  tenant_id text;
+  table_name text;
+  visible_rows bigint;
+  tenant_rows bigint;
+  guessed_order_id text;
+  role_super boolean;
+  role_bypass boolean;
+  write_blocked boolean := false;
 BEGIN
-  IF EXISTS (SELECT 1 FROM public.company_settings) THEN
-    RAISE EXCEPTION 'FAIL: tenant B can read rows when the tenant WHERE clause is omitted';
+  IF current_user <> 'mcp_step07' THEN
+    RAISE EXCEPTION 'Run this matrix as mcp_step07, not %', current_user;
   END IF;
+
+  SELECT rolsuper, rolbypassrls INTO role_super, role_bypass
+  FROM pg_roles WHERE rolname = current_user;
+  IF role_super OR role_bypass THEN
+    RAISE EXCEPTION 'mcp_step07 must not be superuser or BYPASSRLS';
+  END IF;
+
+  FOREACH table_name IN ARRAY business_tables LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = table_name
+        AND c.relrowsecurity AND c.relforcerowsecurity
+    ) THEN
+      RAISE EXCEPTION 'RLS is not enabled and forced on public.%', table_name;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_policies
+      WHERE schemaname = 'public' AND tablename = table_name
+        AND policyname = 'tenant_isolation'
+        AND qual LIKE '%app.tenant_id%'
+        AND with_check LIKE '%app.tenant_id%'
+    ) THEN
+      RAISE EXCEPTION 'Tenant USING/WITH CHECK policy missing on public.%', table_name;
+    END IF;
+  END LOOP;
+
+  -- Both shared and enterprise fixtures must be visible only to their own tenant.
+  FOREACH tenant_id IN ARRAY ARRAY[tenant_a, tenant_b] LOOP
+    PERFORM set_config('app.tenant_id', tenant_id, true);
+    FOREACH table_name IN ARRAY business_tables LOOP
+      EXECUTE format('SELECT count(*) FROM public.%I', table_name) INTO visible_rows;
+      EXECUTE format('SELECT count(*) FROM public.%I WHERE org_id = $1', table_name)
+        INTO tenant_rows USING tenant_id;
+      IF visible_rows <> tenant_rows THEN
+        RAISE EXCEPTION 'Tenant % sees foreign rows in public.% (visible %, own %)',
+          tenant_id, table_name, visible_rows, tenant_rows;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  -- Guess an order ID from tenant B, then request it as tenant A without an org filter.
+  PERFORM set_config('app.tenant_id', tenant_b, true);
+  SELECT order_id INTO guessed_order_id FROM public.orders ORDER BY order_id LIMIT 1;
+  IF guessed_order_id IS NULL THEN
+    RAISE EXCEPTION 'Tenant B fixture has no order to use for guessed-ID test';
+  END IF;
+  PERFORM set_config('app.tenant_id', tenant_a, true);
+  SELECT count(*) INTO visible_rows FROM public.orders WHERE order_id = guessed_order_id;
+  IF visible_rows <> 0 THEN
+    RAISE EXCEPTION 'Tenant A can read tenant B order by guessed ID';
+  END IF;
+
+  -- A cross-tenant write must be rejected by WITH CHECK, even when attempted directly.
   BEGIN
-    INSERT INTO public.company_settings (org_id,currency,fiscal_year_start,sales_threshold)
-    VALUES ('__step07_tenant_a__','USD',1,1000);
-    RAISE EXCEPTION 'FAIL: tenant B can write tenant A settings';
+    INSERT INTO public.company_settings (org_id, currency, fiscal_year_start, sales_threshold)
+    VALUES (tenant_b, 'USD', 1, 1000);
   EXCEPTION WHEN insufficient_privilege THEN
-    NULL; -- expected RLS violation
+    write_blocked := true;
   END;
+  IF NOT write_blocked THEN
+    RAISE EXCEPTION 'Tenant A was able to write tenant B company settings';
+  END IF;
+
+  -- An absent tenant context must fail closed across every tenant-owned table.
+  PERFORM set_config('app.tenant_id', '', true);
+  FOREACH table_name IN ARRAY business_tables LOOP
+    EXECUTE format('SELECT count(*) FROM public.%I', table_name) INTO visible_rows;
+    IF visible_rows <> 0 THEN
+      RAISE EXCEPTION 'Empty tenant context can read public.%', table_name;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'PASS: two tenants x six tables; forced RLS; guessed order ID; cross-tenant write; empty context';
 END
-$$;
+$matrix$;
 ROLLBACK;
