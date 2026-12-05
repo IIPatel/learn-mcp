@@ -1,0 +1,189 @@
+name: Step 04 Auth Validation and Deployment
+
+on:
+  push:
+    branches:
+      - bootcamp/step-04-auth
+    paths:
+      - "step-04-auth/**"
+      - "!step-04-auth/NOTES.md"
+      - "!step-04-auth/README.md"
+      - ".github/workflows/step-04-auth.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: step-04-auth-validation-v2
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-04-auth
+    steps:
+      - name: Check out the dedicated Step 04 branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: step-04-auth/package-lock.json
+
+      - name: Install from lockfile
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Generate Worker types
+        run: npx wrangler types
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Configure an ephemeral local-only auth secret
+        run: printf 'BETTER_AUTH_SECRET=step-04-ci-only-not-a-production-secret-change-me\n' > .dev.vars
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Build Worker bundle without deploying
+        run: npx wrangler deploy --dry-run
+  deploy-and-smoke:
+    name: Deploy Step 04 and run live OAuth boundary smoke test
+    runs-on: ubuntu-latest
+    needs: validate
+    # Deploy only from the dedicated Step 04 branch, after all validation jobs
+    # pass. Never deploy from a pull request or any other branch.
+    if: github.ref == 'refs/heads/bootcamp/step-04-auth' && github.event_name != 'pull_request'
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "b765580c3e9f4cf2487fd2f79ad1217e"
+      WORKER_NAME: learn-mcp-step-04
+      WORKER_ORIGIN: https://learn-mcp-step-04.ipatel-me.workers.dev
+      MCP_URL: https://learn-mcp-step-04.ipatel-me.workers.dev/mcp
+    steps:
+      - name: Check out the dedicated Step 04 branch
+        uses: actions/checkout@v5
+        with:
+          ref: bootcamp/step-04-auth
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Verify dedicated deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::The existing CLOUDFLARE_API_TOKEN Actions secret is unavailable to this workflow. Reuse the same repository secret used by Steps 01–03; do not create a Step04-specific secret."
+            exit 1
+          fi
+
+      - name: Install dependencies and bundle Worker
+        working-directory: step-04-auth
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npx wrangler deploy --dry-run --outdir dist --no-minify
+
+      - name: Create or preserve the persistent Better Auth secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set +x
+          SECRETS_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
+          existing=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$SECRETS_URL")
+          if printf '%s' "$existing" | jq -e '.result[]? | select(.name == "BETTER_AUTH_SECRET")' >/dev/null; then
+            echo "Persistent BETTER_AUTH_SECRET already exists; preserving it across deployments."
+          else
+            secret=$(openssl rand -base64 48 | tr -d '\n')
+            jq -n --arg text "$secret" '{name:"BETTER_AUTH_SECRET",type:"secret_text",text:$text}' > /tmp/better-auth-secret.json
+            curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/better-auth-secret.json "$SECRETS_URL" >/dev/null
+            unset secret
+            rm -f /tmp/better-auth-secret.json
+            echo "Created persistent Better Auth secret in Cloudflare; no secret value was written to the repository or logs."
+          fi
+
+          # Provision a one-use migration credential before uploading code so
+          # the first validated Worker version already has every required secret.
+          migration_secret=$(openssl rand -hex 32)
+          echo "::add-mask::$migration_secret"
+          jq -n --arg text "$migration_secret" '{name:"MIGRATION_SECRET",type:"secret_text",text:$text}' > /tmp/migration-secret.json
+          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/migration-secret.json "$SECRETS_URL" >/dev/null
+          rm -f /tmp/migration-secret.json
+          printf 'MIGRATION_SECRET=%s\n' "$migration_secret" >> "$GITHUB_ENV"
+          unset migration_secret
+
+      - name: Upload the independent Step 04 Worker with D1 and KV bindings
+        working-directory: step-04-auth
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cat > metadata.json <<'JSON'
+          {
+            "main_module": "index.js",
+            "compatibility_date": "2026-11-29",
+            "compatibility_flags": ["nodejs_compat"],
+            "bindings": [
+              {"type":"kv_namespace","name":"NOTES","namespace_id":"c70e7a34a09d49f898c2407393e03379"},
+              {"type":"d1","name":"AUTH_DB","database_id":"a92392e6-9ccd-4dd2-af4c-1ec9a1608ca4"},
+              {"type":"plain_text","name":"BETTER_AUTH_URL","text":"https://learn-mcp-step-04.ipatel-me.workers.dev"}
+            ]
+          }
+          JSON
+          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -F "metadata=@metadata.json;type=application/json" -F "index.js=@dist/index.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME"
+
+      - name: Apply Better Auth schema to the dedicated D1 database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set +x
+          SECRETS_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
+          cleanup() {
+            curl --silent --show-error -X DELETE -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$SECRETS_URL/MIGRATION_SECRET" >/dev/null || true
+            unset MIGRATION_SECRET
+          }
+          trap cleanup EXIT
+
+          applied=false
+          for attempt in $(seq 1 10); do
+            status=$(curl --silent --show-error -o /tmp/migration-response.json -w '%{http_code}' -X POST -H "Authorization: Bearer $MIGRATION_SECRET" -H "Content-Type: application/json" --data '{}' "$WORKER_ORIGIN/__internal/migrate" || true)
+            if [ "$status" = "200" ] && jq -e '.ok == true' /tmp/migration-response.json >/dev/null; then
+              applied=true
+              break
+            fi
+            echo "Migration attempt $attempt returned HTTP ${status:-unknown}; retrying shortly."
+            sleep 2
+          done
+          if [ "$applied" != true ]; then
+            echo "D1 migration failed. Sanitized Worker response:"
+            jq -c '{error, message, ok}' /tmp/migration-response.json 2>/dev/null || true
+            exit 1
+          fi
+          rm -f /tmp/migration-response.json
+          echo "Applied Better Auth and organization schema to the dedicated Step 04 D1 database."
+
+          echo "Running outbound CIMD transport diagnostics against Claude and ChatGPT metadata URLs."
+          diagnostic_status=$(curl --silent --show-error -o /tmp/cimd-diagnostic.json -w '%{http_code}' -X POST -H "Authorization: Bearer $MIGRATION_SECRET" -H "Content-Type: application/json" --data '{}' "$WORKER_ORIGIN/__internal/cimd-diagnostic" || true)
+          if [ "$diagnostic_status" != "200" ]; then
+            echo "CIMD diagnostic endpoint returned HTTP ${diagnostic_status:-unknown}."
+            cat /tmp/cimd-diagnostic.json 2>/dev/null || true
+            exit 1
+          fi
+          jq . /tmp/cimd-diagnostic.json
+          rm -f /tmp/cimd-diagnostic.json
+
+
+      - name: Verify live protected-resource discovery and unauthenticated rejection
+        working-directory: step-04-auth
+        env:
+          MCP_URL: https://learn-mcp-step-04.ipatel-me.workers.dev/mcp
+        run: npm run test:remote

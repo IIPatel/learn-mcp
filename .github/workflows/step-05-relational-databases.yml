@@ -40,10 +40,10 @@ jobs:
             echo "npm install did not generate package-lock.json" >&2
             exit 1
           fi
-          if ! git diff --quiet -- package-lock.json; then
+          git add package-lock.json
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] && ! git diff --cached --quiet -- package-lock.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
             git commit -m "Add fresh Step 05 dependency lockfile"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
@@ -82,11 +82,31 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: test -n "$CLOUDFLARE_API_TOKEN"
+      - name: Verify persistent Neon database secret before deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME/secrets"
+          response=$(curl --fail-with-body --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$URL")
+          printf '%s' "$response" | jq -e '.success == true and any(.result[]?; .name == "DATABASE_URL" and .type == "secret_text")' >/dev/null || {
+            echo "Required persistent Worker secret DATABASE_URL is missing; refusing to deploy." >&2
+            exit 1
+          }
       - name: Install and bundle
         working-directory: step-05-relational-databases
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
           npx wrangler deploy --dry-run --outdir dist --no-minify
+      - name: Upload isolated Step 05 Worker with D1 auth binding
+        working-directory: step-05-relational-databases
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cat > metadata.json <<'JSON'
+          {"main_module":"index.js","compatibility_date":"2026-12-02","compatibility_flags":["nodejs_compat"],"bindings":[{"type":"d1","name":"AUTH_DB","database_id":"0dedbc65-b545-401e-86ba-84a213bad18c"},{"type":"plain_text","name":"BETTER_AUTH_URL","text":"https://learn-mcp-step-05.ipatel-me.workers.dev"}]}
+          JSON
+          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -F "metadata=@metadata.json;type=application/json" -F "index.js=@dist/index.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME"
       - name: Provision persistent Better Auth and temporary migration secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -110,15 +130,6 @@ jobs:
           rm -f /tmp/secret.json
           echo "MIGRATION_SECRET=$migration" >> "$GITHUB_ENV"
           unset migration
-      - name: Upload isolated Step 05 Worker with D1 auth binding
-        working-directory: step-05-relational-databases
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          cat > metadata.json <<'JSON'
-          {"main_module":"index.js","compatibility_date":"2026-12-02","compatibility_flags":["nodejs_compat"],"bindings":[{"type":"d1","name":"AUTH_DB","database_id":"0dedbc65-b545-401e-86ba-84a213bad18c"},{"type":"plain_text","name":"BETTER_AUTH_URL","text":"https://learn-mcp-step-05.ipatel-me.workers.dev"}]}
-          JSON
-          curl --fail-with-body --silent --show-error -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -F "metadata=@metadata.json;type=application/json" -F "index.js=@dist/index.js;type=application/javascript+module" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER_NAME"
       - name: Apply D1 auth migrations and remove temporary secret
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
