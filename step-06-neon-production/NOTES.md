@@ -51,8 +51,8 @@ These are targeted live database checks, not a claim that the full bootcamp data
 
 - [x] Added a read-only RLS matrix for the two seeded demo tenants across all five business tables. It checks the connector role, ENABLE + FORCE RLS, tenant USING + WITH CHECK policies, fail-closed empty context, no TRUNCATE, and no readable unsafe views or executable SECURITY DEFINER functions.
 - [x] Executed the read-only database matrix against the dedicated Neon Step 06 branch as `mcp_connector`; both seeded tenants were checked across all five business tables, with no foreign-tenant rows visible.
-- [ ] Still required for the bootcamp's exact planted-bug criterion: run the matrix against an isolated disposable Neon test branch with a missing tenant predicate, a missing `WITH CHECK`, and a route moved outside `forTenant`; confirm each test fails, then discard the branch. Do not plant faults on the live Step 06 branch.
-- [x] Added a separate automated query-security check for tenant predicates in all ten fixed business questions, list_orders, each summary branch, and create_order; it also checks composite tenant joins and that every repository method remains inside `forTenant`.
+- [x] Planted-bug evidence on disposable Neon branch `step-06-security-mutation-test-20261205` (`br-spring-mountain-bi5jgzor`): removing the `categories` tenant predicate from `USING` caused the matrix to reject the policy; removing the `orders` tenant predicate from `WITH CHECK` also caused rejection. Restoring both policies made the baseline matrix pass again. The live Step 06 branch and Step 05 were not mutated.
+- [x] Added a separate automated query-security check for tenant predicates in all ten fixed business questions, list_orders, each summary branch, and create_order; it also checks composite tenant joins and that every repository method remains inside `forTenant`. The check now includes an in-memory mutation regression that moves a route outside `forTenant` and asserts that validation rejects it.
 - [x] GitHub Actions run #12 passed: 45 Vitest tests, the separate query-security regression script, Worker typecheck, and the deployed Step 06 OAuth/MCP remote smoke test.
 - [x] Regenerated and committed the inherited npm lockfile during the first CI correction pass; `npm ci` now succeeds from the committed lockfile.
 - [x] The dedicated Step 06 CI workflow now runs install, tests, query-security checks, typecheck, and remote smoke test on pushes to this working branch and pull requests to fork main.
@@ -71,4 +71,4 @@ What I learned: PostgreSQL RLS must be forced and paired with transaction-local 
 
 What was hard and how I got past it: The first MCP connection targeted the wrong Neon branch; I traced the Hyperdrive endpoint, corrected it to the Step 06 branch, restarted the pool, and retested the live tools.
 
-What I will learn next on my own: Prove the isolation tests catch each planted bug on a disposable database branch, then verify pagination and a clearly marked test order in both Claude and ChatGPT.
+What I will learn next on my own: Verify cursor pagination and a clearly marked test order in both Claude and ChatGPT, then complete the final submission checks.
