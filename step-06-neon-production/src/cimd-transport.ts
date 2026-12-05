@@ -4,8 +4,10 @@ interface DnsAnswer { type?: number; data?: string }
 interface DnsJson { Status?: number; Answer?: DnsAnswer[] }
 
 const DNS_ENDPOINT = "https://cloudflare-dns.com/dns-query";
+// Do not forward If-None-Match or If-Modified-Since: CIMD clients require
+// a complete metadata document, while a 304 response contains no JSON body.
 const ALLOWED_REQUEST_HEADERS = new Set([
-  "accept", "if-modified-since", "if-none-match", "cache-control", "user-agent",
+  "accept", "cache-control", "user-agent",
 ]);
 
 function normalizedHostname(hostname: string): string {
@@ -118,6 +120,8 @@ export async function fetchClientMetadataResource(input: RequestInfo | URL, init
     for (const [name, value] of request.headers) {
       if (ALLOWED_REQUEST_HEADERS.has(name.toLowerCase())) headers.set(name, value);
     }
+    // Force a complete representation; never permit a conditional 304 response.
+    headers.set("cache-control", "no-cache");
     const outboundRequest = new Request(url, {
       method: request.method,
       headers,
