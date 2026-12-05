@@ -1,0 +1,40 @@
+name: Step 06 — Neon production security checks
+
+on:
+  push:
+    branches: [bootcamp/step-06-neon-production]
+    paths:
+      - "step-06-neon-production/**"
+      - ".github/workflows/step-06-neon-production.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "step-06-neon-production/**"
+      - ".github/workflows/step-06-neon-production.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Test Step 06
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-06-neon-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-06-neon-production/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run tenant query and transaction regression tests
+        run: npm test
+      - name: Type-check and generate Worker types
+        run: npm run typecheck
+      - name: Smoke-test the deployed Step 06 OAuth and MCP boundary
+        run: npm run test:remote
