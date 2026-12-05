@@ -204,6 +204,54 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
     return { structuredContent: settings, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
   });
 
+
+  server.registerTool("invite_member", {
+    description: "Create a company invitation. Admin only. No email is sent; share the invitation ID with the invitee, who must sign in with the matching verified email to accept it.",
+    inputSchema: { email: z.string().email().max(320), role: z.enum(["member", "admin"]).default("member") },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ email, role }) => {
+    requireTenantAdmin(tenant);
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await env.AUTH_DB.prepare(
+      "SELECT m.id FROM member m JOIN user u ON u.id=m.userId WHERE m.organizationId=? AND lower(u.email)=? LIMIT 1",
+    ).bind(tenant.orgId, normalizedEmail).first<{id:string}>();
+    if (existing) throw new Error("This user is already a member of the company.");
+    const pending = await env.AUTH_DB.prepare(
+      "SELECT id FROM invitation WHERE organizationId=? AND lower(email)=? AND status='pending' LIMIT 1",
+    ).bind(tenant.orgId, normalizedEmail).first<{id:string}>();
+    if (pending) throw new Error("A pending invitation already exists for this email.");
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await env.AUTH_DB.prepare(
+      "INSERT INTO invitation (id, organizationId, email, role, status, expiresAt, createdAt, inviterId) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
+    ).bind(id, tenant.orgId, normalizedEmail, role, now + 7 * 24 * 60 * 60 * 1000, now, tenant.userId).run();
+    return { structuredContent: { invitationId: id, email: normalizedEmail, role, expiresInDays: 7, delivery: "manual" },
+      content: [{type:"text" as const,text:"Invitation created. No email was sent. Share the invitation ID with the invitee; they must sign in using the matching verified email and accept through the Better Auth organization invitation endpoint."}] };
+  });
+
+  server.registerTool("remove_member", {
+    description: "Remove a member from this company immediately. Admin only. Their existing MCP token will fail its next membership check.",
+    inputSchema: { email: z.string().email().max(320) },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  }, async ({ email }) => {
+    requireTenantAdmin(tenant);
+    const normalizedEmail = email.trim().toLowerCase();
+    const target = await env.AUTH_DB.prepare(
+      "SELECT m.id, m.userId, m.role FROM member m JOIN user u ON u.id=m.userId WHERE m.organizationId=? AND lower(u.email)=? LIMIT 1",
+    ).bind(tenant.orgId, normalizedEmail).first<{id:string;userId:string;role:string}>();
+    if (!target) throw new Error("No matching company member was found.");
+    if (target.userId === tenant.userId) throw new Error("You cannot remove your own active membership.");
+    if (target.role === "admin") {
+      const admins = await env.AUTH_DB.prepare(
+        "SELECT COUNT(*) AS count FROM member WHERE organizationId=? AND role='admin'",
+      ).bind(tenant.orgId).first<{count:number}>();
+      if ((admins?.count ?? 0) <= 1) throw new Error("The last company administrator cannot be removed.");
+    }
+    await env.AUTH_DB.prepare("DELETE FROM member WHERE id=? AND organizationId=?").bind(target.id, tenant.orgId).run();
+    return { structuredContent: { removed: true, email: normalizedEmail },
+      content: [{type:"text" as const,text:"Member removed. Their next MCP request will be denied by the fresh membership check."}] };
+  });
+
   return server;
 }
 
