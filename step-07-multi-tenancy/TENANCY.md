@@ -29,3 +29,13 @@ Company selection happens during OAuth authorization. A token is bound to one co
 ## Operational checklist
 
 Apply the same numbered sales migrations to shared and dedicated databases. Both Step 07 Hyperdrive bindings are provisioned; only assign an organization the enterprise tier after the dedicated binding and its migration version have been verified. Keep the database connector role non-superuser and without BYPASSRLS. Run unit tests and the cross-tenant matrix before deployment. The RLS regression was executed using the least-privilege mcp_step07 login against both Step 07 Neon branches: tenant B saw zero rows when the query omitted its tenant WHERE clause, and a cross-tenant write was rejected.
+
+
+## Step 07 cross-tenant verification
+
+- `test/tenancy/cross-tenant.test.ts` covers two independent tenant contexts (shared and enterprise), a user attempting a company they do not belong to, reconnect-based company selection, membership removal, role demotion, tenant-scoped KV and Durable Object names, the tenant envelope, and rejection of an unrecognized claim namespace.
+- `test/tenancy/cross-tenant.sql` was executed as the least-privilege `mcp_step07` role against both `step-07-shared` and `step-07-enterprise`. Both passed for the two seeded test tenants across categories, customers, products, orders, order_items and company_settings.
+- The database matrix verified forced RLS and both USING/WITH CHECK policies, no foreign rows when the query omits its tenant predicate, a guessed order ID from the other tenant, a rejected cross-tenant settings write, and fail-closed behavior with no tenant context. The temporary probe order was deleted inside the same transaction.
+- `npm test`: 64 tests passed. `npm run test:security` passed, including checks that MCP tool schemas do not accept company/user IDs and that no resource or prompt handlers are registered.
+- The Step 07 server currently registers tools only; there are no resource or prompt handlers to expose tenant data.
+- These are automated and database-level checks using seeded fixtures. Final Claude and ChatGPT connector demonstrations with two separately signed-in users, and the required screenshots, still need the interactive client sign-in flow.
