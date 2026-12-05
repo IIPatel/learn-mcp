@@ -1,25 +1,24 @@
 -- Step 06 automated tenant data matrix and database-boundary audit.
 -- Run with psql using the actual mcp_connector role against the isolated Step 06 branch:
 --   psql "$STEP06_CONNECTOR_URL" -v ON_ERROR_STOP=1 -f test/rls-matrix.sql
--- This file is intentionally read-only: no application rows are inserted, updated or deleted.
+-- Read-only: no application rows are inserted, updated or deleted.
 
 BEGIN;
 DO $matrix$
 DECLARE
   business_tables text[] := ARRAY['categories','customers','products','orders','order_items'];
-  tenant_id text;
   test_tenants text[] := ARRAY['0e55e3cc-dff0-40f2-9906-71cb35a0ebbf','demo-stockroom'];
-  visible_rows integer;
+  tenant_id text;
   table_name text;
   found_rows boolean;
-  tenant_count integer;
+  visible_rows integer;
   role_record record;
   policy_record record;
   view_record record;
   function_record record;
 BEGIN
   IF current_user <> 'mcp_connector' THEN
-    RAISE EXCEPTION 'Run this matrix as mcp_connector, not %', current_user;
+    RAISE EXCEPTION 'Run this matrix as mcp_connector, not %',current_user;
   END IF;
   SELECT rolsuper,rolbypassrls,rolcreaterole,rolcreatedb INTO role_record
     FROM pg_roles WHERE rolname=current_user;
@@ -72,30 +71,8 @@ BEGIN
     IF found_rows THEN RAISE EXCEPTION 'Empty tenant context can read public.%',table_name; END IF;
   END LOOP;
 
-  SELECT count(DISTINCT org_id) INTO tenant_count FROM (
-    SELECT org_id FROM public.categories UNION SELECT org_id FROM public.customers
-    UNION SELECT org_id FROM public.products UNION SELECT org_id FROM public.orders
-    UNION SELECT org_id FROM public.order_items
-  ) tenants;
-  IF tenant_count < 2 THEN RAISE EXCEPTION 'Need at least two seeded tenants; found %',tenant_count; END IF;
-
-  FOR tenant_id IN SELECT DISTINCT org_id FROM (
-    SELECT org_id FROM public.categories UNION SELECT org_id FROM public.customers
-    UNION SELECT org_id FROM public.products UNION SELECT org_id FROM public.orders
-    UNION SELECT org_id FROM public.order_items
-  ) tenants LOOP
-    PERFORM set_config('app.tenant_id',tenant_id,true);
-    FOREACH table_name IN ARRAY business_tables LOOP
-      EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE org_id <> $1)',table_name)
-        INTO found_rows USING tenant_id;
-      IF found_rows THEN RAISE EXCEPTION 'Tenant % can see foreign rows in public.%',tenant_id,table_name; END IF;
-    END LOOP;
-  END LOOP;
-  RAISE NOTICE 'PASS: connector role, forced RLS, USING/WITH CHECK, no TRUNCATE, no unsafe view/function, fail-closed context, % tenant(s), five business tables',cardinality(test_tenants);
-END
-$matrix$;
-ROLLBACK;  -- The connector role cannot enumerate tenants while the context is empty.
-  -- These are the two seeded demo organizations used for the Step 06 fixture.
+  -- The connector cannot enumerate tenant IDs while context is empty. Test both
+  -- explicit demo tenants so every table is checked under each identity.
   FOREACH tenant_id IN ARRAY test_tenants LOOP
     PERFORM set_config('app.tenant_id',tenant_id,true);
     SELECT (SELECT count(*) FROM public.categories)
@@ -104,7 +81,7 @@ ROLLBACK;  -- The connector role cannot enumerate tenants while the context is e
          + (SELECT count(*) FROM public.orders)
          + (SELECT count(*) FROM public.order_items)
       INTO visible_rows;
-    IF visible_rows = 0 THEN
+    IF visible_rows=0 THEN
       RAISE EXCEPTION 'Test tenant % has no visible fixture rows; verify seed data/branch',tenant_id;
     END IF;
     FOREACH table_name IN ARRAY business_tables LOOP
@@ -113,7 +90,8 @@ ROLLBACK;  -- The connector role cannot enumerate tenants while the context is e
       IF found_rows THEN RAISE EXCEPTION 'Tenant % can see foreign rows in public.%',tenant_id,table_name; END IF;
     END LOOP;
   END LOOP;
-  RAISE NOTICE 'PASS: connector role, forced RLS, USING/WITH CHECK, no TRUNCATE, no unsafe view/function, fail-closed context, % tenant(s), five business tables',tenant_count;
+
+  RAISE NOTICE 'PASS: role, forced RLS, USING/WITH CHECK, no TRUNCATE, no unsafe view/function, fail-closed context, two tenants x five tables';
 END
 $matrix$;
 ROLLBACK;
