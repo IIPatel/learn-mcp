@@ -49,7 +49,7 @@ These are targeted live database checks, not a claim that the full bootcamp data
 
 ## Remaining submission checks — do these before tagging
 
-- [ ] Complete the RLS data-matrix exercise against two test tenants for every business table and every tool. The checked-in `test/rls-matrix.sql` still contains placeholder tenant IDs and does not yet demonstrate the three planted-bug detections required by the README.
+- [ ] Complete the RLS data matrix and the separate query check required by the current Step 06 README. The checked-in `test/rls-matrix.sql` still contains placeholder tenant IDs and does not yet demonstrate the three planted-bug detections.
 - [ ] Confirm the matrix catches the missing-`WHERE`, missing-`WITH CHECK`, and query-outside-`forTenant` bugs, then remove the planted bugs.
 - [ ] Run and record the local test suite, typecheck, and a Step 06 remote smoke test. Note: the current `test:remote` script defaults to the Step 05 URL; set `MCP_URL` explicitly or correct that default before using it.
 - [ ] Test the deployed server in Claude and capture `claude.png`.
@@ -59,3 +59,11 @@ These are targeted live database checks, not a claim that the full bootcamp data
 - [ ] Commit the completed notes, code and screenshots to your fork's `main`; then create and push the immutable `step-06-done` tag. Submit through the bootcamp form, not a pull request to the upstream bootcamp repository.
 
 Step 05 remains a separate Worker and D1 database; it was not changed during Step 06 Hyperdrive or tenant-isolation work.
+
+## Reflection
+
+What I learned: PostgreSQL RLS must be forced and paired with transaction-local tenant context, composite tenant keys, and a least-privilege connector role.
+
+What was hard and how I got past it: The first MCP connection targeted the wrong Neon branch; I traced the Hyperdrive endpoint, corrected it to the Step 06 branch, restarted the pool, and retested the live tools.
+
+What I will learn next on my own: Build and run a complete automated tenant data matrix, including planted-bug detection and the separate query check, then verify the write and pagination flows in both MCP clients.
