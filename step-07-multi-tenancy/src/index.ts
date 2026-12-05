@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
-import { resolveTenantIdentity } from "./identity";
+import { resolveTenantContext, tenantKey, requireTenantAdmin, type TenantContext } from "./tenant";
 import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignUp } from "./pages";
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
@@ -99,12 +99,9 @@ async function constantTimeEqual(left: string, right: string): Promise<boolean> 
   return difference === 0;
 }
 
-function createServer(identity: Identity): McpServer {
-  const hyperdrive = (env as typeof env & { HYPERDRIVE?: { connectionString: string }; HYPERDRIVE_LOCAL_CONNECTION_STRING?: string }).HYPERDRIVE;
-  const connectionString = hyperdrive?.connectionString ?? (env as typeof env & { HYPERDRIVE_LOCAL_CONNECTION_STRING?: string }).HYPERDRIVE_LOCAL_CONNECTION_STRING;
-  if (!connectionString) throw new Error("Hyperdrive connection is not configured");
+function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-06", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-07", version: "1.0.0" });
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
     description: "Describe the five normalized sales tables, columns and keys. Use this to explain the schema. No arbitrary SQL is accepted.",
@@ -167,14 +164,54 @@ function createServer(identity: Identity): McpServer {
     return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
 
+
+  server.registerTool("list_my_companies", {
+    description: "List companies where the signed-in user is currently a member. To switch companies, reconnect and select the other company; this token remains bound to one company.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const memberships = await env.AUTH_DB.prepare(
+      "SELECT o.id, o.name, m.role FROM member m JOIN organization o ON o.id=m.organizationId WHERE m.userId=? ORDER BY o.name",
+    ).bind(tenant.userId).all<{id:string;name:string;role:string}>();
+    const companies = (memberships.results ?? []).map(({id,name,role}) => ({company:name,role,isCurrent:id===tenant.orgId}));
+    return { structuredContent: { companies, switching: "Reconnect and choose a company in the authorization screen." },
+      content: [{type:"text" as const,text:JSON.stringify(companies)}] };
+  });
+
+  server.registerTool("get_company_settings", {
+    description: "Read the signed-in company's settings. The company is derived from the verified token.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const kv = (env as typeof env & { COMPANY_SETTINGS?: KVNamespace }).COMPANY_SETTINGS;
+    const key = tenantKey(tenant, "settings");
+    const cached = kv ? await kv.get(key, "json") as Record<string, unknown> | null : null;
+    const settings = cached ?? await sales.getCompanySettings();
+    if (!cached && kv) await kv.put(key, JSON.stringify(settings), { expirationTtl: 300 });
+    return { structuredContent: settings, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
+  });
+
+  server.registerTool("update_company_settings", {
+    description: "Update currency, fiscal-year start month and sales threshold for this company. Admin only.",
+    inputSchema: {
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      fiscalYearStart: z.number().int().min(1).max(12).optional(),
+      salesThreshold: z.number().finite().min(0).max(1000000000).optional(),
+    }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async (input) => {
+    requireTenantAdmin(tenant);
+    const settings = await sales.updateCompanySettings(input);
+    const kv = (env as typeof env & { COMPANY_SETTINGS?: KVNamespace }).COMPANY_SETTINGS;
+    if (kv) await kv.put(tenantKey(tenant, "settings"), JSON.stringify(settings), { expirationTtl: 300 });
+    return { structuredContent: settings, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
+  });
+
   return server;
 }
 
 const protectedMcp = requireMcpAuth(
   auth,
   async (request, claims) => {
-    const identity = await resolveTenantIdentity(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
-    if (!identity) {
+    const tenant = await resolveTenantContext(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
+    if (!tenant) {
       return new Response(JSON.stringify({ error: "forbidden", message: "No active membership in the selected company." }), {
         status: 403, headers: { "content-type": "application/json" },
       });
@@ -190,7 +227,11 @@ const protectedMcp = requireMcpAuth(
       resource: new URL(resource),
       extra: claims,
     };
-    const handler = createMcpHandler(() => createServer(identity), { legacy: "reject" });
+    const bindings = env as typeof env & { HYPERDRIVE_SHARED?: { connectionString: string }; HYPERDRIVE_ENTERPRISE?: { connectionString: string } };
+    const connection = tenant.tier === "enterprise" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
+    if (!connection?.connectionString) return new Response(JSON.stringify({error:"tenant_database_unavailable",message:"The selected tenant database binding is not configured."}), {status:503,headers:{"content-type":"application/json"}});
+    const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: tenant.role };
+    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "reject" });
     return handler.fetch(request, { authInfo });
   },
   { resource, requiredScopes: ["mcp:tools"] },
