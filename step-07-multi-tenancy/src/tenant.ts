@@ -10,7 +10,9 @@ export async function resolveTenantContext(db:D1Database,claims:Record<string,un
  if(!member)return null;
  const config=await db.prepare("SELECT tier, databaseBinding FROM tenant_config WHERE organizationId = ? LIMIT 1").bind(orgId).first<{tier:string;databaseBinding:string}>();
  const tier:IsolationTier=config?.tier==="enterprise"?"enterprise":"shared";
- const expectedBinding = tier === "enterprise" ? "HYPERDRIVE_ENTERPRISE" : "HYPERDRIVE_SHARED";\n const hyperdriveBinding = config?.databaseBinding === expectedBinding ? config.databaseBinding : expectedBinding;\n return {userId,orgId,role:member.role,tier,hyperdriveBinding};
+ const expectedBinding = tier === "enterprise" ? "HYPERDRIVE_ENTERPRISE" : "HYPERDRIVE_SHARED";
+ const hyperdriveBinding = config?.databaseBinding === expectedBinding ? config.databaseBinding : expectedBinding;
+ return {userId,orgId,role:member.role,tier,hyperdriveBinding};
 }
 export function tenantKey(ctx:Pick<TenantContext,"orgId">,...parts:string[]):string{
  const segments=[ctx.orgId,...parts];
