@@ -14,6 +14,78 @@ const baseURL = env.BETTER_AUTH_URL;
 const resource = `${baseURL}/mcp`;
 const organizationClaim = `${baseURL}/claims/organization_id`;
 
+/**
+ * OAuth boundary telemetry: log only routing/validation facts. Never log
+ * state, nonce, PKCE values, authorization codes, tokens, cookies, or full
+ * client_id/redirect_uri values.
+ */
+async function handleAuthRequestWithDiagnostics(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const isAuthorize = /\\/(?:oauth2?\\/)?authorize$/.test(url.pathname);
+  const clientId = url.searchParams.get("client_id");
+  const redirectUri = url.searchParams.get("redirect_uri");
+  const safeHost = (value: string | null): string | null => {
+    if (!value) return null;
+    try { return new URL(value).hostname.toLowerCase(); } catch { return "invalid"; }
+  };
+  const eventId = crypto.randomUUID();
+  const startedAt = Date.now();
+  const boundary = {
+    event: "oauth_boundary",
+    eventId,
+    route: url.pathname,
+    method: request.method,
+    phase: "request_received",
+    isAuthorize,
+    clientIdPresent: Boolean(clientId),
+    clientIdScheme: clientId ? (() => { try { return new URL(clientId).protocol; } catch { return "invalid"; } })() : null,
+    clientHost: safeHost(clientId),
+    redirectHost: safeHost(redirectUri),
+    responseType: url.searchParams.get("response_type"),
+    codeChallengeMethod: url.searchParams.get("code_challenge_method"),
+    scopeCount: (url.searchParams.get("scope") ?? "").split(/\\s+/).filter(Boolean).length,
+  };
+  console.log(JSON.stringify(boundary));
+
+  try {
+    const response = await auth.handler(request);
+    let oauthError: string | null = null;
+    let oauthDescription: string | null = null;
+    if (!response.ok && response.status >= 400) {
+      try {
+        const payload = await response.clone().json() as Record<string, unknown>;
+        oauthError = typeof payload.error === "string" ? payload.error : null;
+        oauthDescription = typeof payload.error_description === "string"
+          ? payload.error_description.slice(0, 180)
+          : null;
+      } catch {
+        oauthDescription = "non_json_error_response";
+      }
+    }
+    console.log(JSON.stringify({
+      event: "oauth_boundary",
+      eventId,
+      route: url.pathname,
+      phase: "response",
+      status: response.status,
+      oauthError,
+      oauthDescription,
+      elapsedMs: Date.now() - startedAt,
+    }));
+    return response;
+  } catch (error) {
+    console.log(JSON.stringify({
+      event: "oauth_boundary",
+      eventId,
+      route: url.pathname,
+      phase: "handler_exception",
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      elapsedMs: Date.now() - startedAt,
+    }));
+    throw error;
+  }
+}
+
 async function constantTimeEqual(left: string, right: string): Promise<boolean> {
   const encoder = new TextEncoder();
   const [leftDigest, rightDigest] = await Promise.all([
@@ -194,7 +266,7 @@ export default {
     if (url.pathname === "/consent") return renderConsent(request);
     if (url.pathname === "/select-organization") return renderOrganizationPicker(request);
     if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/.well-known/")) {
-      return auth.handler(request);
+      return handleAuthRequestWithDiagnostics(request);
     }
     return new Response("Not found", { status: 404 });
   },
