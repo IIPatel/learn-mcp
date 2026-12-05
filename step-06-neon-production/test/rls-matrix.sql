@@ -8,6 +8,8 @@ DO $matrix$
 DECLARE
   business_tables text[] := ARRAY['categories','customers','products','orders','order_items'];
   tenant_id text;
+  test_tenants text[] := ARRAY['0e55e3cc-dff0-40f2-9906-71cb35a0ebbf','demo-stockroom'];
+  visible_rows integer;
   table_name text;
   found_rows boolean;
   tenant_count integer;
@@ -83,6 +85,28 @@ BEGIN
     UNION SELECT org_id FROM public.order_items
   ) tenants LOOP
     PERFORM set_config('app.tenant_id',tenant_id,true);
+    FOREACH table_name IN ARRAY business_tables LOOP
+      EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE org_id <> $1)',table_name)
+        INTO found_rows USING tenant_id;
+      IF found_rows THEN RAISE EXCEPTION 'Tenant % can see foreign rows in public.%',tenant_id,table_name; END IF;
+    END LOOP;
+  END LOOP;
+  RAISE NOTICE 'PASS: connector role, forced RLS, USING/WITH CHECK, no TRUNCATE, no unsafe view/function, fail-closed context, % tenant(s), five business tables',cardinality(test_tenants);
+END
+$matrix$;
+ROLLBACK;  -- The connector role cannot enumerate tenants while the context is empty.
+  -- These are the two seeded demo organizations used for the Step 06 fixture.
+  FOREACH tenant_id IN ARRAY test_tenants LOOP
+    PERFORM set_config('app.tenant_id',tenant_id,true);
+    SELECT (SELECT count(*) FROM public.categories)
+         + (SELECT count(*) FROM public.customers)
+         + (SELECT count(*) FROM public.products)
+         + (SELECT count(*) FROM public.orders)
+         + (SELECT count(*) FROM public.order_items)
+      INTO visible_rows;
+    IF visible_rows = 0 THEN
+      RAISE EXCEPTION 'Test tenant % has no visible fixture rows; verify seed data/branch',tenant_id;
+    END IF;
     FOREACH table_name IN ARRAY business_tables LOOP
       EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE org_id <> $1)',table_name)
         INTO found_rows USING tenant_id;
