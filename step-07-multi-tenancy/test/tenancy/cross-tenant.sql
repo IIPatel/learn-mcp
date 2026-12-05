@@ -13,7 +13,7 @@ DECLARE
   table_name text;
   visible_rows bigint;
   tenant_rows bigint;
-  probe_order_id text := 'step07-tenant-b-guess-probe';
+  probe_order_id text := 'step07-probe-' || gen_random_uuid()::text;
   probe_customer_id text;
   role_super boolean;
   role_bypass boolean;
@@ -68,7 +68,6 @@ BEGIN
   IF probe_customer_id IS NULL THEN
     RAISE EXCEPTION 'Tenant B fixture has no customer for guessed-ID test';
   END IF;
-  DELETE FROM public.orders WHERE order_id = probe_order_id;
   INSERT INTO public.orders (org_id, order_id, customer_id, order_date)
     VALUES (tenant_b, probe_order_id, probe_customer_id, CURRENT_DATE);
   PERFORM set_config('app.tenant_id', tenant_a, true);
