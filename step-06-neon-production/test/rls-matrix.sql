@@ -1,50 +1,95 @@
--- Execute with the mcp_connector role. Each block is an independent request transaction.
-BEGIN;
-SELECT set_config('app.tenant_id', '', true);
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.orders) OR EXISTS (SELECT 1 FROM public.customers)
-     OR EXISTS (SELECT 1 FROM public.products) OR EXISTS (SELECT 1 FROM public.categories)
-     OR EXISTS (SELECT 1 FROM public.order_items) THEN
-    RAISE EXCEPTION 'RLS must fail closed when no tenant is set';
-  END IF;
-END $$;
-COMMIT;
-
--- Repeat for two real organization IDs from the D1 membership table / seed data.
--- Replace the example values with the two test tenants in the isolated dev branch.
-BEGIN;
-SELECT set_config('app.tenant_id', 'TENANT_A', true);
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.orders WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.customers WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.products WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.categories WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.order_items WHERE org_id <> current_setting('app.tenant_id', true)) THEN
-    RAISE EXCEPTION 'Tenant A can see foreign rows';
-  END IF;
-END $$;
-COMMIT;
+-- Step 06 automated tenant data matrix and database-boundary audit.
+-- Run with psql using the actual mcp_connector role against the isolated Step 06 branch:
+--   psql "$STEP06_CONNECTOR_URL" -v ON_ERROR_STOP=1 -f test/rls-matrix.sql
+-- This file is intentionally read-only: no application rows are inserted, updated or deleted.
 
 BEGIN;
-SELECT set_config('app.tenant_id', 'TENANT_B', true);
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM public.orders WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.customers WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.products WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.categories WHERE org_id <> current_setting('app.tenant_id', true))
-     OR EXISTS (SELECT 1 FROM public.order_items WHERE org_id <> current_setting('app.tenant_id', true)) THEN
-    RAISE EXCEPTION 'Tenant B can see foreign rows';
+DO $matrix$
+DECLARE
+  business_tables text[] := ARRAY['categories','customers','products','orders','order_items'];
+  tenant_id text;
+  table_name text;
+  found_rows boolean;
+  tenant_count integer;
+  role_record record;
+  policy_record record;
+  view_record record;
+  function_record record;
+BEGIN
+  IF current_user <> 'mcp_connector' THEN
+    RAISE EXCEPTION 'Run this matrix as mcp_connector, not %', current_user;
   END IF;
-END $$;
-COMMIT;
+  SELECT rolsuper,rolbypassrls,rolcreaterole,rolcreatedb INTO role_record
+    FROM pg_roles WHERE rolname=current_user;
+  IF role_record.rolsuper OR role_record.rolbypassrls OR role_record.rolcreaterole OR role_record.rolcreatedb THEN
+    RAISE EXCEPTION 'mcp_connector has an elevated role attribute';
+  END IF;
 
--- Run as owner/CI verifier:
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector'
-             AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb)) THEN
-    RAISE EXCEPTION 'Connector role is over-privileged';
-  END IF;
-  IF has_table_privilege('mcp_connector','public.orders','TRUNCATE') THEN
-    RAISE EXCEPTION 'Connector must not have TRUNCATE';
-  END IF;
-END $$;
+  FOREACH table_name IN ARRAY business_tables LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relname=table_name AND c.relkind='r'
+        AND c.relrowsecurity AND c.relforcerowsecurity) THEN
+      RAISE EXCEPTION 'RLS is not enabled and forced on public.%',table_name;
+    END IF;
+    SELECT * INTO policy_record FROM pg_policies
+      WHERE schemaname='public' AND tablename=table_name AND policyname='tenant_isolation';
+    IF NOT FOUND OR policy_record.qual IS NULL OR policy_record.with_check IS NULL
+      OR position('app.tenant_id' in policy_record.qual)=0
+      OR position('app.tenant_id' in policy_record.with_check)=0 THEN
+      RAISE EXCEPTION 'Tenant policy on public.% needs tenant USING and WITH CHECK',table_name;
+    END IF;
+    IF has_table_privilege(current_user,format('public.%I',table_name),'TRUNCATE') THEN
+      RAISE EXCEPTION 'mcp_connector must not have TRUNCATE on public.%',table_name;
+    END IF;
+  END LOOP;
+
+  FOR function_record IN
+    SELECT p.oid::regprocedure AS signature FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.prosecdef
+      AND has_function_privilege(current_user,p.oid,'EXECUTE')
+  LOOP
+    RAISE EXCEPTION 'Connector can execute SECURITY DEFINER function %',function_record.signature;
+  END LOOP;
+
+  FOR view_record IN
+    SELECT c.relname,c.relkind,c.reloptions FROM pg_class c
+    JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relkind IN ('v','m')
+      AND has_table_privilege(current_user,c.oid,'SELECT')
+  LOOP
+    IF view_record.relkind='m'
+      OR NOT (COALESCE(view_record.reloptions,ARRAY[]::text[]) @> ARRAY['security_invoker=true']) THEN
+      RAISE EXCEPTION 'Connector can read unsafe public view/materialized view %',view_record.relname;
+    END IF;
+  END LOOP;
+
+  PERFORM set_config('app.tenant_id','',true);
+  FOREACH table_name IN ARRAY business_tables LOOP
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I)',table_name) INTO found_rows;
+    IF found_rows THEN RAISE EXCEPTION 'Empty tenant context can read public.%',table_name; END IF;
+  END LOOP;
+
+  SELECT count(DISTINCT org_id) INTO tenant_count FROM (
+    SELECT org_id FROM public.categories UNION SELECT org_id FROM public.customers
+    UNION SELECT org_id FROM public.products UNION SELECT org_id FROM public.orders
+    UNION SELECT org_id FROM public.order_items
+  ) tenants;
+  IF tenant_count < 2 THEN RAISE EXCEPTION 'Need at least two seeded tenants; found %',tenant_count; END IF;
+
+  FOR tenant_id IN SELECT DISTINCT org_id FROM (
+    SELECT org_id FROM public.categories UNION SELECT org_id FROM public.customers
+    UNION SELECT org_id FROM public.products UNION SELECT org_id FROM public.orders
+    UNION SELECT org_id FROM public.order_items
+  ) tenants LOOP
+    PERFORM set_config('app.tenant_id',tenant_id,true);
+    FOREACH table_name IN ARRAY business_tables LOOP
+      EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I WHERE org_id <> $1)',table_name)
+        INTO found_rows USING tenant_id;
+      IF found_rows THEN RAISE EXCEPTION 'Tenant % can see foreign rows in public.%',tenant_id,table_name; END IF;
+    END LOOP;
+  END LOOP;
+  RAISE NOTICE 'PASS: connector role, forced RLS, USING/WITH CHECK, no TRUNCATE, no unsafe view/function, fail-closed context, % tenant(s), five business tables',tenant_count;
+END
+$matrix$;
+ROLLBACK;
