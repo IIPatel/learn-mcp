@@ -1,8 +1,8 @@
 -- Step 07 cross-tenant database regression matrix.
 -- Run against BOTH Step 07 Neon branches as the least-privilege mcp_step07 role:
 --   psql "$STEP07_CONNECTOR_URL" -v ON_ERROR_STOP=1 -f test/tenancy/cross-tenant.sql
--- The test is read-only except for one deliberately rejected cross-tenant INSERT;
--- no fixture rows are created or changed.
+-- A uniquely named probe order is inserted and deleted inside the same DO
+-- transaction. If an assertion fails, PostgreSQL rolls the whole DO statement back.
 BEGIN;
 DO $matrix$
 DECLARE
@@ -13,7 +13,8 @@ DECLARE
   table_name text;
   visible_rows bigint;
   tenant_rows bigint;
-  guessed_order_id text;
+  probe_order_id text := 'step07-tenant-b-guess-probe';
+  probe_customer_id text;
   role_super boolean;
   role_bypass boolean;
   write_blocked boolean := false;
@@ -47,7 +48,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Both shared and enterprise fixtures must be visible only to their own tenant.
+  -- Both tenant fixtures are tested against every tenant-owned table.
   FOREACH tenant_id IN ARRAY ARRAY[tenant_a, tenant_b] LOOP
     PERFORM set_config('app.tenant_id', tenant_id, true);
     FOREACH table_name IN ARRAY business_tables LOOP
@@ -61,19 +62,25 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  -- Guess an order ID from tenant B, then request it as tenant A without an org filter.
+  -- Plant a unique order in B, then guess its ID from A without an org predicate.
   PERFORM set_config('app.tenant_id', tenant_b, true);
-  SELECT order_id INTO guessed_order_id FROM public.orders ORDER BY order_id LIMIT 1;
-  IF guessed_order_id IS NULL THEN
-    RAISE EXCEPTION 'Tenant B fixture has no order to use for guessed-ID test';
+  SELECT customer_id INTO probe_customer_id FROM public.customers LIMIT 1;
+  IF probe_customer_id IS NULL THEN
+    RAISE EXCEPTION 'Tenant B fixture has no customer for guessed-ID test';
   END IF;
+  DELETE FROM public.orders WHERE order_id = probe_order_id;
+  INSERT INTO public.orders (org_id, order_id, customer_id, order_date)
+    VALUES (tenant_b, probe_order_id, probe_customer_id, CURRENT_DATE);
   PERFORM set_config('app.tenant_id', tenant_a, true);
-  SELECT count(*) INTO visible_rows FROM public.orders WHERE order_id = guessed_order_id;
+  SELECT count(*) INTO visible_rows FROM public.orders WHERE order_id = probe_order_id;
   IF visible_rows <> 0 THEN
     RAISE EXCEPTION 'Tenant A can read tenant B order by guessed ID';
   END IF;
+  PERFORM set_config('app.tenant_id', tenant_b, true);
+  DELETE FROM public.orders WHERE order_id = probe_order_id;
 
-  -- A cross-tenant write must be rejected by WITH CHECK, even when attempted directly.
+  -- A cross-tenant write must be rejected by WITH CHECK.
+  PERFORM set_config('app.tenant_id', tenant_a, true);
   BEGIN
     INSERT INTO public.company_settings (org_id, currency, fiscal_year_start, sales_threshold)
     VALUES (tenant_b, 'USD', 1, 1000);
