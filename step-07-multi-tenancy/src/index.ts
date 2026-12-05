@@ -10,7 +10,7 @@ import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
 
-const baseURL = env.BETTER_AUTH_URL;
+// Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.\nconst baseURL = env.BETTER_AUTH_URL;
 const resource = `${baseURL}/mcp`;
 const organizationClaim = `${baseURL}/claims/organization_id`;
 
