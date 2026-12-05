@@ -1,4 +1,4 @@
-const MCP_URL = process.env.MCP_URL ?? "https://learn-mcp-step-05.ipatel-me.workers.dev/mcp";
+const MCP_URL = process.env.MCP_URL ?? "https://learn-mcp-step-06.ipatel-me.workers.dev/mcp";
 const origin = new URL(MCP_URL).origin;
 
 function assert(condition, message) {
@@ -54,7 +54,7 @@ const initializeResponse = await fetch(MCP_URL, {
     params: {
       protocolVersion: "2026-07-28",
       capabilities: {},
-      clientInfo: { name: "step-05-live-smoke", version: "1.0.0" },
+      clientInfo: { name: "step-06-live-smoke", version: "1.0.0" },
     },
   }),
   redirect: "error",
