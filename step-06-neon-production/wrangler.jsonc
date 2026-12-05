@@ -19,7 +19,7 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "ep-raspy-math-big52cjd",
+      "id": "738f0c506c174d378785b03344b808ab",
       "localConnectionString": "postgresql://mcp_connector:replace-me@localhost:5432/neondb"
     }
   ],
