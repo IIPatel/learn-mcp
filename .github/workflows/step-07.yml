@@ -1,18 +1,33 @@
-import { getMigrations } from "better-auth/db/migration";
-import { env } from "cloudflare:workers";
-import { auth } from "./auth";
-
-export async function applyAuthMigrations(): Promise<{ created: number; added: number }> {
-  const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
-  await runMigrations();
-  await env.AUTH_DB.exec(`CREATE TABLE IF NOT EXISTS tenant_config (
-    organizationId TEXT PRIMARY KEY,
-    tier TEXT NOT NULL DEFAULT 'shared' CHECK (tier IN ('shared','enterprise')),
-    updatedAt INTEGER NOT NULL
-  ); CREATE INDEX IF NOT EXISTS tenant_config_tier_idx ON tenant_config(tier);`);
-  return { created: toBeCreated.length, added: toBeAdded.length };
-}
-
+name: Step 07 checks
+on:
+  push:
+    branches: [step-07-multi-tenancy]
+    paths:
+      - "step-07-multi-tenancy/**"
+      - ".github/workflows/step-07.yml"
+  pull_request:
+    paths:
+      - "step-07-multi-tenancy/**"
+      - ".github/workflows/step-07.yml"
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      BETTER_AUTH_SECRET: test-only-secret-for-ci-not-production
+      BETTER_AUTH_URL: http://localhost:8787
+    defaults:
+      run:
+        working-directory: step-07-multi-tenancy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-07-multi-tenancy/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
       - name: Live MCP endpoint smoke
         run: node scripts/live-smoke.mjs
         env:
