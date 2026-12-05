@@ -52,8 +52,9 @@ These are targeted live database checks, not a claim that the full bootcamp data
 - [x] Added a read-only RLS matrix for the two seeded demo tenants across all five business tables. It checks the connector role, ENABLE + FORCE RLS, tenant USING + WITH CHECK policies, fail-closed empty context, no TRUNCATE, and no readable unsafe views or executable SECURITY DEFINER functions.
 - [x] Executed the matrix's database audit block against the dedicated Neon Step 06 branch as `mcp_connector`; it completed without an exception for both seeded tenants and all five business tables.
 - [x] Added a separate automated query-security check for tenant predicates in all ten fixed business questions, list_orders, each summary branch, and create_order; it also checks composite tenant joins and that every repository method remains inside `forTenant`.
-- [ ] Run the local Vitest suite and typecheck to execute the new source-level checks. They have been committed but not yet run in a local Node environment.
-- [ ] Run and record the Step 06 remote smoke test (`npm run test:remote` now defaults to the Step 06 URL).
+- [x] GitHub Actions run #10 passed: 45 Vitest tests, the separate query-security regression script, Worker typecheck, and the deployed Step 06 OAuth/MCP remote smoke test.
+- [x] Regenerated and committed the inherited npm lockfile during the first CI correction pass; `npm ci` now succeeds from the committed lockfile.
+- [x] The dedicated Step 06 CI workflow now runs install, tests, query-security checks, typecheck, and remote smoke test on pushes to this working branch and pull requests to fork main.
 - [ ] Test the deployed server in Claude and capture `claude.png`.
 - [ ] In both Claude and ChatGPT, demonstrate paging through orders and creating an order; capture `chatgpt.png` and any additional screenshots needed. Use a clearly identified test customer and verify the resulting order. Do not use production customer data.
 - [x] Corrected `package.json` and `package-lock.json` names to `learn-mcp-step-06`; corrected the remote smoke test default URL and MCP client label to Step 06.
