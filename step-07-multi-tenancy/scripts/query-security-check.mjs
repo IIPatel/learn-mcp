@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../src/sales.ts", import.meta.url), "utf8");
+const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
+const step07Matrix = readFileSync(new URL("../test/tenancy/cross-tenant.sql", import.meta.url), "utf8");
 const matrix = readFileSync(new URL("../test/rls-matrix.sql", import.meta.url), "utf8");
 
 function validate(sourceText, matrixText) {
@@ -51,6 +53,23 @@ function validate(sourceText, matrixText) {
 }
 
 validate(source, matrix);
+
+const inputSchemas = [...worker.matchAll(/inputSchema:\s*\{([\s\S]*?)\}\s*,\s*annotations/g)]
+  .map((match) => match[1]);
+assert.ok(inputSchemas.length > 0, "Could not find MCP tool input schemas.");
+for (const schema of inputSchemas) {
+  assert.doesNotMatch(schema, /\b(?:orgId|organizationId|userId)\s*:/,
+    "A tool input schema must not accept a company or user ID.");
+}
+assert.doesNotMatch(worker, /server\.registerResource\s*\(/,
+  "Any future resource handler needs an explicit tenant-isolation test.");
+assert.doesNotMatch(worker, /server\.registerPrompt\s*\(/,
+  "Any future prompt handler needs an explicit tenant-isolation test.");
+assert.match(step07Matrix, /guessed-ID test|guess its ID/i,
+  "Step 07 matrix must include a guessed order ID test.");
+assert.match(step07Matrix, /WITH CHECK/i,
+  "Step 07 matrix must test cross-tenant writes.");
+
 
 // Mutation regression: a repository route moved outside the tenant transaction
 // must be rejected by the same validator used for the real source tree.
