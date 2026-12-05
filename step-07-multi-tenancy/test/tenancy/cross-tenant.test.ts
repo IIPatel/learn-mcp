@@ -110,16 +110,16 @@ const workerSource = readFileSync(new URL("../../src/index.ts", import.meta.url)
 
 describe("MCP tenant input boundary", () => {
   it("does not accept a company or user ID in any registered tool input schema", () => {
-    const schemas = [...workerSource.matchAll(/inputSchema:\\s*\\{([\\s\\S]*?)\\}\\s*,\\s*annotations/g)]
+    const schemas = [...workerSource.matchAll(/inputSchema:\s*\{([\s\S]*?)\}\s*,\s*annotations/g)]
       .map((match) => match[1]);
     expect(schemas.length).toBeGreaterThan(0);
     for (const schema of schemas) {
-      expect(schema).not.toMatch(/\\b(?:orgId|organizationId|userId)\\s*:/);
+      expect(schema).not.toMatch(/\b(?:orgId|organizationId|userId)\s*:/);
     }
   });
 
   it("has no resource or prompt handlers outside the tenant-scoped tool boundary", () => {
-    expect(workerSource).not.toMatch(/server\\.registerResource\\s*\\(/);
-    expect(workerSource).not.toMatch(/server\\.registerPrompt\\s*\\(/);
+    expect(workerSource).not.toMatch(/server\.registerResource\s*\(/);
+    expect(workerSource).not.toMatch(/server\.registerPrompt\s*\(/);
   });
 });
