@@ -3,6 +3,6 @@
  "vars":{"BETTER_AUTH_URL":"https://learn-mcp-step-07.ipatel-me.workers.dev"},
  "d1_databases":[{"binding":"AUTH_DB","database_name":"learn-mcp-step-07-auth","database_id":"2ebddaa5-14ef-443c-9996-ac61675d86ff","migrations_dir":"migrations"}],
  "kv_namespaces":[{"binding":"COMPANY_SETTINGS","id":"155b59b9231b44a9a35f87dc60278306"}],
- "hyperdrive":[{"binding":"HYPERDRIVE_SHARED","id":"39ab68bf18d24f0e9da63df3146fa13b","localConnectionString":"postgresql://mcp_connector:replace-me@localhost:5432/neondb"}],
+ "hyperdrive":[{"binding":"HYPERDRIVE_SHARED","id":"c54915a382fb424ca07dcfb65f8658d8","localConnectionString":"postgresql://mcp_step07:replace-me@localhost:5432/neondb"}],
  "secrets":{"required":["BETTER_AUTH_SECRET","MIGRATION_SECRET"]},"alias":{"zod/v4":"zod"}
 }
