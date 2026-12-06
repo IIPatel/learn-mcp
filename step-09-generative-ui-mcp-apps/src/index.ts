@@ -329,9 +329,23 @@ const protectedMcp = requireMcpAuth(
   { resource, requiredScopes: ["mcp:tools"] },
 );
 
+let authMigrationPromise: Promise<void> | null = null;
+
+/** Apply the D1 auth schema once per Worker isolate before serving discovery or auth traffic. */
+async function ensureAuthSchema(): Promise<void> {
+  if (!authMigrationPromise) {
+    authMigrationPromise = applyAuthMigrations().then(() => undefined).catch((error) => {
+      authMigrationPromise = null;
+      throw error;
+    });
+  }
+  await authMigrationPromise;
+}
+
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname !== "/__internal/migrate") await ensureAuthSchema();
     if (url.pathname === "/__internal/cimd-diagnostic") {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
       const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
