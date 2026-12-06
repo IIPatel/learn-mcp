@@ -150,6 +150,29 @@ export function createSalesRepository(connectionString: string, identity: Identi
       });
     },
 
+    async getCompanyPlaybook() {
+      return forTenant(async (tx) => {
+        const rows = await tx`SELECT sales_target::text AS "salesTarget", product_terms AS "productTerms", sign_off_steps AS "signOffSteps"
+          FROM company_playbook WHERE org_id=${identity.organizationId} LIMIT 1`;
+        return rows[0] ?? { salesTarget: "10000.00", productTerms: "No additional product terms configured.", signOffSteps: "Company administrator approval required for exceptions." };
+      });
+    },
+
+    async updateCompanyPlaybook(input: { salesTarget?: number; productTerms?: string; signOffSteps?: string }) {
+      return forTenant(async (tx) => {
+        const priorRows = await tx`SELECT sales_target::text AS "salesTarget", product_terms AS "productTerms", sign_off_steps AS "signOffSteps"
+          FROM company_playbook WHERE org_id=${identity.organizationId} LIMIT 1`;
+        const prior = priorRows[0] ?? { salesTarget: "10000.00", productTerms: "No additional product terms configured.", signOffSteps: "Company administrator approval required for exceptions." };
+        const salesTarget = input.salesTarget ?? Number(prior.salesTarget);
+        const productTerms = input.productTerms ?? String(prior.productTerms);
+        const signOffSteps = input.signOffSteps ?? String(prior.signOffSteps);
+        await tx`INSERT INTO company_playbook (org_id,sales_target,product_terms,sign_off_steps,updated_at)
+          VALUES (${identity.organizationId},${salesTarget},${productTerms},${signOffSteps},now())
+          ON CONFLICT (org_id) DO UPDATE SET sales_target=EXCLUDED.sales_target,product_terms=EXCLUDED.product_terms,sign_off_steps=EXCLUDED.sign_off_steps,updated_at=now()`;
+        return { salesTarget: String(salesTarget), productTerms, signOffSteps };
+      });
+    },
+
     async createOrder(input: NewOrder) {
       if (input.items.length < 1 || input.items.length > 25) throw new Error("An order must contain between 1 and 25 items");
       return forTenant(async (tx) => {
