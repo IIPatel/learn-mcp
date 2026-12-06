@@ -8,7 +8,7 @@ Live MCP URL: https://learn-mcp-step-07.ipatel-me.workers.dev/mcp
 - Implementation branch: step-07-multi-tenancy
 - Worker: learn-mcp-step-07
 - Active Cloudflare Worker version: 49ce4bcf-a973-4007-a306-645cd2854e49 (100% of traffic)
-- Latest verified GitHub Actions run: 47540795232 — success
+- Latest verified GitHub Actions run before this documentation update: 47635918972 — success.
 - CI checks: npm ci, typecheck, 64/64 Vitest tests, npm run test:security, and live MCP endpoint smoke all passed.
 - Live smoke verified OAuth discovery metadata and the protected unauthenticated /mcp response.
 - Active Worker version has the Step 07 D1, KV, shared Hyperdrive and enterprise Hyperdrive bindings attached. BETTER_AUTH_SECRET and MIGRATION_SECRET are configured as Worker secrets; their values are not in Git.
@@ -41,19 +41,30 @@ Live MCP URL: https://learn-mcp-step-07.ipatel-me.workers.dev/mcp
 - The database matrix verified forced RLS and USING/WITH CHECK policies, no foreign rows when a tenant predicate is omitted, a guessed order ID from the other tenant, rejection of a cross-tenant settings write, and fail-closed behavior with no tenant context.
 - The temporary guessed-order probe was deleted inside the test transaction.
 - `npm run test:security` passed. It checks that tool inputs do not accept company/user IDs and that no resource or prompt handlers are registered. This server currently exposes tools only.
-- These automated and database tests use seeded test fixtures; they are not a substitute for the final interactive Claude and ChatGPT connector demonstration.
+- These automated and database tests use seeded test fixtures; they are separate from the interactive client demonstrations below.
 
-## Submission items still requiring interactive client access
+## Interactive client verification and screenshots
 
-- [ ] Demonstrate two separately signed-in users in different companies in Claude and capture the required `claude.png` evidence, including a refused cross-company request.
-- [ ] Repeat in ChatGPT and capture `chatgpt.png`.
-- [ ] Add the screenshots to this folder, crop out private information, then commit and push them.
-- [ ] Create and push the `step-07-done` tag after the screenshots are committed.
+- ChatGPT was connected under two distinct company contexts: Ibrahim's Personal Company (Admin) and Abdullah's Personal Company (Admin). Each account successfully retrieved its own company settings.
+- Both live company order lists were empty (zero orders); no order IDs were available, and none were invented or seeded for the client demonstration.
+- A request made while authenticated as Abdullah's Personal Company for Ibrahim's company settings and orders was refused. The server did not switch tenants.
+- The Claude connector demonstration and its cross-company refusal are recorded in the committed Claude screenshots.
+- ChatGPT and Claude evidence screenshots are committed in this folder. The screenshots show the respective client demonstrations; private information should remain cropped.
+
+## Submission status
+
+- [x] Step 07 implementation and supporting files pushed to the fork.
+- [x] Worker deployed; live /mcp endpoint smoke passed.
+- [x] Shared-tier and dedicated-tier SQL isolation matrix passed.
+- [x] ChatGPT and Claude connector demonstrations captured.
+- [x] Screenshots committed in this folder.
+- [ ] Create and push the `step-07-done` tag.
 - [ ] Submit/update the bootcamp form with the fork URL, completed step and live MCP URL.
-- [ ] Personalize the three reflection lines below in your own words before final submission.
 
-## Reflection draft
+## Reflection
 
-What I learned: tenant identity must come from the verified token and membership must be checked again on every request.
-What was hard: wiring independent database resources and proving the RLS boundary with a least-privilege database role.
-What I will learn next: demonstrating the tenant boundary in the connected clients and carrying the same tenant context into later bootcamp steps.
+What I learned: I learned to make the verified token—not model-supplied arguments—the source of tenant identity, and to re-check membership and roles on every request.
+
+What was hard and how I got past it: The hardest part was connecting the Worker, Better Auth, D1, Hyperdrive and two Neon tiers while keeping tenant boundaries consistent; I worked through it by testing each layer and running the same RLS isolation checks against both databases.
+
+What I will learn next independently: I will learn how to carry tenant identity safely through background jobs and build semantic search with pgvector in the next step.
