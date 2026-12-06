@@ -58,13 +58,13 @@ export function registerSemanticTools(
     const matches = await withTenant((tx) => tx.unsafe(
       "SELECT p.document_id, d.document_name, p.line, p.content, (1 - (p.embedding <=> $1::vector))::float8 AS similarity FROM policy_passages p JOIN policy_documents d USING (org_id, document_id) WHERE p.org_id = $2 ORDER BY p.embedding <=> $1::vector LIMIT 3",
       [vector, identity.organizationId],
-    ));
-    const top = matches[0] as { similarity: number } | undefined;
+    )) as unknown as Array<{ document_id: string; document_name: string; line: number; content: string; similarity: number }>;
+    const top = matches[0];
     if (!top || Number(top.similarity) < cutoff) {
       const result = { abstained: true, threshold: cutoff, message: "The company's policy documents do not cover this question closely enough. Say so and ask the user to contact their manager.", passages: [] };
       return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
     }
-    const result = { abstained: false, threshold: cutoff, passages: matches.map((row) => ({ ...row, similarity: Number((row as { similarity: number }).similarity) })) };
+    const result = { abstained: false, threshold: cutoff, passages: matches.map((row) => ({ ...row, similarity: Number(row.similarity) })) };
     return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
 
@@ -93,8 +93,8 @@ export function registerSemanticTools(
         "SELECT product_id, product_name, description, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3",
         [queryVector, identity.organizationId, limit ?? 5],
       );
-    });
-    const payload = { products: result.map((row) => ({ ...row, similarity: Number((row as { similarity: number }).similarity) })) };
+    }) as unknown as Array<{ product_id: string; product_name: string; description: string; similarity: number }>;
+    const payload = { products: result.map((row) => ({ ...row, similarity: Number(row.similarity) })) };
     return { structuredContent: payload, content: [{ type: "text" as const, text: JSON.stringify(payload) }] };
   });
 
