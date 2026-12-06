@@ -12,7 +12,7 @@ const MODEL = "@cf/baai/bge-m3";
 const DIMENSIONS = 1024;
 const DEFAULT_THRESHOLD = 0.55;
 
-function vectorLiteral(values: number[]): string {
+export function vectorLiteral(values: number[]): string {
   if (values.length !== DIMENSIONS || values.some((n) => !Number.isFinite(n))) {
     throw new Error("Embedding model returned an invalid vector; expected 1,024 finite dimensions.");
   }
