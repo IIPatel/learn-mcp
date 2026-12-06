@@ -28,10 +28,18 @@ Set local-only values in `.dev.vars` using `.dev.vars.example` as a template. Ne
 - [ ] Same three views and callback tested in ChatGPT.
 - [ ] `claude.png` and `chatgpt.png` captured from the actual clients and committed here.
 
-## Suggested client checks
-1. "Show me the latest orders for my company."
-2. "Show my sales by month as a chart."
-3. "Open the order-entry form so I can create an order."
+## Required AI client test prompts
+Run these in both Claude and ChatGPT after the live endpoint is deployed and connected as an MCP server:
+
+1. **OrdersTable:** "Show me the latest 10 orders for my company. Open the OrdersTable app and let me inspect the order status and totals."
+2. **SalesChart:** "Show my company's sales by month for the last 6 months. Open the SalesChart app and explain the trend."
+3. **OrderForm + callback:** "Open the OrderForm app so I can create a test order for an existing product. Use a small quantity, submit it, and show me the result." Only submit a clearly marked test order; delete or cancel it afterward if the app supports that safely.
+
+## Bare-minimum screenshots
+Capture only after each client visibly renders the live MCP App:
+- `claude.png`: one screenshot showing a working Step 09 widget in Claude (prefer OrdersTable or SalesChart).
+- `chatgpt.png`: one screenshot showing a working Step 09 widget in ChatGPT (prefer the same widget for comparison).
+- If callback execution is not clearly visible in either image, capture one additional screenshot of the successful OrderForm submission result. Do not include credentials, private customer details, or real order data in screenshots.
 
 ## Reflection
 I learned how separate `ui://` resources connect MCP tools to React interfaces and how the host bridge lets a widget call a server tool.
