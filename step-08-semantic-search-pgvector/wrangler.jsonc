@@ -9,7 +9,7 @@
  "kv_namespaces":[{"binding":"COMPANY_SETTINGS","id":"60b2406298ea45ca9e54834e5d2eaae9"}],
  "hyperdrive":[
   {"binding":"HYPERDRIVE_SHARED","id":"26274a379388463380ceda7e6f3f8abf","localConnectionString":"postgresql://mcp_step08:replace-me@localhost:5432/neondb"},
-  {"binding":"HYPERDRIVE_ENTERPRISE","id":"cccbf5e48447417985d8f64905281b8a","localConnectionString":"postgresql://mcp_step08:replace-me@localhost:5432/neondb"}
+  {"binding":"HYPERDRIVE_ENTERPRISE","id":"cccbf5e48447417985d8f64905281b8a","localConnectionString":"postgresql://mcp_step08:replace-me@localhost:5432/step08_enterprise"}
  ],
  "ai":{"binding":"AI"},
  "secrets":{"required":["BETTER_AUTH_SECRET","MIGRATION_SECRET"]},
