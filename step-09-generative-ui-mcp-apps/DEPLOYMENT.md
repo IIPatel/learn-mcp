@@ -9,7 +9,7 @@
 - Deploy command: `npm run deploy`
 
 ## Worker resources
-The Worker has its own script and hostname. To preserve the existing Step 08 environment and avoid introducing a second unseeded identity/database topology, the initial Step 09 deployment reuses the existing Step 08 D1 auth database, company-settings KV namespace, Hyperdrive configurations and Workers AI binding. Business queries continue to run through the tenant-scoped repository and RLS. No new database migrations are introduced by Step 09.
+The Worker has its own script, hostname, D1 auth database, company-settings KV namespace, Neon branch and two Hyperdrive configurations. The Neon branch is cloned from Step 08 so it starts with the same schema and tenant data; its application role is a separate least-privilege `mcp_step09` role with RLS still enabled. The Worker retains its own Better Auth and migration secrets. No new database migrations are introduced by Step 09.
 
 Secrets are stored as Cloudflare Worker secret bindings and are not committed here.
 
