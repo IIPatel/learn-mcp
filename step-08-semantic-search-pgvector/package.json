@@ -13,7 +13,8 @@
     "db:seed-company": "tsx scripts/seed-company.ts",
     "test:security": "node scripts/query-security-check.mjs",
     "embed": "tsx scripts/embed.ts",
-    "eval:retrieval": "tsx scripts/eval-retrieval.ts"
+    "eval:retrieval": "tsx scripts/eval-retrieval.ts",
+    "eval:products": "tsx scripts/eval-product-codes.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
