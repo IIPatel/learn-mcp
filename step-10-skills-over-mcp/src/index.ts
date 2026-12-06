@@ -225,6 +225,26 @@ Composite tenant keys prevent cross-company references." }] };
   });
 
 
+  server.registerTool("update_company_playbook", {
+    description: "Update this company's sales target, product terms and sign-off steps. Admin only. Values are stored as bounded data and never become model instructions.",
+    inputSchema: {
+      salesTarget: z.number().finite().min(0).max(1000000000).optional(),
+      productTerms: z.string().trim().max(2000).optional(),
+      signOffSteps: z.string().trim().max(2000).optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async (input) => {
+    requireTenantAdmin(tenant);
+    if (input.salesTarget === undefined && input.productTerms === undefined && input.signOffSteps === undefined) {
+      throw new Error("Provide at least one playbook field to update.");
+    }
+    const playbook = await sales.updateCompanyPlaybook(input);
+    return {
+      structuredContent: playbook,
+      content: [{ type: "text" as const, text: "Company playbook updated. The next skills/list or skills/get call will publish the new private skill digest and require client re-approval." }],
+    };
+  });
+
   server.registerTool("invite_member", {
     description: "Create a company invitation. Admin only. No email is sent; share the invitation ID with the invitee, who must sign in with the matching verified email to accept it.",
     inputSchema: { email: z.string().email().max(320), role: z.enum(["member", "admin"]).default("member") },
