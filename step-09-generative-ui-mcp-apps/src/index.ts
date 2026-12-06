@@ -1,6 +1,6 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import { registerWidgetResources, SALES_WIDGET_URI } from "./widgets";
+import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
@@ -135,7 +135,7 @@ Composite tenant keys prevent cross-company references." }] };
       cursor: z.string().max(512).nullable().optional(),
     },
     annotations: { readOnlyHint: true },
-    _meta: { ui: { resourceUri: SALES_WIDGET_URI } },
+    _meta: { ui: { resourceUri: ORDERS_UI_URI } },
   }, async (input) => {
     if (input.fromDate && input.toDate && input.fromDate > input.toDate) {
       throw new Error("fromDate must be on or before toDate");
@@ -151,7 +151,7 @@ Composite tenant keys prevent cross-company references." }] };
       since: z.string().date().nullable().optional(),
     },
     annotations: { readOnlyHint: true },
-    _meta: { ui: { resourceUri: SALES_WIDGET_URI } },
+    _meta: { ui: { resourceUri: SALES_UI_URI } },
   }, async ({ groupBy, since }) => {
     const rows = await sales.getSummary(groupBy, since ?? null);
     return { structuredContent: { groupBy, since: since ?? null, rows, widgetKind: "sales" }, content: [{ type: "text" as const, text: `Sales summary by ${groupBy}: ${rows.length} groups returned.` }] };
@@ -167,7 +167,7 @@ Composite tenant keys prevent cross-company references." }] };
       })).min(1).max(25),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-    _meta: { ui: { resourceUri: SALES_WIDGET_URI, visibility: ["app"] } },
+    _meta: { ui: { resourceUri: ORDER_FORM_UI_URI, visibility: ["app"] } },
   }, async (input) => {
     const result = await sales.createOrder(input);
     return { structuredContent: { ...result, widgetKind: "order-created" }, content: [{ type: "text" as const, text: `Order ${result.orderId} was created successfully.` }] };
@@ -178,7 +178,7 @@ Composite tenant keys prevent cross-company references." }] };
     title: "Open order entry form",
     description: "Open the interactive order-entry form for creating an order in the signed-in company. Use when the user wants to enter a new order. The form validates customer and product IDs through the authenticated server.",
     inputSchema: {},
-    _meta: { ui: { resourceUri: SALES_WIDGET_URI } },
+    _meta: { ui: { resourceUri: ORDER_FORM_UI_URI } },
   }, async () => ({
     structuredContent: { widgetKind: "order-form" },
     content: [{ type: "text" as const, text: "Order form opened. Enter a customer ID, product ID and quantity; the server will validate them against this company." }],
