@@ -22,8 +22,8 @@ Set local-only values in `.dev.vars` using `.dev.vars.example` as a template. Ne
 - [x] React bundle built and static MCP Apps resource/host-bridge checks passed.
 - [x] TypeScript typecheck passed.
 - [x] Existing tenant/security suite passed: 67 tests across 9 files.
-- [ ] Step 09 Hyperdrive configs provisioned and Worker deployed.
-- [ ] Live `/mcp` OAuth challenge and authenticated tools/resources verified.
+- [x] Step 09 Hyperdrive configs provisioned and Worker deployed (Cloudflare build `ce9905c4-5278-4e1a-a9dc-53a687dc8709`, Worker version `7fc89e86-560f-450f-a3ba-297ac72bf2bf`).
+- [ ] Live `/mcp` OAuth challenge and authenticated tools/resources verified; public endpoint smoke test remains outstanding.
 - [ ] OrdersTable, SalesChart and OrderForm tested in Claude.
 - [ ] Same three views and callback tested in ChatGPT.
 - [ ] `claude.png` and `chatgpt.png` captured from the actual clients and committed here.
