@@ -1,54 +1,55 @@
 Live MCP URL: https://learn-mcp-step-08.ipatel-me.workers.dev/mcp
 
-# Step 08 implementation notes
+# Step 08 — Semantic search with pgvector
 
-## Architecture
-- Worker target: `learn-mcp-step-08`.
-- Workers AI model: `@cf/baai/bge-m3`, 1,024 dimensions.
-- Search storage: Neon PostgreSQL with pgvector; no Cloudflare Vectorize.
-- Neon project: `snowy-thunder-02226153`.
-- Step 08 Neon branch: `br-lively-wildflower-bih2dcwv`.
-- Shared database: `neondb`.
-- Enterprise database: `step08_enterprise` (separate PostgreSQL database on the Step 08 branch; a second Neon branch could not be created because the project branch quota was reached).
-- Application role: `mcp_step08`, NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE, NOCREATEDB.
-- Step 08 auth D1: `0a90a88e-97f6-419f-abfd-3e12d60d0b4c` (Better Auth and tenant tables/indexes cloned from Step 07 schema; no user/session data copied).
-- Step 08 settings KV: `60b2406298ea45ca9e54834e5d2eaae9`.\n- Step 08 shared Hyperdrive: `26274a379388463380ceda7e6f3f8abf` → `neondb`.\n- Step 08 enterprise Hyperdrive: `cccbf5e48447417985d8f64905281b8a` → `step08_enterprise`.
-- Both Step 08 databases have pgvector, semantic tables, HNSW indexes, product descriptions and embeddings, and forced tenant RLS.
-- Both databases contain policy fixtures for the company IDs used by the retrieval evaluation.
+## What is deployed
+- Cloudflare Worker: `learn-mcp-step-08`
+- Source branch/build root: `step-08-semantic-search-pgvector`
+- Embeddings: Cloudflare Workers AI `@cf/baai/bge-m3` (1,024 dimensions)
+- Vector storage and retrieval: Neon PostgreSQL with pgvector and HNSW indexes
+- Shared database: `neondb`; dedicated-tier database: `step08_enterprise`
+- Tenant isolation: forced row-level security; tenant context is set inside each database transaction, not accepted from tool arguments
+- Separate Step 08 D1 auth database and KV settings namespace; Worker secrets remain in Cloudflare and are not committed
 
-## Tools implemented
-- `search_sales_policy`: tenant-scoped semantic retrieval, top three, document/line citations and threshold-based abstention.
-- `find_products`: tenant-scoped semantic product search by product descriptions.
-- `add_policy_document`: admin-only document replacement; one embedded passage per non-empty rule line.
+## Tools
+- `search_sales_policy`: semantic retrieval of up to three passages for the signed-in company, with document/line citations and threshold-based abstention
+- `find_products`: semantic search over tenant-scoped product descriptions, with lexical matching to handle exact product codes and names
+- `add_policy_document`: admin-only policy document ingestion, split into one passage per rule and embedded through Workers AI
 
-## Verified results
-- Neon RLS checks passed in both databases: each company saw its six own passages, zero passages from the other company, and zero rows without tenant context.
-- Real BGE-M3 retrieval evaluation at threshold 0.55: 10/10 answerable questions found the expected document/line in the top three; 2/2 off-topic questions correctly abstained.
-- Product search test: "reusable bag for shopping groceries" ranked Canvas Tote first (similarity approximately 0.775).
-- Product-code experiment: semantic-only search ranked the exact product first in 1/3 code queries; lexical exact matching found 3/3 and the hybrid path returned the exact code match first in 3/3. This justified adding a lexical code/name fallback beside semantic search.
-- `npm ci` passed.
-- `npm run typecheck` passed in GitHub Actions.
-- `npm run check:migration` passed in GitHub Actions.
-- GitHub Actions run `47639428143` passed: `npm ci`, `npm run typecheck`, `npm run check:migration`, all Vitest tests, `npm run test:security`, and deterministic `npm run eval:retrieval`.
+## Verification evidence
+- Latest GitHub Actions run: [47654399669](https://github.com/IIPatel/learn-mcp/actions/runs/47654399669) — passed on the screenshot commit.
+- Step 08 CI checks passed, including type checking, migration checks, Vitest tests, security tests and deterministic retrieval evaluation.
+- Real BGE-M3 retrieval at threshold 0.55: 10/10 answerable evaluation questions retrieved the expected document/line in the top three; 2/2 off-topic questions abstained.
+- Forced-RLS checks in both databases confirmed each company sees its own six policy passages, no passages from the other company, and no rows without tenant context.
+- Product semantic-search check ranked Canvas Tote first for a natural-language shopping query. A separate exact-code experiment justified retaining lexical matching alongside semantic search.
+- Claude: cited discount-policy answer and explicit abstention were verified through the live MCP connection.
+- ChatGPT: client evidence screenshots are committed in this folder.
+- Live endpoint smoke checks are recorded in [DEPLOYMENT.md](./DEPLOYMENT.md); unauthenticated MCP access correctly returns HTTP 401.
 
-## Index and cost observations
-- HNSW indexes exist on policy passage embeddings and product description embeddings.
-- `EXPLAIN (ANALYZE, BUFFERS)` on the current six-passage tenant dataset chose a tenant-key bitmap scan plus exact sort, not HNSW: 0.155 ms shared and 0.109 ms enterprise. This is appropriate at this size; retain HNSW for growth and re-check the plan as the corpus expands.
-- Raw vector storage is 1,024 × 4 bytes = 4,096 bytes per passage, or about 4.1 MB per 1,000 vectors before text, row and index overhead.
-- Cloudflare lists BGE-M3 at $0.0118 per million input tokens. At an illustrative 80 tokens per passage, embedding 1,000 passages costs about $0.00094; 1,000 queries at 20 tokens each add about $0.00024. Actual token counts vary. Workers AI also has a daily free neuron allocation; see the pricing reference below.
-- Pricing reference: https://developers.cloudflare.com/workers-ai/models/bge-m3/ and https://developers.cloudflare.com/workers-ai/platform/pricing/
+## Design and performance notes
+- The similarity threshold was kept at 0.55; the abstention rule was not weakened to make the sample query pass.
+- On the small six-passage tenant corpus, `EXPLAIN (ANALYZE, BUFFERS)` selected a tenant-key bitmap scan plus exact sort rather than HNSW. Keep the index for growth and re-check the plan as the corpus expands.
+- A 1,024-dimensional float32 vector is 4,096 bytes before row, text and index overhead (about 4.1 MB per 1,000 passages).
+- The repeatable seed scripts now require explicit tenant IDs, define separate shared and enterprise policy fixtures, validate BGE-M3 vector dimensions, and seed product descriptions. The tenant fixtures were verified in Neon; the scripts were corrected and their GitHub Actions checks passed.
 
-## Deployment gate
-- [x] Step 08 D1 database and KV namespace created; D1 schema cloned without copying user data.
-- [ ] Create two Step 08 Hyperdrive configs for the Step 08 Neon branch (shared `neondb`; enterprise `step08_enterprise`).
-- [ ] Replace the two Step 08 Hyperdrive ID placeholders in `wrangler.jsonc`.
-- [ ] Set independent `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` Worker secrets.
-- [ ] Deploy `learn-mcp-step-08`, initialize D1 auth migrations, and verify live `/mcp`.
-- [x] Run final CI green.\n- [ ] Test in Claude and ChatGPT.
-- [ ] Add the required screenshots and project-defence link.
-- [ ] Tag `step-08-done` and update the bootcamp submission form.
+## Project defence
+**Recording link:** To be added after recording the required up-to-five-minute screen-and-voice defence.
+
+The recording must demonstrate the live tool, trace one tool call from schema through authentication and tenant context to the database and model response, explain one tenant-isolation decision and its test, and describe one implementation change.
 
 ## Reflection
-What I learned: To be completed in my own words after the final live deployment.
-What was hard and how I got past it: To be completed in my own words.
-What I will learn next on my own: How MCP Apps present retrieved data in an intent-driven interface.
+What I learned: Semantic search needs more than embeddings: the query and passages must use the same model, every result must stay inside the authenticated tenant, and answers need citations plus a tested abstention path.
+
+What was hard and how I got past it: Getting the right policy passages and product descriptions into both tenant databases was the difficult part. I made the seed scripts explicit about tenant IDs, checked the real BGE-M3 vectors and database rows, and verified both positive retrieval and off-topic abstention without lowering the threshold.
+
+What I will learn next on my own: MCP Apps and how to present retrieved evidence in a useful, interactive client experience.
+
+## Final submission status
+- [x] Live Worker deployed; /mcp endpoint reachable
+- [x] CI and deterministic retrieval evaluation green
+- [x] Real-model retrieval and abstention evaluation recorded
+- [x] Tenant RLS checks recorded for shared and enterprise data
+- [x] Claude and ChatGPT evidence files committed
+- [ ] Add the project-defence recording link
+- [ ] Create and push the immutable `step-08-done` tag after the defence is recorded
+- [ ] Submit/update the bootcamp form with fork URL, last completed step (8), live MCP URL and defence link
