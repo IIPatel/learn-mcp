@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { vectorLiteral } from "../../src/semantic";
+import { vectorLiteral } from "../src/semantic";
 
 describe("pgvector embedding boundary", () => {
   it("accepts exactly 1,024 finite dimensions", () => {
