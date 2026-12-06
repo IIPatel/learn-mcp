@@ -1,0 +1,1 @@
+import{readFile,writeFile}from"node:fs/promises";const html=await readFile("dist/index.html","utf8");await writeFile("src/generated-widgets.ts","// generated before deploy\nexport const SALES_WIDGET_HTML="+JSON.stringify(html)+";\n");

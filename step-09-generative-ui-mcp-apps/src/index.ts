@@ -1,4 +1,6 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import { registerWidgetResources, SALES_WIDGET_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
@@ -103,7 +105,8 @@ async function constantTimeEqual(left: string, right: string): Promise<boolean> 
 
 function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-08", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-09", version: "1.0.0" });
+  registerWidgetResources(server);
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
     description: "Describe the five normalized sales tables, columns and keys. Use this to explain the schema. No arbitrary SQL is accepted.",
@@ -121,7 +124,7 @@ Composite tenant keys prevent cross-company references." }] };
     const rows = await sales.answer(question as BusinessQuestion, since ?? null);
     return { structuredContent: { question, since: since ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
   });
-  server.registerTool("list_orders", {
+  registerAppTool(server, "list_orders", {
     description: "List this company's orders with optional date, customer and product filters. Results are cursor-paginated; use nextCursor to fetch the next page. Never provide a company ID.",
     inputSchema: {
       fromDate: z.string().date().nullable().optional(),
@@ -132,27 +135,29 @@ Composite tenant keys prevent cross-company references." }] };
       cursor: z.string().max(512).nullable().optional(),
     },
     annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: SALES_WIDGET_URI } },
   }, async (input) => {
     if (input.fromDate && input.toDate && input.fromDate > input.toDate) {
       throw new Error("fromDate must be on or before toDate");
     }
     const result = await sales.listOrders(input);
-    return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+    return { structuredContent: { ...result, widgetKind: "orders" }, content: [{ type: "text" as const, text: `Found ${result.orders.length} orders for the signed-in company.` }] };
   });
 
-  server.registerTool("get_sales_summary", {
+  registerAppTool(server, "get_sales_summary", {
     description: "Summarize this company's sales by month, product or customer. Returns bounded aggregates, not raw tables.",
     inputSchema: {
       groupBy: z.enum(["month", "product", "customer"]),
       since: z.string().date().nullable().optional(),
     },
     annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: SALES_WIDGET_URI } },
   }, async ({ groupBy, since }) => {
     const rows = await sales.getSummary(groupBy, since ?? null);
-    return { structuredContent: { groupBy, since: since ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
+    return { structuredContent: { groupBy, since: since ?? null, rows, widgetKind: "sales" }, content: [{ type: "text" as const, text: `Sales summary by ${groupBy}: ${rows.length} groups returned.` }] };
   });
 
-  server.registerTool("create_order", {
+  registerAppTool(server, "create_order", {
     description: "Create an order for a customer in the signed-in company. Product prices are read from the catalog and copied to order_items in the same transaction. The company is always taken from verified authentication.",
     inputSchema: {
       customerId: z.string().min(1).max(128),
@@ -162,11 +167,22 @@ Composite tenant keys prevent cross-company references." }] };
       })).min(1).max(25),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    _meta: { ui: { resourceUri: SALES_WIDGET_URI, visibility: ["app"] } },
   }, async (input) => {
     const result = await sales.createOrder(input);
-    return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
+    return { structuredContent: { ...result, widgetKind: "order-created" }, content: [{ type: "text" as const, text: `Order ${result.orderId} was created successfully.` }] };
   });
 
+
+  registerAppTool(server, "prepare_order_form", {
+    title: "Open order entry form",
+    description: "Open the interactive order-entry form for creating an order in the signed-in company. Use when the user wants to enter a new order. The form validates customer and product IDs through the authenticated server.",
+    inputSchema: {},
+    _meta: { ui: { resourceUri: SALES_WIDGET_URI } },
+  }, async () => ({
+    structuredContent: { widgetKind: "order-form" },
+    content: [{ type: "text" as const, text: "Order form opened. Enter a customer ID, product ID and quantity; the server will validate them against this company." }],
+  }));
 
   server.registerTool("list_my_companies", {
     description: "List companies where the signed-in user is currently a member. To switch companies, reconnect and select the other company; this token remains bound to one company.",

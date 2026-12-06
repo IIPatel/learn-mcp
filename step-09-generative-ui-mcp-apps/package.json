@@ -1,12 +1,12 @@
 {
-  "name": "learn-mcp-step-08",
+  "name": "learn-mcp-step-09",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "typecheck": "wrangler types && tsc --noEmit",
-    "deploy": "wrangler deploy",
+    "typecheck": "npm run build:ui && npm run embed:widgets && wrangler types && tsc --noEmit",
+    "deploy": "npm run build:ui && npm run embed:widgets && wrangler deploy",
     "test": "vitest run",
     "test:remote": "node scripts/live-smoke.mjs",
     "db:migrate": "tsx scripts/migrate.ts",
@@ -15,7 +15,9 @@
     "embed": "tsx scripts/embed.ts",
     "eval:retrieval": "tsx scripts/eval-retrieval.ts",
     "eval:products": "tsx scripts/eval-product-codes.ts",
-    "check:migration": "tsx scripts/check-migration.ts"
+    "check:migration": "tsx scripts/check-migration.ts",
+    "build:ui": "vite build",
+    "embed:widgets": "node scripts/embed-widgets.mjs"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
@@ -27,7 +29,10 @@
     "ipaddr.js": "2.2.0",
     "zod": "4.6.7",
     "@neondatabase/serverless": "^1.0.2",
-    "postgres": "^3.4.7"
+    "postgres": "^3.4.7",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.0",
@@ -35,6 +40,11 @@
     "tsx": "^4.20.6",
     "typescript": "7.0.2",
     "vitest": "4.1.12",
-    "wrangler": "4.169.0"
+    "wrangler": "4.169.0",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.0",
+    "vite-plugin-singlefile": "^2.3.0"
   }
 }
