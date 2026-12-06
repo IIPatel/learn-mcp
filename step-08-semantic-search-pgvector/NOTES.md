@@ -24,10 +24,12 @@ Live MCP URL: pending — Step 08 Worker has not been deployed.
 ## Verified results
 - Neon RLS checks passed in both databases: each company saw its six own passages, zero passages from the other company, and zero rows without tenant context.
 - Real BGE-M3 retrieval evaluation at threshold 0.55: 10/10 answerable questions found the expected document/line in the top three; 2/2 off-topic questions correctly abstained.
-- Product search test: "reusable bag for shopping groceries" ranked Canvas Tote first (similarity 0.7752).
+- Product search test: "reusable bag for shopping groceries" ranked Canvas Tote first (similarity approximately 0.775).
+- Product-code experiment: semantic-only search ranked the exact product first in 1/3 code queries; lexical exact matching found 3/3 and the hybrid path returned the exact code match first in 3/3. This justified adding a lexical code/name fallback beside semantic search.
 - `npm ci` passed.
-- `npm run typecheck` passed in GitHub Actions (run 47639016966).
-- CI test suite is being corrected to run without remote Cloudflare bindings; final green run still required.
+- `npm run typecheck` passed in GitHub Actions.
+- `npm run check:migration` passed in GitHub Actions.
+- Vitest has passed 66/67 tests in one run; the sole failure was a copied Step 07 OAuth test still expecting the Step 07 URL. That assertion has been corrected to Step 08; final green run still required.
 
 ## Index and cost observations
 - HNSW indexes exist on policy passage embeddings and product description embeddings.
