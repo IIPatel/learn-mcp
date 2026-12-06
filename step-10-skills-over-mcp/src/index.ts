@@ -12,6 +12,7 @@ import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
+import { attachStep10Skills } from "./skills";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
 const baseURL = env.BETTER_AUTH_URL;
@@ -105,7 +106,7 @@ async function constantTimeEqual(left: string, right: string): Promise<boolean> 
 
 function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-09", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-10", version: "1.0.0" });
   registerWidgetResources(server);
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
@@ -296,6 +297,7 @@ Composite tenant keys prevent cross-company references." }] };
   const aiBinding = (env as typeof env & { AI?: AiBinding }).AI;
   if (!aiBinding) throw new Error("Workers AI binding is not configured.");
   registerSemanticTools(server, tenant, connectionString, aiBinding);
+  attachStep10Skills(server, sales, tenant);
   return server;
 }
 
