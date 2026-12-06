@@ -1,33 +1,52 @@
-Live MCP URL: https://learn-mcp-step-08.ipatel-me.workers.dev/mcp
+Live MCP URL: pending — Step 08 Worker has not been deployed.
 
 # Step 08 implementation notes
 
 ## Architecture
-- Independent Worker name: learn-mcp-step-08.
-- Workers AI model: @cf/baai/bge-m3 (1,024 dimensions).
-- Search storage: pgvector in Neon; no Cloudflare Vectorize.
-- Shared Step 08 Neon branch: br-lively-wildflower-bih2dcwv / database neondb.
-- Step 08 enterprise database: step08_enterprise (same Step 08 Neon branch; isolated database, not a separate Neon branch because the project branch quota was reached).
-- Step 08 auth D1: 0a90a88e-97f6-419f-abfd-3e12d60d0b4c.
-- Step 08 settings KV: 60b2406298ea45ca9e54834e5d2eaae9.
-- Both Step 08 databases use mcp_step08, NOSUPERUSER and NOBYPASSRLS, and forced tenant RLS.
+- Worker target: `learn-mcp-step-08`.
+- Workers AI model: `@cf/baai/bge-m3`, 1,024 dimensions.
+- Search storage: Neon PostgreSQL with pgvector; no Cloudflare Vectorize.
+- Neon project: `snowy-thunder-02226153`.
+- Step 08 Neon branch: `br-lively-wildflower-bih2dcwv`.
+- Shared database: `neondb`.
+- Enterprise database: `step08_enterprise` (separate PostgreSQL database on the Step 08 branch; a second Neon branch could not be created because the project branch quota was reached).
+- Application role: `mcp_step08`, NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE, NOCREATEDB.
+- Step 08 auth D1: `0a90a88e-97f6-419f-abfd-3e12d60d0b4c`.
+- Step 08 settings KV: `60b2406298ea45ca9e54834e5d2eaae9`.
+- Both Step 08 databases have pgvector, semantic tables, HNSW indexes, product descriptions and embeddings, and forced tenant RLS.
+- Both databases contain policy fixtures for the company IDs used by the retrieval evaluation.
 
 ## Tools implemented
-- search_sales_policy: tenant-scoped semantic retrieval, top three, citations and abstention.
-- find_products: tenant-scoped product-description semantic search; lazily embeds descriptions on first search.
-- add_policy_document: admin-only document replacement, one passage per non-empty source line, embedded by Workers AI.
+- `search_sales_policy`: tenant-scoped semantic retrieval, top three, document/line citations and threshold-based abstention.
+- `find_products`: tenant-scoped semantic product search by product descriptions.
+- `add_policy_document`: admin-only document replacement; one embedded passage per non-empty rule line.
 
-## Verification status
-- [ ] Step 08 code committed and typechecked.
-- [ ] Step 08 database migrations verified in both databases.
-- [ ] Retrieval evaluation (12 questions) run with the real model; record top-three and abstention rates.
-- [ ] Cross-tenant SQL test passed on both databases.
-- [ ] Worker deployed and /mcp smoke-tested.
-- [ ] Claude and ChatGPT demonstrations and screenshots added.
-- [ ] Project defence recorded and linked.
-- [ ] step-08-done tag and bootcamp submission form updated.
+## Verified results
+- Neon RLS checks passed in both databases: each company saw its six own passages, zero passages from the other company, and zero rows without tenant context.
+- Real BGE-M3 retrieval evaluation at threshold 0.55: 10/10 answerable questions found the expected document/line in the top three; 2/2 off-topic questions correctly abstained.
+- Product search test: "reusable bag for shopping groceries" ranked Canvas Tote first (similarity 0.7752).
+- `npm ci` passed.
+- `npm run typecheck` passed in GitHub Actions (run 47639016966).
+- CI test suite is being corrected to run without remote Cloudflare bindings; final green run still required.
+
+## Index and cost observations
+- HNSW indexes exist on policy passage embeddings and product description embeddings.
+- `EXPLAIN (ANALYZE, BUFFERS)` on the current six-passage tenant dataset chose a tenant-key bitmap scan plus exact sort, not HNSW: 0.155 ms shared and 0.109 ms enterprise. This is appropriate at this size; retain HNSW for growth and re-check the plan as the corpus expands.
+- Raw vector storage is 1,024 × 4 bytes = 4,096 bytes per passage, or about 4.1 MB per 1,000 vectors before text, row and index overhead.
+- Cloudflare lists BGE-M3 at $0.0118 per million input tokens. At an illustrative 80 tokens per passage, embedding 1,000 passages costs about $0.00094; 1,000 queries at 20 tokens each add about $0.00024. Actual token counts vary. Workers AI also has a daily free neuron allocation; see the pricing reference below.
+- Pricing reference: https://developers.cloudflare.com/workers-ai/models/bge-m3/ and https://developers.cloudflare.com/workers-ai/platform/pricing/
+
+## Deployment gate
+- [x] Step 08 D1 database and KV namespace created.
+- [ ] Create two Step 08 Hyperdrive configs for the Step 08 Neon branch (shared `neondb`; enterprise `step08_enterprise`).
+- [ ] Replace the two Step 08 Hyperdrive ID placeholders in `wrangler.jsonc`.
+- [ ] Set independent `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` Worker secrets.
+- [ ] Deploy `learn-mcp-step-08`, initialize D1 auth migrations, and verify live `/mcp`.
+- [ ] Run final CI green; test in Claude and ChatGPT.
+- [ ] Add the required screenshots and project-defence link.
+- [ ] Tag `step-08-done` and update the bootcamp submission form.
 
 ## Reflection
-What I learned: To be completed after running the implementation and retrieval evaluation.
-What was hard and how I got past it: To be completed after verification.
+What I learned: To be completed in my own words after the final live deployment.
+What was hard and how I got past it: To be completed in my own words.
 What I will learn next on my own: How MCP Apps present retrieved data in an intent-driven interface.
