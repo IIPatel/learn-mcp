@@ -3,6 +3,10 @@ CREATE EXTENSION IF NOT EXISTS vector;
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
 ALTER TABLE public.products ADD COLUMN IF NOT EXISTS description_embedding vector(1024);
 UPDATE public.products SET description = CASE
+  WHEN product_name ILIKE '%thermal bottle%' THEN 'Insulated stainless steel thermal bottle designed to keep drinks hot or cold while commuting, travelling or outdoors.'
+  WHEN product_name ILIKE '%canvas tote%' THEN 'Reusable canvas tote bag for carrying groceries, books and everyday essentials.'
+  WHEN product_name ILIKE '%desk lamp%' THEN 'Adjustable LED desk lamp for focused reading, studying and office work.'
+  WHEN product_name ILIKE '%notebook set%' THEN 'Multi-notebook stationery set for note-taking, journaling and planning.'
   WHEN product_name ILIKE '%vaccine%' OR product_name ILIKE '%cold%' THEN 'Temperature-controlled cold storage equipment for vaccines and sensitive medical products.'
   WHEN product_name ILIKE '%freezer%' THEN 'Commercial freezer for low-temperature storage.'
   WHEN product_name ILIKE '%cool%' THEN 'Refrigerated cooling equipment for temperature-sensitive goods.'
