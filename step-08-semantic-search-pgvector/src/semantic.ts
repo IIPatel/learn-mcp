@@ -69,32 +69,33 @@ export function registerSemanticTools(
   });
 
   server.registerTool("find_products", {
-    description: "Find products in the signed-in company's catalog by meaning, using product descriptions. Results include product ID, name, description and similarity. Never search another company's catalog.",
+    description: "Find products in the signed-in company's catalog by meaning or exact product code. Exact code/name matches are combined with semantic description matches; lexical matches rank first. Results include product ID, name, description, similarity and match type. Never search another company's catalog.",
     inputSchema: { query: z.string().min(2).max(1000), limit: z.number().int().min(1).max(10).optional() },
     annotations: { readOnlyHint: true },
   }, async ({ query, limit }) => {
-    const [queryEmbedding] = await embed([query]);
-    const queryVector = vectorLiteral(queryEmbedding);
-    const result = await withTenant(async (tx) => {
-      const pending = await tx.unsafe(
-        "SELECT product_id, description FROM products WHERE org_id=$1 AND description_embedding IS NULL AND description <> '' LIMIT 100",
-        [identity.organizationId],
-      ) as Array<{ product_id: string; description: string }>;
-      if (pending.length) {
-        const vectors = await embed(pending.map((p) => p.description));
-        for (let i = 0; i < pending.length; i++) {
-          await tx.unsafe(
-            "UPDATE products SET description_embedding=$1::vector WHERE org_id=$2 AND product_id=$3",
-            [vectorLiteral(vectors[i]), identity.organizationId, pending[i].product_id],
-          );
-        }
-      }
-      return tx.unsafe(
-        "SELECT product_id, product_name, description, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3",
-        [queryVector, identity.organizationId, limit ?? 5],
+    const maxResults = limit ?? 5;
+    const looksLikeCode = /^[a-z0-9][a-z0-9_-]{3,}$/i.test(query.trim());
+    const queryEmbedding = looksLikeCode ? null : (await embed([query]))[0];
+    const searches = await withTenant(async (tx) => {
+      const lexical = await tx.unsafe(
+        "SELECT product_id, product_name, description, 1.0::float8 AS similarity FROM products WHERE org_id=$1 AND (product_id ILIKE '%' || $2 || '%' OR product_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%') ORDER BY CASE WHEN product_id ILIKE $2 THEN 0 WHEN product_name ILIKE $2 THEN 1 ELSE 2 END LIMIT $3",
+        [identity.organizationId, query.trim(), maxResults],
       );
-    }) as unknown as Array<{ product_id: string; product_name: string; description: string; similarity: number }>;
-    const payload = { products: result.map((row) => ({ ...row, similarity: Number(row.similarity) })) };
+      const semantic = queryEmbedding ? await tx.unsafe(
+        "SELECT product_id, product_name, description, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3",
+        [vectorLiteral(queryEmbedding), identity.organizationId, maxResults],
+      ) : [];
+      return { lexical, semantic };
+    }) as unknown as {
+      lexical: Array<{ product_id: string; product_name: string; description: string; similarity: number }>;
+      semantic: Array<{ product_id: string; product_name: string; description: string; similarity: number }>;
+    };
+    const exact = searches.lexical.map((row) => ({ ...row, similarity: Number(row.similarity), matchType: "lexical" as const }));
+    const seen = new Set(exact.map((row) => row.product_id));
+    const semantic = searches.semantic
+      .filter((row) => !seen.has(row.product_id))
+      .map((row) => ({ ...row, similarity: Number(row.similarity), matchType: "semantic" as const }));
+    const payload = { products: [...exact, ...semantic].slice(0, maxResults) };
     return { structuredContent: payload, content: [{ type: "text" as const, text: JSON.stringify(payload) }] };
   });
 
