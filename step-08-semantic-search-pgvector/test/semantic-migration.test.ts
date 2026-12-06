@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
-import { vectorLiteral } from "../../src/semantic";
+import { vectorLiteral } from "../src/semantic";
 
 describe("semantic retrieval guardrails", () => {
   it("requires exactly 1,024 finite embedding dimensions", () => {
@@ -11,7 +11,7 @@ describe("semantic retrieval guardrails", () => {
   });
 
   it("keeps forced row-level security and both USING and WITH CHECK policies in the migration", async () => {
-    const sql = await readFile(new URL("../../db/migrations/007_semantic_search.sql", import.meta.url), "utf8");
+    const sql = await readFile(new URL("../db/migrations/007_semantic_search.sql", import.meta.url), "utf8");
     expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("USING (org_id = current_setting('app.tenant_id', true))");
     expect(sql).toContain("WITH CHECK (org_id = current_setting('app.tenant_id', true))");
