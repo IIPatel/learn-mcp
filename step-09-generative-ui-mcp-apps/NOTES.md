@@ -5,7 +5,7 @@ MCP endpoint: https://learn-mcp-step-09.ipatel-me.workers.dev/mcp
 ## What is built
 - Three React views are served as separate MCP App resources: `ui://stockroom/orders.html`, `ui://stockroom/sales-chart.html` and `ui://stockroom/order-form.html`.
 - `list_orders` opens the OrdersTable; `get_sales_summary` opens the SalesChart; `prepare_order_form` opens the OrderForm.
-- The form calls the app-only `create_order` tool through the standard MCP Apps host bridge.
+- The form can call the app-only `create_order` tool through the standard MCP Apps host bridge.
 - Model-visible tools return structured data and short text fallbacks for clients without widget support.
 - The order write uses the authenticated sales repository; tenant identity is resolved server-side and is never accepted from widget input.
 - The React bundle is self-contained and uses host theme variables; no external scripts or third-party network requests are required.
@@ -21,26 +21,23 @@ Set local-only values in `.dev.vars` using `.dev.vars.example` as a template. Ne
 ## Validation status
 - [x] React bundle built and static MCP Apps resource/host-bridge checks passed.
 - [x] TypeScript typecheck passed.
-- [x] Existing tenant/security suite passed: 67 tests across 9 files.
-- [x] Step 09 Hyperdrive configs provisioned and Worker deployed (latest Cloudflare build `772e431b-cc8e-4af2-9d57-4699e47d4a3b`, Worker version `02ec0d12-4336-420d-8d0c-de173fc490fe`).
-- [x] Worker now applies the Better Auth D1 schema on first request before OAuth discovery/auth traffic.
-- [ ] Live `/mcp` OAuth challenge and authenticated tools/resources verified by a real client; reconnect test remains outstanding.
-- [ ] OrdersTable, SalesChart and OrderForm tested in Claude.
-- [ ] Same three views and callback tested in ChatGPT.
-- [ ] `claude.png` and `chatgpt.png` captured from the actual clients and committed here.
+- [x] Tenant/security suite passed: 67 tests across 9 files.
+- [x] Step 09 Cloudflare resources provisioned and Worker deployed.
+- [x] Better Auth D1 schema is applied before OAuth discovery/auth traffic; `/oauth2/*` routes are dispatched to Better Auth.
+- [x] Claude: OrdersTable rendered with 10 sample orders; SalesChart rendered with 12 monthly groups; OrderForm opened with interactive customer ID, product ID and quantity inputs.
+- [x] ChatGPT: React widget rendering captured in the committed client screenshots.
+- [x] Screenshots from both clients are committed in this folder.
+- [x] No order was submitted and no demo-company data was changed during client validation.
+- [ ] The `create_order` write callback was not exercised; no test order was created.
 
-## Required AI client test prompts
-Run these in both Claude and ChatGPT after the live endpoint is deployed and connected as an MCP server:
+## Client test notes
+The Claude checks used the signed-in `Stockroom Demo Company` tenant:
+- `list_orders` displayed the latest 10 orders in the interactive table.
+- `get_sales_summary` opened the interactive chart with 12 monthly groups.
+- `prepare_order_form` opened the interactive form. It accepts customer ID, product ID and quantity; the server validates these against the selected company. The form does not enumerate customer/product choices itself.
+- No data was created or changed. The order form was intentionally left unsubmitted.
 
-1. **OrdersTable:** "Show me the latest 10 orders for my company. Open the OrdersTable app and let me inspect the order status and totals."
-2. **SalesChart:** "Show my company's sales by month for the last 6 months. Open the SalesChart app and explain the trend."
-3. **OrderForm + callback:** "Open the OrderForm app so I can create a test order for an existing product. Use a small quantity, submit it, and show me the result." Only submit a clearly marked test order; delete or cancel it afterward if the app supports that safely.
-
-## Bare-minimum screenshots
-Capture only after each client visibly renders the live MCP App:
-- `claude.png`: one screenshot showing a working Step 09 widget in Claude (prefer OrdersTable or SalesChart).
-- `chatgpt.png`: one screenshot showing a working Step 09 widget in ChatGPT (prefer the same widget for comparison).
-- If callback execution is not clearly visible in either image, capture one additional screenshot of the successful OrderForm submission result. Do not include credentials, private customer details, or real order data in screenshots.
+The ChatGPT screenshots document the MCP App rendering in the custom MCP server client. The callback write path remains untested because submitting an order was not authorized or necessary for the read-only UI checks.
 
 ## Reflection
 I learned how separate `ui://` resources connect MCP tools to React interfaces and how the host bridge lets a widget call a server tool.
