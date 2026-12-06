@@ -24,12 +24,12 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE_SHARED",
-      "id": "REQUIRES_STEP10_SHARED_HYPERDRIVE_ID",
+      "id": "9c195db1eb1b4c97a27d16cc48c07603",
       "localConnectionString": "postgresql://mcp_step10_shared:replace-me@localhost:5432/neondb"
     },
     {
       "binding": "HYPERDRIVE_ENTERPRISE",
-      "id": "REQUIRES_STEP10_ENTERPRISE_HYPERDRIVE_ID",
+      "id": "c2c0d9870bbc42ab97cb8b98afd0ef19",
       "localConnectionString": "postgresql://mcp_step10_enterprise:replace-me@localhost:5432/step09_enterprise"
     }
   ],
