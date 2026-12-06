@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "model": "@cf/baai/bge-m3",
+  "dimensions": 1024,
+  "threshold": 0.55,
+  "questions": [
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "What discount can we offer a new customer?",
+      "expected": {
+        "document": "discount-policy",
+        "line": 1
+      }
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "Can I offer twenty percent off?",
+      "expected": {
+        "document": "discount-policy",
+        "line": 2
+      }
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "What is our return window for unopened goods?",
+      "expected": {
+        "document": "returns-policy",
+        "line": 1
+      }
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "Can customers return opened products?",
+      "expected": {
+        "document": "returns-policy",
+        "line": 2
+      }
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "What are the standard credit terms?",
+      "expected": {
+        "document": "credit-policy",
+        "line": 1
+      }
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "What is our employee holiday allowance?",
+      "expected": "abstain"
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "What discount can we offer?",
+      "expected": {
+        "document": "discount-policy",
+        "line": 1
+      }
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "Is a twenty percent discount allowed?",
+      "expected": {
+        "document": "discount-policy",
+        "line": 2
+      }
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "How long do customers have to return unopened goods?",
+      "expected": {
+        "document": "returns-policy",
+        "line": 1
+      }
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "Can an opened item be returned?",
+      "expected": {
+        "document": "returns-policy",
+        "line": 2
+      }
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "Are purchases paid upfront or on credit?",
+      "expected": {
+        "document": "credit-policy",
+        "line": 1
+      }
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "What is our employee holiday allowance?",
+      "expected": "abstain"
+    }
+  ]
+}

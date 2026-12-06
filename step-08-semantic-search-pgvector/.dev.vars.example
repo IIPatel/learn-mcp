@@ -1,0 +1,4 @@
+# Local-only development values. Never put real credentials in this file.
+BETTER_AUTH_SECRET=replace-with-local-secret
+BETTER_AUTH_URL=http://localhost:8787
+HYPERDRIVE_LOCAL_CONNECTION_STRING=postgresql://mcp_connector:replace-me@localhost:5432/neondb
