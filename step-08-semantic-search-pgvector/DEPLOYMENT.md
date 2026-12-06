@@ -6,8 +6,8 @@
 
 - Worker: `learn-mcp-step-08`
 - MCP endpoint: https://learn-mcp-step-08.ipatel-me.workers.dev/mcp
-- Worker version: `a6706d1c-60f2-428f-a717-3b5149122a6e`
-- Cloudflare Workers Build: `0038f644-9456-458f-9549-176b1d8f89ad` (success)
+- Worker version: `3ba018d9-6539-4e63-951d-3828b36eadda`
+- Cloudflare Workers Build: `bb6e5eaf-35cc-4ef6-aee7-6c738c563653` (success; latest deploy)
 - Build trigger: `3d9c68aa-ecbe-42d6-950c-7b1690babaa3`
 - Source branch: `step-08-semantic-search-pgvector`
 - Build root: `step-08-semantic-search-pgvector`
@@ -41,7 +41,7 @@ Both Hyperdrive origins were read back from Cloudflare and confirmed to point to
 | `GET /mcp` without token | HTTP 401 with OAuth protected-resource challenge |
 | `GET /.well-known/oauth-protected-resource` | HTTP 200 |
 | `GET /api/auth/.well-known/oauth-authorization-server` | HTTP 200 |
-| `GET /api/auth/ok` | HTTP 200 |
+| `GET /api/auth/ok` | HTTP 200 |\n| `GET /sign-in` and `/sign-up` | HTTP 200 |\n| Unauthenticated MCP `POST /mcp` | HTTP 401 with auth gate intact |
 
 ## Remaining acceptance checks
 
