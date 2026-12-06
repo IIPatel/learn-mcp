@@ -13,8 +13,7 @@ MCP endpoint: https://learn-mcp-step-09.ipatel-me.workers.dev/mcp
 ## Run locally
 ```bash
 npm install
-npm run typecheck
-npm test
+npm run typecheck  # builds widgets, typechecks and runs tests
 npm run deploy
 ```
 Set local-only values in `.dev.vars` using `.dev.vars.example` as a template. Never commit `.dev.vars`.
