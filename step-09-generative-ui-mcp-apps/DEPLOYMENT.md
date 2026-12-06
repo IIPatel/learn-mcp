@@ -5,9 +5,10 @@
 - MCP endpoint: https://learn-mcp-step-09.ipatel-me.workers.dev/mcp
 - Git branch: `step-09-generative-ui-mcp-apps`
 - Build root: `step-09-generative-ui-mcp-apps`
-- Cloudflare validation build: `1e0358eb-377c-4060-a9ed-2c9911c74f27` — success
+- Cloudflare deployment build: `ce9905c4-5278-4e1a-a9dc-53a687dc8709` — **success** (2026-12-06)
+- Deployed Worker version: `7fc89e86-560f-450f-a3ba-297ac72bf2bf`
 - Validation: React bundle + static widget checks, TypeScript and **67/67 tests across 9 files** passed.
-- Validation deploy command is intentionally a no-op until Hyperdrive credentials are approved and provisioned. Final deploy command: `npm run deploy`.
+- Build deploy command: `npm run deploy`.
 
 ## Isolated resources
 - D1 auth database: `learn-mcp-step-09-auth` (`a5a44011-d276-49ba-9278-1a08d7ff49ec`)
@@ -16,19 +17,21 @@
 - Neon branch: `step-09` (`br-sweet-night-bi955ep4`), cloned from the Step 08 shared branch.
 - Neon application role: `mcp_step09`; RLS is enabled and the role does not have BYPASSRLS.
 - Neon databases: `neondb` and `step09_enterprise`.
-- Hyperdrive configs: not yet created. The connection credentials were requested from Neon after explicit user approval, but the Cloudflare connector rejected the credential-bearing API request at its safety layer. The Wrangler IDs remain placeholders; no credentials were transmitted.
+- Hyperdrive shared config: `2291301b112b4a17901ebf03264feaa0`.
+- Hyperdrive enterprise config: `03453922bb9a463380933459f139aeda`.
+- Worker secrets `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` were provisioned directly in Cloudflare; secret values are not stored in GitHub.
 - The Worker has its own Better Auth and migration secret bindings. Secrets are not committed.
 
 The Step 09 role was tested in both databases with tenant context `demo-stockroom`; the sample tenant's 53 orders were visible and cross-tenant query results were zero. The automated suite also passed the tenant isolation and resolution tests.
 
 ## Current deployment state
-The `learn-mcp-step-09` Workers Builds configuration exists, but its deploy command is deliberately a validation-only no-op. The live application has not been deployed and the endpoint must not be treated as live.
+The Worker was deployed successfully from branch `step-09-generative-ui-mcp-apps` to https://learn-mcp-step-09.ipatel-me.workers.dev. Cloudflare's build log confirms all bindings and a successful upload/deploy. Direct HTTP smoke testing of the public endpoint remains outstanding because the available request tools could not access the workers.dev host; do not mark OAuth, authenticated MCP tools/resources, or real order writes as verified yet.
 
 ## Build and smoke checks
 - [x] Cloudflare Workers validation build succeeds.
 - [x] TypeScript, static widget checks and 67 automated tests pass.
-- [ ] Create two Hyperdrive configs in Cloudflare for the Neon branch databases and update the IDs in `wrangler.jsonc`.
-- [ ] Worker deployed; version and logs verified.
+- [x] Create two Hyperdrive configs in Cloudflare for the Neon branch databases and update the IDs in `wrangler.jsonc`.
+- [x] Worker deployed; version and successful deployment logs verified.
 - [ ] `GET /mcp` unauthenticated request returns the expected OAuth protected-resource challenge.
 - [ ] Authenticated MCP tool listing includes the three app-facing tools and app-only callback.
 - [ ] `resources/read` serves each self-contained HTML resource with MIME type `text/html;profile=mcp-app`.
