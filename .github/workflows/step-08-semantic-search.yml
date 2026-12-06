@@ -25,6 +25,8 @@ jobs:
           cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run check:migration
+      - run: printf 'BETTER_AUTH_SECRET=ci-only-test-secret-at-least-32-characters\nMIGRATION_SECRET=ci-only-migration-secret-at-least-32-chars\n' > .dev.vars
       - run: npm test
       - run: npm run test:security
       - run: npm run eval:retrieval
