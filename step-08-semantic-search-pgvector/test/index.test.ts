@@ -45,7 +45,7 @@ describe("learn-mcp-step-07 OAuth boundary", () => {
     const response = await SELF.fetch("https://learn-mcp-step-07.test/.well-known/oauth-protected-resource");
     expect(response.status).toBe(200);
     const metadata = await response.json() as { resource?: string; authorization_servers?: string[] };
-    expect(metadata.resource).toBe("https://learn-mcp-step-07.ipatel-me.workers.dev/mcp");
+    expect(metadata.resource).toBe("https://learn-mcp-step-08.ipatel-me.workers.dev/mcp");
     expect(metadata.authorization_servers?.length).toBeGreaterThan(0);
   });
 });
