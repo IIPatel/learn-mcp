@@ -11,7 +11,7 @@ Live MCP URL: pending — Step 08 Worker has not been deployed.
 - Shared database: `neondb`.
 - Enterprise database: `step08_enterprise` (separate PostgreSQL database on the Step 08 branch; a second Neon branch could not be created because the project branch quota was reached).
 - Application role: `mcp_step08`, NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE, NOCREATEDB.
-- Step 08 auth D1: `0a90a88e-97f6-419f-abfd-3e12d60d0b4c`.
+- Step 08 auth D1: `0a90a88e-97f6-419f-abfd-3e12d60d0b4c` (Better Auth and tenant tables/indexes cloned from Step 07 schema; no user/session data copied).
 - Step 08 settings KV: `60b2406298ea45ca9e54834e5d2eaae9`.
 - Both Step 08 databases have pgvector, semantic tables, HNSW indexes, product descriptions and embeddings, and forced tenant RLS.
 - Both databases contain policy fixtures for the company IDs used by the retrieval evaluation.
@@ -29,7 +29,7 @@ Live MCP URL: pending — Step 08 Worker has not been deployed.
 - `npm ci` passed.
 - `npm run typecheck` passed in GitHub Actions.
 - `npm run check:migration` passed in GitHub Actions.
-- Vitest has passed 66/67 tests in one run; the sole failure was a copied Step 07 OAuth test still expecting the Step 07 URL. That assertion has been corrected to Step 08; final green run still required.
+- GitHub Actions run `47639428143` passed: `npm ci`, `npm run typecheck`, `npm run check:migration`, all Vitest tests, `npm run test:security`, and deterministic `npm run eval:retrieval`.
 
 ## Index and cost observations
 - HNSW indexes exist on policy passage embeddings and product description embeddings.
@@ -39,7 +39,7 @@ Live MCP URL: pending — Step 08 Worker has not been deployed.
 - Pricing reference: https://developers.cloudflare.com/workers-ai/models/bge-m3/ and https://developers.cloudflare.com/workers-ai/platform/pricing/
 
 ## Deployment gate
-- [x] Step 08 D1 database and KV namespace created.
+- [x] Step 08 D1 database and KV namespace created; D1 schema cloned without copying user data.
 - [ ] Create two Step 08 Hyperdrive configs for the Step 08 Neon branch (shared `neondb`; enterprise `step08_enterprise`).
 - [ ] Replace the two Step 08 Hyperdrive ID placeholders in `wrangler.jsonc`.
 - [ ] Set independent `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` Worker secrets.
