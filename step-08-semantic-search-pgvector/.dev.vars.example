@@ -8,3 +8,9 @@ CLOUDFLARE_ACCOUNT_ID=replace-with-account-id
 WORKERS_AI_API_TOKEN=replace-with-workers-ai-token
 DATABASE_URL_SHARED=postgresql://mcp_step08:replace-me@localhost:5432/neondb
 DATABASE_URL_ENTERPRISE=postgresql://mcp_step08:replace-me@localhost:5432/step08_enterprise
+
+# Migration owner URLs are used only by scripts/migrate.ts.
+MIGRATION_DATABASE_URL_SHARED=postgresql://neondb_owner:replace-me@localhost:5432/neondb
+MIGRATION_DATABASE_URL_ENTERPRISE=postgresql://neondb_owner:replace-me@localhost:5432/step08_enterprise
+ORG_SHARED_ID=replace-with-shared-organization-id
+ORG_ENTERPRISE_ID=replace-with-enterprise-organization-id
