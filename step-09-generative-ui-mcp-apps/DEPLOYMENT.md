@@ -26,7 +26,7 @@
 The Step 09 role was tested in both databases with tenant context `demo-stockroom`; the sample tenant's 53 orders were visible and cross-tenant query results were zero. The automated suite also passed the tenant isolation and resolution tests.
 
 ## Current deployment state
-The Worker was deployed successfully from branch `step-09-generative-ui-mcp-apps` to https://learn-mcp-step-09.ipatel-me.workers.dev. Cloudflare's build log confirms all bindings and a successful upload/deploy. Direct HTTP smoke testing of the public endpoint remains outstanding because the available request tools could not access the workers.dev host; do not mark OAuth, authenticated MCP tools/resources, or real order writes as verified yet.
+The Worker was deployed successfully from branch `step-09-generative-ui-mcp-apps` to https://learn-mcp-step-09.ipatel-me.workers.dev. The first live attempt exposed that the new D1 database had no Better Auth tables. The Worker now lazily applies the Better Auth and tenant schema once per isolate before serving OAuth discovery or other routes (the internal migration route remains protected). The follow-up build deployed successfully. The public endpoint still needs a real Claude/ChatGPT connection retry; do not mark OAuth, authenticated MCP tools/resources, or order writes as client-verified until that succeeds.
 
 ## Build and smoke checks
 - [x] Cloudflare Workers validation build succeeds.
