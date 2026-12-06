@@ -1,4 +1,4 @@
-Live MCP URL: pending — Step 08 Worker has not been deployed.
+Live MCP URL: https://learn-mcp-step-08.ipatel-me.workers.dev/mcp
 
 # Step 08 implementation notes
 
@@ -12,7 +12,7 @@ Live MCP URL: pending — Step 08 Worker has not been deployed.
 - Enterprise database: `step08_enterprise` (separate PostgreSQL database on the Step 08 branch; a second Neon branch could not be created because the project branch quota was reached).
 - Application role: `mcp_step08`, NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE, NOCREATEDB.
 - Step 08 auth D1: `0a90a88e-97f6-419f-abfd-3e12d60d0b4c` (Better Auth and tenant tables/indexes cloned from Step 07 schema; no user/session data copied).
-- Step 08 settings KV: `60b2406298ea45ca9e54834e5d2eaae9`.
+- Step 08 settings KV: `60b2406298ea45ca9e54834e5d2eaae9`.\n- Step 08 shared Hyperdrive: `26274a379388463380ceda7e6f3f8abf` → `neondb`.\n- Step 08 enterprise Hyperdrive: `cccbf5e48447417985d8f64905281b8a` → `step08_enterprise`.
 - Both Step 08 databases have pgvector, semantic tables, HNSW indexes, product descriptions and embeddings, and forced tenant RLS.
 - Both databases contain policy fixtures for the company IDs used by the retrieval evaluation.
 
@@ -44,7 +44,7 @@ Live MCP URL: pending — Step 08 Worker has not been deployed.
 - [ ] Replace the two Step 08 Hyperdrive ID placeholders in `wrangler.jsonc`.
 - [ ] Set independent `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` Worker secrets.
 - [ ] Deploy `learn-mcp-step-08`, initialize D1 auth migrations, and verify live `/mcp`.
-- [ ] Run final CI green; test in Claude and ChatGPT.
+- [x] Run final CI green.\n- [ ] Test in Claude and ChatGPT.
 - [ ] Add the required screenshots and project-defence link.
 - [ ] Tag `step-08-done` and update the bootcamp submission form.
 
