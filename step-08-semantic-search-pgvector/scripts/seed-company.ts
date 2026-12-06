@@ -5,7 +5,7 @@ if(target==="demo-stockroom")throw new Error("Target cannot be the demo tenant."
 const sql=neon(url);
 await sql`INSERT INTO customers SELECT ${target},customer_id,full_name,email,city FROM customers WHERE org_id='demo-stockroom' ON CONFLICT DO NOTHING`;
 await sql`INSERT INTO categories SELECT ${target},category_id,category_name FROM categories WHERE org_id='demo-stockroom' ON CONFLICT DO NOTHING`;
-await sql`INSERT INTO products SELECT ${target},product_id,category_id,product_name,catalog_price FROM products WHERE org_id='demo-stockroom' ON CONFLICT DO NOTHING`;
+await sql`INSERT INTO products(org_id,product_id,category_id,product_name,catalog_price,description) SELECT ${target},product_id,category_id,product_name,catalog_price,description FROM products WHERE org_id='demo-stockroom' ON CONFLICT DO NOTHING`;
 await sql`INSERT INTO orders SELECT ${target},order_id,customer_id,order_date FROM orders WHERE org_id='demo-stockroom' ON CONFLICT DO NOTHING`;
 await sql`INSERT INTO order_items SELECT ${target},order_id,line_no,product_id,quantity,unit_price FROM order_items WHERE org_id='demo-stockroom' ON CONFLICT DO NOTHING`;
 await sql`INSERT INTO staging.flat_sales SELECT ${target},order_id,line_no,order_date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity,multi_product_cell FROM staging.flat_sales WHERE org_id='demo-stockroom' ON CONFLICT DO NOTHING`;
