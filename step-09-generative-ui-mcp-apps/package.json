@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "typecheck": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && wrangler types && tsc --noEmit && npm test",
+    "typecheck": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && wrangler types && tsc --noEmit && npm run test:unit",
     "deploy": "npm run build:ui && npm run embed:widgets && wrangler deploy",
     "test": "vitest run",
     "test:remote": "node scripts/live-smoke.mjs",
@@ -17,7 +17,8 @@
     "eval:products": "tsx scripts/eval-product-codes.ts",
     "check:migration": "tsx scripts/check-migration.ts",
     "build:ui": "vite build",
-    "embed:widgets": "node scripts/embed-widgets.mjs"
+    "embed:widgets": "node scripts/embed-widgets.mjs",
+    "test:unit": "node scripts/test-with-vars.mjs"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
