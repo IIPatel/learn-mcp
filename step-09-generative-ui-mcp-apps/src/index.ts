@@ -413,7 +413,7 @@ export default {
     if (url.pathname === "/sign-out") return renderSignOut();
     if (url.pathname === "/consent") return renderConsent(request);
     if (url.pathname === "/select-organization") return renderOrganizationPicker(request);
-    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/.well-known/")) {
+    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/oauth2/") || url.pathname.startsWith("/.well-known/")) {
       return handleAuthRequestWithDiagnostics(request);
     }
     return new Response("Not found", { status: 404 });
