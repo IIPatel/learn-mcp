@@ -26,7 +26,7 @@ function fakeDb(members: Map<string, Member>, configs: Map<string, Config>): D1D
   } as unknown as D1Database;
 }
 
-const claim = "https://learn-mcp-step-07.ipatel-me.workers.dev/claims/organization_id";
+const claim = "https://learn-mcp-step-10.ipatel-me.workers.dev/claims/organization_id";
 const members = () => new Map<string, Member>([
   ["user-a:company-a", { role: "admin" }],
   ["user-b:company-b", { role: "member" }],
