@@ -145,3 +145,12 @@ document.querySelector("#form").addEventListener("submit",async(e)=>{e.preventDe
     return html("<h1>Sign-in required</h1><p>Please return to your MCP client and sign in again.</p>");
   }
 }
+
+/** Explicitly end only the Stockroom browser session; AI-vendor sessions are untouched. */
+export function renderSignOut(): Response {
+  return html(`<h1>Sign out of Stockroom</h1><p>This signs out only the Learn MCP browser session. It does not sign you out of Claude or ChatGPT, and it does not remove their existing connector tokens.</p>
+<button id="signout">Sign out of this browser session</button><div id="status" role="status"></div>
+<script>
+document.querySelector("#signout").addEventListener("click",async()=>{const status=document.querySelector("#status");status.textContent="Signing out…";try{const r=await fetch("/api/auth/sign-out",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({})});if(!r.ok)throw new Error("Sign-out failed. Try clearing this site's cookies in your browser settings.");status.textContent="Signed out of Stockroom in this browser. Return to Claude or ChatGPT, remove the existing Learn MCP connection there, then add it again to create/sign in with the second account.";}catch(err){status.textContent=err.message||"Sign-out failed";}});
+</script>`);
+}
