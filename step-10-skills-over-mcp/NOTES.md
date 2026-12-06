@@ -1,4 +1,4 @@
-Live MCP URL (pending deployment): https://learn-mcp-step-10.ipatel-me.workers.dev/mcp
+Live MCP URL: https://learn-mcp-step-10.ipatel-me.workers.dev/mcp
 
 # Step 10 — Skills over MCP
 
@@ -17,7 +17,10 @@ Live MCP URL (pending deployment): https://learn-mcp-step-10.ipatel-me.workers.d
 - Created database-scoped Step 10 application roles for shared and enterprise databases.
 - Added the `company_playbook` table with forced row-level security in both databases.
 - Tested the new RLS policy as each application role: a tenant-A context returned only tenant A's row. Temporary test rows were removed.
-- Deployment is not yet complete. Two Step 10 Hyperdrive configs must be created and their IDs entered in `wrangler.jsonc`; then the Worker must be built, deployed and tested. Worker secrets must remain in Cloudflare, never in Git.
+- Worker deployed successfully to Cloudflare at `https://learn-mcp-step-10.ipatel-me.workers.dev`; its `workers.dev` subdomain is enabled.
+- Both isolated Hyperdrive configurations are bound in `wrangler.jsonc`; their caching is disabled.
+- `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` were generated securely and stored as Cloudflare Worker secrets. Secret values are not in Git.
+- Build passed TypeScript compilation, widget checks, and 70 unit tests across 10 test files. Deployment completed successfully.
 
 ## Validation still required
 - [x] Run TypeScript, widget checks and the full unit suite: 70 tests passed across 10 files.
