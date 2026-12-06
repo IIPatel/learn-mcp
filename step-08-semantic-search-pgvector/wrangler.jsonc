@@ -2,7 +2,7 @@
  "$schema":"node_modules/wrangler/config-schema.json",
  "name":"learn-mcp-step-08",
  "main":"src/index.ts",
- "compatibility_date":"2026-12-06",
+ "compatibility_date":"2026-12-04",
  "workers_dev":true,
  "vars":{"BETTER_AUTH_URL":"https://learn-mcp-step-08.ipatel-me.workers.dev"},
  "d1_databases":[{"binding":"AUTH_DB","database_name":"learn-mcp-step-08-auth","database_id":"0a90a88e-97f6-419f-abfd-3e12d60d0b4c","migrations_dir":"migrations"}],
