@@ -1,41 +1,59 @@
-# Step 08 deployment handoff
+# Step 08 deployment record
 
-The Worker must not be deployed until its two Step 08 Hyperdrive bindings are created. The Step 07 Hyperdrive IDs must never be reused here.
+<badge>Deployed 6 December 2026</badge>
 
-## Neon resources already provisioned
+## Live Worker
 
-- Neon project: `snowy-thunder-02226153`
-- Step 08 branch: `br-lively-wildflower-bih2dcwv`
-- Shared database: `neondb`
-- Enterprise database: `step08_enterprise`
-- Application role: `mcp_step08` (NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE, NOCREATEDB)
-- Both databases have pgvector, semantic tables, HNSW indexes, product embeddings, seeded policy passages and forced tenant RLS.
+- Worker: `learn-mcp-step-08`
+- MCP endpoint: https://learn-mcp-step-08.ipatel-me.workers.dev/mcp
+- Worker version: `a6706d1c-60f2-428f-a717-3b5149122a6e`
+- Cloudflare Workers Build: `0038f644-9456-458f-9549-176b1d8f89ad` (success)
+- Build trigger: `3d9c68aa-ecbe-42d6-950c-7b1690babaa3`
+- Source branch: `step-08-semantic-search-pgvector`
+- Build root: `step-08-semantic-search-pgvector`
 
-## Create the two Hyperdrive configurations
+## Cloudflare resources
 
-In Cloudflare Dashboard → Workers & Pages → Hyperdrive, create two PostgreSQL configurations using the Step 08 Neon branch and the `mcp_step08` role:
-
-| Hyperdrive name | Database |
+| Binding | Resource |
 |---|---|
-| `learn-mcp-step-08-shared` | `neondb` |
-| `learn-mcp-step-08-enterprise` | `step08_enterprise` |
+| `AUTH_DB` | `learn-mcp-step-08-auth` — `0a90a88e-97f6-419f-abfd-3e12d60d0b4c` |
+| `COMPANY_SETTINGS` | `60b2406298ea45ca9e54834e5d2eaae9` |
+| `HYPERDRIVE_SHARED` | `26274a379388463380ceda7e6f3f8abf` → Neon `neondb` |
+| `HYPERDRIVE_ENTERPRISE` | `cccbf5e48447417985d8f64905281b8a` → Neon `step08_enterprise` |
+| `AI` | Cloudflare Workers AI |
 
-Use the Neon branch connection details, TLS/SSL mode `require`, and the database-specific name shown above. Do not paste connection strings or passwords into GitHub, source files, or chat.
+Both Hyperdrive origins were read back from Cloudflare and confirmed to point to the intended Step 08 Neon databases. Credentials are held in Cloudflare and are not stored in this repository.
 
-Copy the resulting Hyperdrive configuration IDs into `wrangler.jsonc`:
+## Secrets and D1
 
-- `HYPERDRIVE_SHARED` → replace `SET_STEP_08_SHARED_HYPERDRIVE_ID`
-- `HYPERDRIVE_ENTERPRISE` → replace `SET_STEP_08_ENTERPRISE_HYPERDRIVE_ID`
+- Independent `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` are stored as Worker secret bindings.
+- The Step 08 D1 auth schema was provisioned from the Step 07 schema definitions, without copying user, session, token, or other user data.
+- D1 tables for Better Auth, organizations, memberships, invitations, OAuth clients/tokens, and `tenant_config` are present.
+- `tenant_config_tier_idx` is present.
+- `GET /api/auth/ok` returns HTTP 200.
+- The internal Better Auth migration endpoint exists at `POST /__internal/migrate`; it has not been separately invoked because the complete schema and tenant-config table/index were already provisioned. Authenticated signup/sign-in still needs a fresh-account end-to-end test.
 
-## Configure secrets and deploy
+## Live smoke checks
 
-From `step-08-semantic-search-pgvector/`:
+| Request | Result |
+|---|---|
+| `GET /` | HTTP 404 (expected; no root page) |
+| `GET /mcp` without token | HTTP 401 with OAuth protected-resource challenge |
+| `GET /.well-known/oauth-protected-resource` | HTTP 200 |
+| `GET /api/auth/.well-known/oauth-authorization-server` | HTTP 200 |
+| `GET /api/auth/ok` | HTTP 200 |
 
-1. Generate two independent random secrets locally.
-2. Run `npx wrangler secret put BETTER_AUTH_SECRET` and `npx wrangler secret put MIGRATION_SECRET`.
-3. Run `npm ci`, `npm run typecheck`, `npm test`, `npm run test:security`, and `npm run eval:retrieval`.
-4. Run `npx wrangler deploy`.
-5. Initialize the new D1 auth database by POSTing to `/migrate` with `Authorization: Bearer <MIGRATION_SECRET>`.
-6. Verify `/mcp`, OAuth sign-in, `search_sales_policy`, `find_products`, `add_policy_document`, and cross-tenant isolation.
+## Remaining acceptance checks
 
-The Step 08 D1 database and KV namespace have already been created. The new Worker has not been deployed, and the two Hyperdrive IDs and Worker secrets are intentionally not guessed or copied from Step 07.
+- [ ] Complete a fresh OAuth signup/sign-in and obtain an authorized MCP token.
+- [ ] Call `search_sales_policy`, `find_products`, and admin-only `add_policy_document` through the live MCP endpoint.
+- [ ] Verify the live application routes a shared and an enterprise test identity to their intended Hyperdrive databases.
+- [ ] Connect and test in Claude and ChatGPT; capture required screenshots.
+- [ ] Add the project-defence link, tag `step-08-done`, and update the submission form.
+
+## Reproducible build and CI
+
+- GitHub Actions run `47639489254`: all Step 08 verification checks passed.
+- Cloudflare Workers Build `0038f644-9456-458f-9549-176b1d8f89ad`: build and deploy command completed successfully.
+- The Worker is built from the branch using Cloudflare Workers Builds; subsequent pushes to this branch trigger redeployment.
+
