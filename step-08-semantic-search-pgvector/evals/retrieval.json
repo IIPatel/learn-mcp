@@ -6,93 +6,105 @@
   "questions": [
     {
       "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
-      "query": "What discount can we offer a new customer?",
+      "query": "discount maximum new customer",
       "expected": {
         "document": "discount-policy",
         "line": 1
-      }
+      },
+      "database": "shared"
     },
     {
       "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
-      "query": "Can I offer twenty percent off?",
+      "query": "discount above 15 percent manager approval",
       "expected": {
         "document": "discount-policy",
         "line": 2
-      }
+      },
+      "database": "shared"
     },
     {
       "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
-      "query": "What is our return window for unopened goods?",
+      "query": "return unopened products within 30 days",
       "expected": {
         "document": "returns-policy",
         "line": 1
-      }
+      },
+      "database": "shared"
     },
     {
       "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
-      "query": "Can customers return opened products?",
+      "query": "opened products not returnable unless damaged",
       "expected": {
         "document": "returns-policy",
         "line": 2
-      }
+      },
+      "database": "shared"
     },
     {
       "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
-      "query": "What are the standard credit terms?",
+      "query": "approved business customer net 30 payment terms",
       "expected": {
         "document": "credit-policy",
         "line": 1
-      }
+      },
+      "database": "shared"
     },
     {
       "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
-      "query": "What is our employee holiday allowance?",
-      "expected": "abstain"
+      "query": "employee holiday allowance",
+      "expected": "abstain",
+      "database": "shared"
     },
     {
       "org": "demo-stockroom",
-      "query": "What discount can we offer?",
+      "query": "discount maximum Stockroom customer",
       "expected": {
         "document": "discount-policy",
         "line": 1
-      }
+      },
+      "database": "enterprise"
     },
     {
       "org": "demo-stockroom",
-      "query": "Is a twenty percent discount allowed?",
+      "query": "discount above 10 percent administrator approval",
       "expected": {
         "document": "discount-policy",
         "line": 2
-      }
+      },
+      "database": "enterprise"
     },
     {
       "org": "demo-stockroom",
-      "query": "How long do customers have to return unopened goods?",
+      "query": "return unopened Stockroom products within 14 days",
       "expected": {
         "document": "returns-policy",
         "line": 1
-      }
+      },
+      "database": "enterprise"
     },
     {
       "org": "demo-stockroom",
-      "query": "Can an opened item be returned?",
+      "query": "opened products not returnable unless damaged",
       "expected": {
         "document": "returns-policy",
         "line": 2
-      }
+      },
+      "database": "enterprise"
     },
     {
       "org": "demo-stockroom",
-      "query": "Are purchases paid upfront or on credit?",
+      "query": "approved Stockroom business customer net 15 payment terms",
       "expected": {
         "document": "credit-policy",
         "line": 1
-      }
+      },
+      "database": "enterprise"
     },
     {
       "org": "demo-stockroom",
-      "query": "What is our employee holiday allowance?",
-      "expected": "abstain"
+      "query": "employee holiday allowance",
+      "expected": "abstain",
+      "database": "enterprise"
     }
   ]
 }
