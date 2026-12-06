@@ -22,8 +22,8 @@ describe("Skills over MCP tenant scoping", () => {
       sourceB.list({}, context),
     ]);
 
-    expect(listA.skills.map((skill) => skill.name)).toEqual(["monthly-sales-review", "company-playbook"]);
-    expect(listB.skills.map((skill) => skill.name)).toEqual(["monthly-sales-review", "company-playbook"]);
+    expect(listA.skills.map((skill) => skill.frontmatter.name)).toEqual(["monthly-sales-review", "company-playbook"]);
+    expect(listB.skills.map((skill) => skill.frontmatter.name)).toEqual(["monthly-sales-review", "company-playbook"]);
     expect(JSON.stringify(listA.skills[1])).not.toEqual(JSON.stringify(listB.skills[1]));
   });
 
