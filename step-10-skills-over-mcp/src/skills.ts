@@ -33,6 +33,7 @@ Use this playbook when preparing a monthly sales review. It orchestrates the ser
 `;
 
 export function renderCompanyPlaybook(settings: { salesTarget: string; productTerms: string; signOffSteps: string }): string {
+  const quote = (value: string) => JSON.stringify(value).replace(/`/g, "\\u0060").replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
   return `---
 name: company-playbook
 description: Company-specific sales target, product terms and sign-off workflow for the authenticated Stockroom tenant. Consult when preparing reviews or describing company-specific commercial rules.
