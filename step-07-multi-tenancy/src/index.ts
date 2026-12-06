@@ -5,7 +5,7 @@ import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
 import { resolveTenantContext, tenantKey, requireTenantAdmin, type TenantContext } from "./tenant";
-import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignUp } from "./pages";
+import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, renderSignUp } from "./pages";
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
@@ -376,6 +376,7 @@ export default {
     if (url.pathname === "/mcp") return protectedMcp(request);
     if (url.pathname === "/sign-in") return renderSignIn(request);
     if (url.pathname === "/sign-up") return renderSignUp(request);
+    if (url.pathname === "/sign-out") return renderSignOut();
     if (url.pathname === "/consent") return renderConsent(request);
     if (url.pathname === "/select-organization") return renderOrganizationPicker(request);
     if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/.well-known/")) {
