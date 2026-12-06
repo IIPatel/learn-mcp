@@ -279,7 +279,7 @@ Composite tenant keys prevent cross-company references." }] };
 
   const aiBinding = (env as typeof env & { AI?: AiBinding }).AI;
   if (!aiBinding) throw new Error("Workers AI binding is not configured.");
-  registerSemanticTools(server, identity, tenant, connectionString, aiBinding);
+  registerSemanticTools(server, tenant, connectionString, aiBinding);
   return server;
 }
 
