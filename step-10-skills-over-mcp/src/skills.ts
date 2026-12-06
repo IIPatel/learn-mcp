@@ -1,3 +1,4 @@
+// Step 10 Skills extension: one shared workflow and one tenant-scoped playbook.
 import { McpServer } from "@modelcontextprotocol/server";
 import { SkillsExtension, skillEntry } from "@modelcontextprotocol/server/ext/skills";
 import type { SkillSource } from "@modelcontextprotocol/server/ext/skills";
