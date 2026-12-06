@@ -5,8 +5,9 @@
 - MCP endpoint: https://learn-mcp-step-09.ipatel-me.workers.dev/mcp
 - Git branch: `step-09-generative-ui-mcp-apps`
 - Build root: `step-09-generative-ui-mcp-apps`
-- Cloudflare deployment build: `ce9905c4-5278-4e1a-a9dc-53a687dc8709` — **success** (2026-12-06)
-- Deployed Worker version: `7fc89e86-560f-450f-a3ba-297ac72bf2bf`
+- Initial Cloudflare deployment build: `ce9905c4-5278-4e1a-a9dc-53a687dc8709` — success (2026-12-06)
+- Latest Cloudflare deployment build: `772e431b-cc8e-4af2-9d57-4699e47d4a3b` — **success** (2026-12-06)
+- Latest deployed Worker version: `02ec0d12-4336-420d-8d0c-de173fc490fe`
 - Validation: React bundle + static widget checks, TypeScript and **67/67 tests across 9 files** passed.
 - Build deploy command: `npm run deploy`.
 
