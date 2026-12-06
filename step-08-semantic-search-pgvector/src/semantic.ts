@@ -2,7 +2,6 @@ import postgres from "postgres";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { TenantContext } from "./tenant";
-import type { Identity } from "./types";
 
 export interface AiBinding {
   run(model: string, input: { text: string | string[] }): Promise<{ data?: number[][] }>;
@@ -21,7 +20,6 @@ export function vectorLiteral(values: number[]): string {
 
 export function registerSemanticTools(
   server: McpServer,
-  identity: Identity,
   tenant: TenantContext,
   connectionString: string,
   ai: AiBinding,
@@ -39,7 +37,7 @@ export function registerSemanticTools(
 
   async function withTenant<T>(work: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
     return db.begin(async (tx) => {
-      await tx.unsafe("SELECT set_config('app.tenant_id', $1, true)", [identity.organizationId]);
+      await tx.unsafe("SELECT set_config('app.tenant_id', $1, true)", [tenant.orgId]);
       return work(tx);
     }) as unknown as Promise<T>;
   }
@@ -57,7 +55,7 @@ export function registerSemanticTools(
     const cutoff = threshold ?? DEFAULT_THRESHOLD;
     const matches = await withTenant((tx) => tx.unsafe(
       "SELECT p.document_id, d.document_name, p.line, p.content, (1 - (p.embedding <=> $1::vector))::float8 AS similarity FROM policy_passages p JOIN policy_documents d USING (org_id, document_id) WHERE p.org_id = $2 ORDER BY p.embedding <=> $1::vector LIMIT 3",
-      [vector, identity.organizationId],
+      [vector, tenant.orgId],
     )) as unknown as Array<{ document_id: string; document_name: string; line: number; content: string; similarity: number }>;
     const top = matches[0];
     if (!top || Number(top.similarity) < cutoff) {
@@ -79,11 +77,11 @@ export function registerSemanticTools(
     const searches = await withTenant(async (tx) => {
       const lexical = await tx.unsafe(
         "SELECT product_id, product_name, description, 1.0::float8 AS similarity FROM products WHERE org_id=$1 AND (product_id ILIKE '%' || $2 || '%' OR product_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%') ORDER BY CASE WHEN product_id ILIKE $2 THEN 0 WHEN product_name ILIKE $2 THEN 1 ELSE 2 END LIMIT $3",
-        [identity.organizationId, query.trim(), maxResults],
+        [tenant.orgId, query.trim(), maxResults],
       );
       const semantic = queryEmbedding ? await tx.unsafe(
         "SELECT product_id, product_name, description, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3",
-        [vectorLiteral(queryEmbedding), identity.organizationId, maxResults],
+        [vectorLiteral(queryEmbedding), tenant.orgId, maxResults],
       ) : [];
       return { lexical, semantic };
     }) as unknown as {
@@ -113,10 +111,10 @@ export function registerSemanticTools(
     if (passages.length < 1 || passages.length > 50) throw new Error("A policy document must contain between 1 and 50 non-empty rules.");
     const vectors = await embed(passages.map((p) => p.content));
     await withTenant(async (tx) => {
-      await tx.unsafe("INSERT INTO policy_documents (org_id, document_id, document_name, version) VALUES ($1,$2,$3,1) ON CONFLICT (org_id,document_id) DO UPDATE SET document_name=EXCLUDED.document_name, version=policy_documents.version+1, created_at=now()", [identity.organizationId, documentId, documentName]);
-      await tx.unsafe("DELETE FROM policy_passages WHERE org_id=$1 AND document_id=$2", [identity.organizationId, documentId]);
+      await tx.unsafe("INSERT INTO policy_documents (org_id, document_id, document_name, version) VALUES ($1,$2,$3,1) ON CONFLICT (org_id,document_id) DO UPDATE SET document_name=EXCLUDED.document_name, version=policy_documents.version+1, created_at=now()", [tenant.orgId, documentId, documentName]);
+      await tx.unsafe("DELETE FROM policy_passages WHERE org_id=$1 AND document_id=$2", [tenant.orgId, documentId]);
       for (let i = 0; i < passages.length; i++) {
-        await tx.unsafe("INSERT INTO policy_passages (org_id,document_id,line,content,embedding) VALUES ($1,$2,$3,$4,$5::vector)", [identity.organizationId, documentId, passages[i].line, passages[i].content, vectorLiteral(vectors[i])]);
+        await tx.unsafe("INSERT INTO policy_passages (org_id,document_id,line,content,embedding) VALUES ($1,$2,$3,$4,$5::vector)", [tenant.orgId, documentId, passages[i].line, passages[i].content, vectorLiteral(vectors[i])]);
       }
     });
     const payload = { stored: true, documentId, documentName, passageCount: passages.length, dimensions: DIMENSIONS };
