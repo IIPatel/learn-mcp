@@ -20,9 +20,9 @@ Live MCP URL (pending deployment): https://learn-mcp-step-10.ipatel-me.workers.d
 - Deployment is not yet complete. Two Step 10 Hyperdrive configs must be created and their IDs entered in `wrangler.jsonc`; then the Worker must be built, deployed and tested. Worker secrets must remain in Cloudflare, never in Git.
 
 ## Validation still required
-- [ ] Run TypeScript, widget checks and the full unit suite in the Step 10 folder.
-- [ ] Create and bind the two Step 10 Hyperdrive configs.
-- [ ] Provision Step 10 Worker secrets and deploy.
+- [x] Run TypeScript, widget checks and the full unit suite: 70 tests passed across 10 files.
+- [x] Create and bind the two Step 10 Hyperdrive configs.
+- [x] Provision Step 10 Worker secrets and deploy.
 - [ ] Verify OAuth and the live `/mcp` endpoint.
 - [ ] Test `skills/list`, `skills/get` and `resources/read` as users from two companies.
 - [ ] Verify a member cannot call `update_company_playbook`.
