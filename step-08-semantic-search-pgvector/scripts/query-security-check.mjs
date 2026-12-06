@@ -5,6 +5,8 @@ const source = readFileSync(new URL("../src/sales.ts", import.meta.url), "utf8")
 const worker = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
 const step07Matrix = readFileSync(new URL("../test/tenancy/cross-tenant.sql", import.meta.url), "utf8");
 const matrix = readFileSync(new URL("../test/rls-matrix.sql", import.meta.url), "utf8");
+const semantic = readFileSync(new URL("../src/semantic.ts", import.meta.url), "utf8");
+const semanticMigration = readFileSync(new URL("../db/migrations/007_semantic_search.sql", import.meta.url), "utf8");
 
 function validate(sourceText, matrixText) {
   const questionsBlock = sourceText.match(/const questionSql:[\s\S]*?= \{([\s\S]*?)\n\};/);
@@ -80,6 +82,29 @@ assert.throws(
   /runs outside forTenant/,
   "Security regression check did not catch a route moved outside forTenant"
 );
+
+
+// Step 08 semantic tools must derive the tenant only from the verified context.
+assert.match(semantic, /set_config\('app\.tenant_id', \$1, true\)/,
+  "Semantic SQL must set transaction-local tenant context.");
+assert.match(semantic, /\[tenant\.orgId\]/,
+  "Semantic SQL tenant context must come from the verified TenantContext.");
+assert.match(semantic, /WHERE p\.org_id = \$2/,
+  "Policy retrieval must have an explicit tenant predicate.");
+assert.match(semantic, /WHERE org_id=\$1/,
+  "Product lexical retrieval must have an explicit tenant predicate.");
+assert.match(semantic, /WHERE org_id=\$2/,
+  "Product vector retrieval must have an explicit tenant predicate.");
+assert.match(semantic, /if \(tenant\.role !== "admin"\)/,
+  "Policy ingestion must reject non-admin members.");
+assert.match(semantic, /add_policy_document[\s\S]*?withTenant/,
+  "Policy ingestion must write inside the verified tenant transaction.");
+assert.doesNotMatch(semantic, /orgId\s*:\s*z\./,
+  "Semantic tool inputs must not accept a tenant identifier.");
+assert.match(semanticMigration, /FORCE ROW LEVEL SECURITY/,
+  "Semantic tables must force row-level security.");
+assert.match(semanticMigration, /WITH CHECK \(org_id = current_setting/,
+  "Semantic RLS must protect writes with WITH CHECK.");
 
 console.log("PASS: 10 fixed queries, tenant joins, list/summary/write predicates, forTenant boundary, RLS WITH CHECK and fail-closed matrix guards.");
 console.log("PASS: mutation regression rejected a route moved outside forTenant.");
