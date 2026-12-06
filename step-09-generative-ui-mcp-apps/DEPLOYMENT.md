@@ -16,18 +16,18 @@
 - Neon branch: `step-09` (`br-sweet-night-bi955ep4`), cloned from the Step 08 shared branch.
 - Neon application role: `mcp_step09`; RLS is enabled and the role does not have BYPASSRLS.
 - Neon databases: `neondb` and `step09_enterprise`.
-- Hyperdrive configs: pending creation for the two Neon databases. The Wrangler IDs remain placeholders until the connection credentials are approved and sent to Cloudflare.
+- Hyperdrive configs: not yet created. The connection credentials were requested from Neon after explicit user approval, but the Cloudflare connector rejected the credential-bearing API request at its safety layer. The Wrangler IDs remain placeholders; no credentials were transmitted.
 - The Worker has its own Better Auth and migration secret bindings. Secrets are not committed.
 
 The Step 09 role was tested in both databases with tenant context `demo-stockroom`; the sample tenant's 53 orders were visible and cross-tenant query results were zero. The automated suite also passed the tenant isolation and resolution tests.
 
 ## Current deployment state
-The `learn-mcp-step-09` Worker script and Workers Builds configuration exist, but the script currently returns HTTP 503 while Hyperdrive setup is pending. Do not treat the MCP endpoint as live yet.
+The `learn-mcp-step-09` Workers Builds configuration exists, but its deploy command is deliberately a validation-only no-op. The live application has not been deployed and the endpoint must not be treated as live.
 
 ## Build and smoke checks
 - [x] Cloudflare Workers validation build succeeds.
 - [x] TypeScript, static widget checks and 67 automated tests pass.
-- [ ] Two Step 09 Hyperdrive configs created and bound.
+- [ ] Create two Hyperdrive configs in Cloudflare for the Neon branch databases and update the IDs in `wrangler.jsonc`.
 - [ ] Worker deployed; version and logs verified.
 - [ ] `GET /mcp` unauthenticated request returns the expected OAuth protected-resource challenge.
 - [ ] Authenticated MCP tool listing includes the three app-facing tools and app-only callback.
