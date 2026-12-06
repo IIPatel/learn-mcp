@@ -8,7 +8,7 @@ if (created) {
   await writeFile(path, [
     "BETTER_AUTH_SECRET=step09-vitest-only-secret-not-for-deployment-4f2c8b",
     "MIGRATION_SECRET=step09-vitest-only-migration-secret-8a1d6e",
-    "BETTER_AUTH_URL=http://localhost:8787",
+    "BETTER_AUTH_URL=https://learn-mcp-step-09.ipatel-me.workers.dev",
     "",
   ].join("\n"));
 }
