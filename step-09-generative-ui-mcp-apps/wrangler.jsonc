@@ -2,11 +2,11 @@
  "$schema":"node_modules/wrangler/config-schema.json",
  "name":"learn-mcp-step-09",
  "main":"src/index.ts",
- "compatibility_date":"2026-12-06",
+ "compatibility_date":"2026-12-04",
  "workers_dev":true,
  "vars":{"BETTER_AUTH_URL":"https://learn-mcp-step-09.ipatel-me.workers.dev"},
- "d1_databases":[{"binding":"AUTH_DB","database_name":"learn-mcp-step-08-auth","database_id":"0a90a88e-97f6-419f-abfd-3e12d60d0b4c","migrations_dir":"migrations"}],
- "kv_namespaces":[{"binding":"COMPANY_SETTINGS","id":"60b2406298ea45ca9e54834e5d2eaae9"}],
+ "d1_databases":[{"binding":"AUTH_DB","database_name":"learn-mcp-step-09-auth","database_id":"a5a44011-d276-49ba-9278-1a08d7ff49ec","migrations_dir":"migrations"}],
+ "kv_namespaces":[{"binding":"COMPANY_SETTINGS","id":"75e95eb948a340a08581fb17ede3ecb0"}],
  "hyperdrive":[
   {"binding":"HYPERDRIVE_SHARED","id":"26274a379388463380ceda7e6f3f8abf","localConnectionString":"postgresql://mcp_step08:replace-me@localhost:5432/neondb"},
   {"binding":"HYPERDRIVE_ENTERPRISE","id":"cccbf5e48447417985d8f64905281b8a","localConnectionString":"postgresql://mcp_step08:replace-me@localhost:5432/step08_enterprise"}
