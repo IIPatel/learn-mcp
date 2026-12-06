@@ -1,4 +1,10 @@
 # Local-only development values. Never put real credentials in this file.
 BETTER_AUTH_SECRET=replace-with-local-secret
 BETTER_AUTH_URL=http://localhost:8787
-HYPERDRIVE_LOCAL_CONNECTION_STRING=postgresql://mcp_connector:replace-me@localhost:5432/neondb
+MIGRATION_SECRET=replace-with-a-separate-local-migration-secret
+HYPERDRIVE_LOCAL_CONNECTION_STRING=postgresql://mcp_step08:replace-me@localhost:5432/neondb
+# For scripts/embed.ts and scripts/eval-retrieval.ts only; never name this CLOUDFLARE_API_TOKEN.
+CLOUDFLARE_ACCOUNT_ID=replace-with-account-id
+WORKERS_AI_API_TOKEN=replace-with-workers-ai-token
+DATABASE_URL_SHARED=postgresql://mcp_step08:replace-me@localhost:5432/neondb
+DATABASE_URL_ENTERPRISE=postgresql://mcp_step08:replace-me@localhost:5432/step08_enterprise
