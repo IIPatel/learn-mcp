@@ -5,7 +5,7 @@
  "compatibility_date":"2026-12-06",
  "workers_dev":true,
  "vars":{"BETTER_AUTH_URL":"https://learn-mcp-step-09.ipatel-me.workers.dev"},
- "d1_databases":[{"binding":"AUTH_DB","database_name":"learn-mcp-step-09-auth","database_id":"0a90a88e-97f6-419f-abfd-3e12d60d0b4c","migrations_dir":"migrations"}],
+ "d1_databases":[{"binding":"AUTH_DB","database_name":"learn-mcp-step-08-auth","database_id":"0a90a88e-97f6-419f-abfd-3e12d60d0b4c","migrations_dir":"migrations"}],
  "kv_namespaces":[{"binding":"COMPANY_SETTINGS","id":"60b2406298ea45ca9e54834e5d2eaae9"}],
  "hyperdrive":[
   {"binding":"HYPERDRIVE_SHARED","id":"26274a379388463380ceda7e6f3f8abf","localConnectionString":"postgresql://mcp_step08:replace-me@localhost:5432/neondb"},
