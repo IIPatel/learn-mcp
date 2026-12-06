@@ -7,7 +7,7 @@ HYPERDRIVE_LOCAL_CONNECTION_STRING=postgresql://mcp_step10_shared:replace-me@loc
 CLOUDFLARE_ACCOUNT_ID=replace-with-account-id
 WORKERS_AI_API_TOKEN=replace-with-workers-ai-token
 DATABASE_URL_SHARED=postgresql://mcp_step10_shared:replace-me@localhost:5432/neondb
-DATABASE_URL_ENTERPRISE=postgresql://mcp_step10_shared:replace-me@localhost:5432/step09_enterprise
+DATABASE_URL_ENTERPRISE=postgresql://mcp_step10_enterprise:replace-me@localhost:5432/step09_enterprise
 
 # Migration owner URLs are used only by scripts/migrate.ts.
 MIGRATION_DATABASE_URL_SHARED=postgresql://neondb_owner:replace-me@localhost:5432/neondb
