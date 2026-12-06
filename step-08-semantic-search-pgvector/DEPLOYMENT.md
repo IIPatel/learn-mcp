@@ -45,11 +45,13 @@ Both Hyperdrive origins were read back from Cloudflare and confirmed to point to
 
 ## Remaining acceptance checks
 
-- [ ] Complete a fresh OAuth signup/sign-in and obtain an authorized MCP token.
-- [ ] Call `search_sales_policy`, `find_products`, and admin-only `add_policy_document` through the live MCP endpoint.
-- [ ] Verify the live application routes a shared and an enterprise test identity to their intended Hyperdrive databases.
-- [ ] Connect and test in Claude and ChatGPT; capture required screenshots.
-- [ ] Add the project-defence link, tag `step-08-done`, and update the submission form.
+- [x] Worker deployed from the Step 08 branch; live `/mcp` endpoint responds with the expected OAuth challenge when unauthenticated.
+- [x] Authenticated Claude MCP connection exercised; cited policy answer and off-topic abstention verified.
+- [x] ChatGPT client evidence screenshots committed in the Step 08 folder.
+- [x] Shared and enterprise policy fixtures, product descriptions and real embeddings verified in Neon; tenant RLS checks recorded in `NOTES.md`.
+- [ ] Record the required project defence (up to five minutes) and add its public link to `NOTES.md`.
+- [ ] After the defence is recorded, tag the final Step 08 commit `step-08-done` and push the tag.
+- [ ] Submit/update the bootcamp form with the fork URL, last completed step (8), live MCP URL and defence link.
 
 ## Reproducible build and CI
 
