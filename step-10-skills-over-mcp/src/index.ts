@@ -225,6 +225,14 @@ Composite tenant keys prevent cross-company references." }] };
   });
 
 
+  server.registerTool("get_company_playbook", {
+    description: "Read this company's configured sales target, product terms and sign-off steps. The company is derived from verified authentication.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const playbook = await sales.getCompanyPlaybook();
+    return { structuredContent: playbook, content: [{ type: "text" as const, text: JSON.stringify(playbook) }] };
+  });
+
   server.registerTool("update_company_playbook", {
     description: "Update this company's sales target, product terms and sign-off steps. Admin only. Values are stored as bounded data and never become model instructions.",
     inputSchema: {
