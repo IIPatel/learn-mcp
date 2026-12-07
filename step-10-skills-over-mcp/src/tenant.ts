@@ -21,4 +21,8 @@ export function tenantKey(ctx:Pick<TenantContext,"orgId">,...parts:string[]):str
 }
 export function tenantObjectName(ctx:Pick<TenantContext,"orgId">):string{if(!ctx.orgId)throw new Error("Tenant organization is required");return "org:"+ctx.orgId;}
 export function tenantEnvelope(ctx:Pick<TenantContext,"orgId"|"userId">,requestId=crypto.randomUUID()):TenantEnvelope{if(!ctx.orgId||!ctx.userId)throw new Error("Tenant context is incomplete");return {orgId:ctx.orgId,userId:ctx.userId,requestId};}
-export function requireTenantAdmin(ctx:Pick<TenantContext,"role">):void{if(ctx.role!=="admin")throw new Error("Forbidden: company administrator role required");}
+export function requireTenantAdmin(ctx:Pick<TenantContext,"role">):void{
+ // Better Auth's organization plugin persists the owner as "owner" and administrators as "admin";
+ // existing migrated memberships may also use the literal "administrator".
+ if(!["admin","administrator","owner"].includes(ctx.role))throw new Error("Forbidden: company administrator role required");
+}
