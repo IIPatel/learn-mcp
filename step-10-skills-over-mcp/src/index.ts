@@ -367,6 +367,17 @@ async function ensureAuthSchema(): Promise<void> {
 export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+
+    // RFC 8414 requires path-insertion discovery for issuers with a path:
+    // https://host/.well-known/oauth-authorization-server/api/auth
+    // Better Auth serves the same document under its configured basePath.
+    // Alias the standards-based discovery URL to Better Auth's route.
+    if (url.pathname === "/.well-known/oauth-authorization-server/api/auth") {
+      const authMetadataUrl = new URL(request.url);
+      authMetadataUrl.pathname = "/api/auth/.well-known/oauth-authorization-server";
+      request = new Request(authMetadataUrl, request);
+    }
+
     if (url.pathname !== "/__internal/migrate") await ensureAuthSchema();
     if (url.pathname === "/__internal/cimd-diagnostic") {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
