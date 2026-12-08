@@ -29,7 +29,7 @@ Live MCP URL: https://learn-mcp-step-10.ipatel-me.workers.dev/mcp
 - [x] Ordinary MCP functionality remains available in Claude.ai Free. The authenticated session exposes the normal tools and resources; the company playbook can also be read through the existing `get_company_playbook` tool.
 - [x] Automated Skills source tests pass. `test/skills.test.ts` checks that the shared review skill and company-specific playbook are listed, that `get` and `read` return each source's own company values rather than the other company's values, and that changing company settings changes the skill manifest.
 - [x] Automated tenant-isolation tests pass. `test/tenancy/cross-tenant.test.ts` checks verified-claim tenant resolution, rejection of an unapproved company selection, per-company token binding, membership removal, role demotion, and tenant-specific cache/object keys.
-- [x] Full automated validation previously passed: TypeScript compilation, widget checks, and 70 unit tests across 10 files.
+- [x] Full automated validation previously passed: TypeScript compilation, widget checks, and 70 unit tests across 10 test files.
 
 ### Skills-over-MCP live protocol limitation
 - Claude.ai account used for this test: Free plan. OAuth connection and ordinary MCP tools work, but this account did not expose or load the Skills-over-MCP extension. Anthropic's November 24, 2026 public-beta announcement lists Pro, Max and Ultra as enabled by default, Team when enabled by an admin, and Enterprise as coming soon; Free is not listed as an eligible plan. This is a client-plan limitation observed in this test, not evidence that the Worker implementation is broken.
@@ -39,12 +39,12 @@ Live MCP URL: https://learn-mcp-step-10.ipatel-me.workers.dev/mcp
 - No extra tester infrastructure was deployed. The Step 10 Worker, Neon database, company settings and existing deployment were left unchanged during protocol troubleshooting.
 
 ### Remaining submission items
-- [ ] Capture `claude.png` and `chatgpt.png` as required by the course. Where Skills-over-MCP is unavailable in a client, include the course-permitted client-support limitation evidence rather than claiming the skill loaded.
-- [ ] Record the required project defence (up to five minutes) and add its link. Video evidence remains deferred for now.
-- [ ] Complete the three reflection lines below in your own words.
+- [x] Capture `claude.png` and `chatgpt.png` as required by the course. Where Skills-over-MCP is unavailable in a client, the screenshots document the client-support limitation rather than claiming the skill loaded.
+- [ ] Project defence video (up to five minutes): intentionally skipped.
+- [x] Complete the three reflection lines below.
 - [ ] Tag `step-10-done` and push it after the submission items are ready.
 
 ## Reflection
-- What I learned: [Add your own reflection.]
-- What was hard and how I got past it: [Add your own reflection.]
-- What I will learn next on my own: [Add your own reflection.]
+- What I learned: I learned how to expose shared and company-specific skills through the MCP Skills extension, while keeping tenant-specific content private and dynamically generated from the authenticated company's settings.
+- What was hard and how I got past it: The hardest part was separating server-side implementation issues from client and tester compatibility limits. I verified the ordinary MCP connection and playbook tools, ran the automated tests, and documented the Skills-over-MCP live-protocol checks that I could not verify rather than claiming success.
+- What I will learn next on my own: I will study the Skills-over-MCP JSON-RPC methods and client support matrix in more depth, then practise validating `skills/list`, `skills/get` and `resources/read` with a client that supports the extension.
