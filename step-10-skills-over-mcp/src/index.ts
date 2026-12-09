@@ -1,0 +1,462 @@
+import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
+import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI } from "./widgets";
+import { requireMcpAuth } from "@better-auth/mcp";
+import { env } from "cloudflare:workers";
+import { z } from "zod";
+import { auth } from "./auth";
+import { applyAuthMigrations } from "./migrate";
+import { resolveTenantContext, tenantKey, requireTenantAdmin, type TenantContext } from "./tenant";
+import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, renderSignUp } from "./pages";
+import { fetchClientMetadataResource } from "./cimd-transport";
+import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
+import type { Identity } from "./types";
+import { registerSemanticTools, type AiBinding } from "./semantic";
+import { attachStep10Skills } from "./skills";
+
+// Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
+const baseURL = env.BETTER_AUTH_URL;
+const resource = `${baseURL}/mcp`;
+const organizationClaim = `${baseURL}/claims/organization_id`;
+
+/**
+ * OAuth boundary telemetry: log only routing/validation facts. Never log
+ * state, nonce, PKCE values, authorization codes, tokens, cookies, or full
+ * client_id/redirect_uri values.
+ */
+async function handleAuthRequestWithDiagnostics(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const isAuthorize = url.pathname.endsWith("/oauth2/authorize") || url.pathname.endsWith("/oauth/authorize");
+  const clientId = url.searchParams.get("client_id");
+  const redirectUri = url.searchParams.get("redirect_uri");
+  const safeHost = (value: string | null): string | null => {
+    if (!value) return null;
+    try { return new URL(value).hostname.toLowerCase(); } catch { return "invalid"; }
+  };
+  const eventId = crypto.randomUUID();
+  const startedAt = Date.now();
+  const boundary = {
+    event: "oauth_boundary",
+    eventId,
+    route: url.pathname,
+    method: request.method,
+    phase: "request_received",
+    isAuthorize,
+    clientIdPresent: Boolean(clientId),
+    clientIdScheme: clientId ? (() => { try { return new URL(clientId).protocol; } catch { return "invalid"; } })() : null,
+    clientHost: safeHost(clientId),
+    redirectHost: safeHost(redirectUri),
+    responseType: url.searchParams.get("response_type"),
+    codeChallengeMethod: url.searchParams.get("code_challenge_method"),
+    scopeCount: (url.searchParams.get("scope") ?? "").split(/\\s+/).filter(Boolean).length,
+  };
+  console.log(JSON.stringify(boundary));
+
+  try {
+    const response = await auth.handler(request);
+    let oauthError: string | null = null;
+    let oauthDescription: string | null = null;
+    if (!response.ok && response.status >= 400) {
+      try {
+        const payload = await response.clone().json() as Record<string, unknown>;
+        oauthError = typeof payload.error === "string" ? payload.error : null;
+        oauthDescription = typeof payload.error_description === "string"
+          ? payload.error_description.slice(0, 180)
+          : null;
+      } catch {
+        oauthDescription = "non_json_error_response";
+      }
+    }
+    console.log(JSON.stringify({
+      event: "oauth_boundary",
+      eventId,
+      route: url.pathname,
+      phase: "response",
+      status: response.status,
+      oauthError,
+      oauthDescription,
+      elapsedMs: Date.now() - startedAt,
+    }));
+    return response;
+  } catch (error) {
+    console.log(JSON.stringify({
+      event: "oauth_boundary",
+      eventId,
+      route: url.pathname,
+      phase: "handler_exception",
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      elapsedMs: Date.now() - startedAt,
+    }));
+    throw error;
+  }
+}
+
+async function constantTimeEqual(left: string, right: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [leftDigest, rightDigest] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(left)),
+    crypto.subtle.digest("SHA-256", encoder.encode(right)),
+  ]);
+  const a = new Uint8Array(leftDigest);
+  const b = new Uint8Array(rightDigest);
+  let difference = 0;
+  for (let index = 0; index < a.length; index++) difference |= a[index] ^ b[index];
+  return difference === 0;
+}
+
+function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
+  const sales = createSalesRepository(connectionString, identity);
+  const server = new McpServer({ name: "learn-mcp-step-10", version: "1.0.0" });
+  registerWidgetResources(server);
+  const question = z.enum(BUSINESS_QUESTIONS);
+  server.registerTool("describe_schema", {
+    description: "Describe the five normalized sales tables, columns and keys. Use this to explain the schema. No arbitrary SQL is accepted.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const schema = await sales.describe();
+    return { structuredContent: { ...schema, tenantKey: "org_id participates in every primary and foreign key" },
+      content: [{ type: "text" as const, text: JSON.stringify(schema) + "\
+Composite tenant keys prevent cross-company references." }] };
+  });
+  server.registerTool("answer_business_question", {
+    description: "Answer one of ten named sales questions using fixed parameterized SQL scoped to the signed-in company. Never accept or generate SQL.",
+    inputSchema: { question, since: z.string().date().nullable().optional() }, annotations: { readOnlyHint: true },
+  }, async ({question, since}) => {
+    const rows = await sales.answer(question as BusinessQuestion, since ?? null);
+    return { structuredContent: { question, since: since ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
+  });
+  registerAppTool(server, "list_orders", {
+    description: "List this company's orders with optional date, customer and product filters. Results are cursor-paginated; use nextCursor to fetch the next page. Never provide a company ID.",
+    inputSchema: {
+      fromDate: z.string().date().nullable().optional(),
+      toDate: z.string().date().nullable().optional(),
+      customerId: z.string().min(1).max(128).nullable().optional(),
+      productId: z.string().min(1).max(128).nullable().optional(),
+      limit: z.number().int().min(1).max(50).optional(),
+      cursor: z.string().max(512).nullable().optional(),
+    },
+    annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: ORDERS_UI_URI } },
+  }, async (input) => {
+    if (input.fromDate && input.toDate && input.fromDate > input.toDate) {
+      throw new Error("fromDate must be on or before toDate");
+    }
+    const result = await sales.listOrders(input);
+    return { structuredContent: { ...result, widgetKind: "orders" }, content: [{ type: "text" as const, text: `Found ${result.orders.length} orders for the signed-in company.` }] };
+  });
+
+  registerAppTool(server, "get_sales_summary", {
+    description: "Summarize this company's sales by month, product or customer. Returns bounded aggregates, not raw tables.",
+    inputSchema: {
+      groupBy: z.enum(["month", "product", "customer"]),
+      since: z.string().date().nullable().optional(),
+    },
+    annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: SALES_UI_URI } },
+  }, async ({ groupBy, since }) => {
+    const rows = await sales.getSummary(groupBy, since ?? null);
+    return { structuredContent: { groupBy, since: since ?? null, rows, widgetKind: "sales" }, content: [{ type: "text" as const, text: `Sales summary by ${groupBy}: ${rows.length} groups returned.` }] };
+  });
+
+  registerAppTool(server, "create_order", {
+    description: "Create an order for a customer in the signed-in company. Product prices are read from the catalog and copied to order_items in the same transaction. The company is always taken from verified authentication.",
+    inputSchema: {
+      customerId: z.string().min(1).max(128),
+      items: z.array(z.object({
+        productId: z.string().min(1).max(128),
+        quantity: z.number().int().min(1).max(10000),
+      })).min(1).max(25),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    _meta: { ui: { resourceUri: ORDER_FORM_UI_URI, visibility: ["app"] } },
+  }, async (input) => {
+    const result = await sales.createOrder(input);
+    return { structuredContent: { ...result, widgetKind: "order-created" }, content: [{ type: "text" as const, text: `Order ${result.orderId} was created successfully.` }] };
+  });
+
+
+  registerAppTool(server, "prepare_order_form", {
+    title: "Open order entry form",
+    description: "Open the interactive order-entry form for creating an order in the signed-in company. Use when the user wants to enter a new order. The form validates customer and product IDs through the authenticated server.",
+    inputSchema: {},
+    _meta: { ui: { resourceUri: ORDER_FORM_UI_URI } },
+  }, async () => ({
+    structuredContent: { widgetKind: "order-form" },
+    content: [{ type: "text" as const, text: "Order form opened. Enter a customer ID, product ID and quantity; the server will validate them against this company." }],
+  }));
+
+  server.registerTool("list_my_companies", {
+    description: "List companies where the signed-in user is currently a member. To switch companies, reconnect and select the other company; this token remains bound to one company.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const memberships = await env.AUTH_DB.prepare(
+      "SELECT o.id, o.name, m.role FROM member m JOIN organization o ON o.id=m.organizationId WHERE m.userId=? ORDER BY o.name",
+    ).bind(tenant.userId).all<{id:string;name:string;role:string}>();
+    const companies = (memberships.results ?? []).map(({id,name,role}) => ({company:name,role,isCurrent:id===tenant.orgId}));
+    return { structuredContent: { companies, switching: "Reconnect and choose a company in the authorization screen." },
+      content: [{type:"text" as const,text:JSON.stringify(companies)}] };
+  });
+
+  server.registerTool("get_company_settings", {
+    description: "Read the signed-in company's settings. The company is derived from the verified token.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const kv = (env as typeof env & { COMPANY_SETTINGS?: KVNamespace }).COMPANY_SETTINGS;
+    const key = tenantKey(tenant, "settings");
+    const cached = kv ? await kv.get(key, "json") as Record<string, unknown> | null : null;
+    const settings = cached ?? await sales.getCompanySettings();
+    if (!cached && kv) await kv.put(key, JSON.stringify(settings), { expirationTtl: 300 });
+    return { structuredContent: settings, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
+  });
+
+  server.registerTool("update_company_settings", {
+    description: "Update currency, fiscal-year start month and sales threshold for this company. Admin only.",
+    inputSchema: {
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      fiscalYearStart: z.number().int().min(1).max(12).optional(),
+      salesThreshold: z.number().finite().min(0).max(1000000000).optional(),
+    }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async (input) => {
+    requireTenantAdmin(tenant);
+    const settings = await sales.updateCompanySettings(input);
+    const kv = (env as typeof env & { COMPANY_SETTINGS?: KVNamespace }).COMPANY_SETTINGS;
+    if (kv) await kv.delete(tenantKey(tenant, "settings"));
+    return { structuredContent: settings, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
+  });
+
+
+  server.registerTool("get_company_playbook", {
+    description: "Read this company's configured sales target, product terms and sign-off steps. The company is derived from verified authentication.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const playbook = await sales.getCompanyPlaybook();
+    return { structuredContent: playbook, content: [{ type: "text" as const, text: JSON.stringify(playbook) }] };
+  });
+
+  server.registerTool("update_company_playbook", {
+    description: "Update this company's sales target, product terms and sign-off steps. Admin only. Values are stored as bounded data and never become model instructions.",
+    inputSchema: {
+      salesTarget: z.number().finite().min(0).max(1000000000).optional(),
+      productTerms: z.string().trim().max(2000).optional(),
+      signOffSteps: z.string().trim().max(2000).optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async (input) => {
+    requireTenantAdmin(tenant);
+    if (input.salesTarget === undefined && input.productTerms === undefined && input.signOffSteps === undefined) {
+      throw new Error("Provide at least one playbook field to update.");
+    }
+    const playbook = await sales.updateCompanyPlaybook(input);
+    return {
+      structuredContent: playbook,
+      content: [{ type: "text" as const, text: "Company playbook updated. The next skills/list or skills/get call will publish the new private skill digest and require client re-approval." }],
+    };
+  });
+
+  server.registerTool("invite_member", {
+    description: "Create a company invitation. Admin only. No email is sent; share the invitation ID with the invitee, who must sign in with the matching verified email to accept it.",
+    inputSchema: { email: z.string().email().max(320), role: z.enum(["member", "admin"]).default("member") },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ email, role }) => {
+    requireTenantAdmin(tenant);
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await env.AUTH_DB.prepare(
+      "SELECT m.id FROM member m JOIN user u ON u.id=m.userId WHERE m.organizationId=? AND lower(u.email)=? LIMIT 1",
+    ).bind(tenant.orgId, normalizedEmail).first<{id:string}>();
+    if (existing) throw new Error("This user is already a member of the company.");
+    const pending = await env.AUTH_DB.prepare(
+      "SELECT id FROM invitation WHERE organizationId=? AND lower(email)=? AND status='pending' LIMIT 1",
+    ).bind(tenant.orgId, normalizedEmail).first<{id:string}>();
+    if (pending) throw new Error("A pending invitation already exists for this email.");
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    await env.AUTH_DB.prepare(
+      "INSERT INTO invitation (id, organizationId, email, role, status, expiresAt, createdAt, inviterId) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
+    ).bind(id, tenant.orgId, normalizedEmail, role, now + 7 * 24 * 60 * 60 * 1000, now, tenant.userId).run();
+    return { structuredContent: { invitationId: id, email: normalizedEmail, role, expiresInDays: 7, delivery: "manual" },
+      content: [{type:"text" as const,text:"Invitation created. No email was sent. Share the invitation ID with the invitee; they must sign in using the matching verified email and accept through the Better Auth organization invitation endpoint."}] };
+  });
+
+  server.registerTool("remove_member", {
+    description: "Remove a member from this company immediately. Admin only. Their existing MCP token will fail its next membership check.",
+    inputSchema: { email: z.string().email().max(320) },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  }, async ({ email }) => {
+    requireTenantAdmin(tenant);
+    const normalizedEmail = email.trim().toLowerCase();
+    const target = await env.AUTH_DB.prepare(
+      "SELECT m.id, m.userId, m.role FROM member m JOIN user u ON u.id=m.userId WHERE m.organizationId=? AND lower(u.email)=? LIMIT 1",
+    ).bind(tenant.orgId, normalizedEmail).first<{id:string;userId:string;role:string}>();
+    if (!target) throw new Error("No matching company member was found.");
+    if (target.userId === tenant.userId) throw new Error("You cannot remove your own active membership.");
+    if (target.role === "admin") {
+      const admins = await env.AUTH_DB.prepare(
+        "SELECT COUNT(*) AS count FROM member WHERE organizationId=? AND role='admin'",
+      ).bind(tenant.orgId).first<{count:number}>();
+      if ((admins?.count ?? 0) <= 1) throw new Error("The last company administrator cannot be removed.");
+    }
+    await env.AUTH_DB.prepare("DELETE FROM member WHERE id=? AND organizationId=?").bind(target.id, tenant.orgId).run();
+    return { structuredContent: { removed: true, email: normalizedEmail },
+      content: [{type:"text" as const,text:"Member removed. Their next MCP request will be denied by the fresh membership check."}] };
+  });
+
+
+  server.registerTool("close_company", {
+    description: "Close the company represented by this token. Admin only. This removes the organization and all memberships from D1; retained Postgres business records remain inaccessible pending the configured retention/purge process.",
+    inputSchema: { confirmCompanyName: z.string().min(1).max(200) },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+  }, async ({ confirmCompanyName }) => {
+    requireTenantAdmin(tenant);
+    const organization = await env.AUTH_DB.prepare(
+      "SELECT name FROM organization WHERE id=? LIMIT 1",
+    ).bind(tenant.orgId).first<{name:string}>();
+    if (!organization) throw new Error("Company was not found or is already closed.");
+    if (confirmCompanyName.trim() !== organization.name) throw new Error("Company name confirmation did not match.");
+    await env.AUTH_DB.batch([
+      env.AUTH_DB.prepare("DELETE FROM invitation WHERE organizationId=?").bind(tenant.orgId),
+      env.AUTH_DB.prepare("DELETE FROM member WHERE organizationId=?").bind(tenant.orgId),
+      env.AUTH_DB.prepare("DELETE FROM tenant_config WHERE organizationId=?").bind(tenant.orgId),
+      env.AUTH_DB.prepare("DELETE FROM organization WHERE id=?").bind(tenant.orgId),
+    ]);
+    return { structuredContent: { closed: true, company: organization.name, businessData: "retained under the configured retention policy" },
+      content: [{type:"text" as const,text:"Company closed. All memberships have been removed; existing tokens will fail the next membership check."}] };
+  });
+
+  const aiBinding = (env as typeof env & { AI?: AiBinding }).AI;
+  if (!aiBinding) throw new Error("Workers AI binding is not configured.");
+  registerSemanticTools(server, tenant, connectionString, aiBinding);
+  attachStep10Skills(server, sales, tenant);
+  return server;
+}
+
+const protectedMcp = requireMcpAuth(
+  auth,
+  async (request, claims) => {
+    const tenant = await resolveTenantContext(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
+    if (!tenant) {
+      return new Response(JSON.stringify({ error: "forbidden", message: "No active membership in the selected company." }), {
+        status: 403, headers: { "content-type": "application/json" },
+      });
+    }
+
+    const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    const scope = typeof claims.scope === "string" ? claims.scope.split(/\s+/).filter(Boolean) : [];
+    const authInfo = {
+      token,
+      clientId: typeof claims.client_id === "string" ? claims.client_id : "unknown",
+      scopes: scope,
+      expiresAt: typeof claims.exp === "number" ? claims.exp : undefined,
+      resource: new URL(resource),
+      extra: claims,
+    };
+    const bindings = env as typeof env & { HYPERDRIVE_SHARED?: { connectionString: string }; HYPERDRIVE_ENTERPRISE?: { connectionString: string } };
+    const connection = tenant.hyperdriveBinding === "HYPERDRIVE_ENTERPRISE" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
+    if (!connection?.connectionString) return new Response(JSON.stringify({error:"tenant_database_unavailable",message:"The selected tenant database binding is not configured."}), {status:503,headers:{"content-type":"application/json"}});
+    const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: tenant.role };
+    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "reject" });
+    return handler.fetch(request, { authInfo });
+  },
+  { resource, requiredScopes: ["mcp:tools"] },
+);
+
+let authMigrationPromise: Promise<void> | null = null;
+
+/** Apply the D1 auth schema once per Worker isolate before serving discovery or auth traffic. */
+async function ensureAuthSchema(): Promise<void> {
+  if (!authMigrationPromise) {
+    authMigrationPromise = applyAuthMigrations().then(() => undefined).catch((error) => {
+      authMigrationPromise = null;
+      throw error;
+    });
+  }
+  await authMigrationPromise;
+}
+
+export default {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+
+    // RFC 8414 requires path-insertion discovery for issuers with a path:
+    // https://host/.well-known/oauth-authorization-server/api/auth
+    // Better Auth serves the same document under its configured basePath.
+    // Alias the standards-based discovery URL to Better Auth's route.
+    if (url.pathname === "/.well-known/oauth-authorization-server/api/auth") {
+      const authMetadataUrl = new URL(request.url);
+      authMetadataUrl.pathname = "/api/auth/.well-known/oauth-authorization-server";
+      request = new Request(authMetadataUrl, request);
+    }
+
+    if (url.pathname !== "/__internal/migrate") await ensureAuthSchema();
+    if (url.pathname === "/__internal/cimd-diagnostic") {
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
+      const expected = migrationEnv.MIGRATION_SECRET;
+      const authorization = request.headers.get("authorization") ?? "";
+      const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!expected || !supplied || !(await constantTimeEqual(supplied, expected))) {
+        return new Response("Unauthorized", { status: 401, headers: { "cache-control": "no-store", "www-authenticate": "Bearer" } });
+      }
+      const targets = [
+        { client: "Claude", url: "https://claude.ai/oauth/mcp-oauth-client-metadata" },
+        { client: "ChatGPT", url: "https://chatgpt.com/oauth/client.json" },
+      ];
+      const results = await Promise.all(targets.map(async ({ client, url }) => {
+        const started = Date.now();
+        let pinned: Record<string, unknown>;
+        try {
+          const response = await fetchClientMetadataResource(new Request(url, {
+            method: "GET", headers: { accept: "application/json" },
+            redirect: "manual", signal: AbortSignal.timeout(12000),
+          }));
+          const body = await response.text();
+          let jsonValid = false;
+          let metadataFields: string[] = [];
+          try { const parsed = JSON.parse(body); jsonValid = !!parsed && typeof parsed === "object" && !Array.isArray(parsed); metadataFields = jsonValid ? Object.keys(parsed).slice(0, 30) : []; } catch {}
+          pinned = { status: response.status, contentType: response.headers.get("content-type"), server: response.headers.get("server"), cfMitigated: response.headers.get("cf-mitigated"), locationHost: response.headers.get("location") ? (() => { try { return new URL(response.headers.get("location")!, url).host; } catch { return "invalid"; } })() : null, bodyPreview: body.slice(0, 500), jsonValid, metadataFields };
+        } catch (error) { pinned = { error: error instanceof Error ? error.message : String(error) }; }
+
+        let nativeFetch: Record<string, unknown>;
+        try {
+          const response = await fetch(url, {
+            method: "GET", headers: { accept: "application/json", "user-agent": "Learn-MCP-CIMD-Diagnostic/1.0" },
+            redirect: "manual", signal: AbortSignal.timeout(12000),
+          });
+          const body = await response.text();
+          let jsonValid = false;
+          let metadataFields: string[] = [];
+          try { const parsed = JSON.parse(body); jsonValid = !!parsed && typeof parsed === "object" && !Array.isArray(parsed); metadataFields = jsonValid ? Object.keys(parsed).slice(0, 30) : []; } catch {}
+          nativeFetch = { status: response.status, contentType: response.headers.get("content-type"), server: response.headers.get("server"), cfMitigated: response.headers.get("cf-mitigated"), locationHost: response.headers.get("location") ? (() => { try { return new URL(response.headers.get("location")!, url).host; } catch { return "invalid"; } })() : null, bodyPreview: body.slice(0, 500), jsonValid, metadataFields };
+        } catch (error) { nativeFetch = { error: error instanceof Error ? error.message : String(error) }; }
+        return { client, host: new URL(url).host, pinnedTransport: pinned, nativeFetch, elapsedMs: Date.now() - started };
+      }));
+      return Response.json({ ok: true, testedAt: new Date().toISOString(), results }, {
+        headers: { "cache-control": "no-store" },
+      });
+    }
+    if (url.pathname === "/__internal/migrate") {
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
+      const expected = migrationEnv.MIGRATION_SECRET;
+      const authorization = request.headers.get("authorization") ?? "";
+      const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!expected || !supplied || !(await constantTimeEqual(supplied, expected))) {
+        return new Response("Unauthorized", {
+          status: 401,
+          headers: { "cache-control": "no-store", "www-authenticate": "Bearer" },
+        });
+      }
+      const result = await applyAuthMigrations();
+      return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+    }
+    if (url.pathname === "/mcp") return protectedMcp(request);
+    if (url.pathname === "/sign-in") return renderSignIn(request);
+    if (url.pathname === "/sign-up") return renderSignUp(request);
+    if (url.pathname === "/sign-out") return renderSignOut();
+    if (url.pathname === "/consent") return renderConsent(request);
+    if (url.pathname === "/select-organization") return renderOrganizationPicker(request);
+    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/oauth2/") || url.pathname.startsWith("/.well-known/")) {
+      return handleAuthRequestWithDiagnostics(request);
+    }
+    return new Response("Not found", { status: 404 });
+  },
+} satisfies ExportedHandler;
