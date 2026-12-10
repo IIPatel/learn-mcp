@@ -6,7 +6,7 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
-import { resolveTenantContext, tenantKey, requireTenantAdmin, type TenantContext } from "./tenant";
+import { resolveTenantContext, tenantKey, tenantObjectName, requireTenantAdmin, type TenantContext } from "./tenant";
 import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, renderSignUp } from "./pages";
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
