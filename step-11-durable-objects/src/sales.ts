@@ -186,7 +186,7 @@ export function createSalesRepository(connectionString: string, identity: Identi
             const existingLines = await tx`SELECT product_id AS "productId", quantity, unit_price::text AS "unitPrice" FROM order_items WHERE org_id=${identity.organizationId} AND order_id=${orderId} ORDER BY line_no`;
             const same = existingLines.length === input.items.length && existingLines.every((line, index) => String((line as {productId:string}).productId) === input.items[index].productId && Number((line as {quantity:number}).quantity) === input.items[index].quantity);
             if (!same) throw new Error("Idempotency conflict: draft ID was submitted with different items.");
-            return { orderId, customerId: input.customerId, items: existingLines as Array<{productId:string;quantity:number;unitPrice:string}>, status: "created" as const };
+            return { orderId, customerId: input.customerId, items: existingLines.map((line) => { const row = line as unknown as {productId:unknown;quantity:unknown;unitPrice:unknown}; return { productId: String(row.productId), quantity: Number(row.quantity), unitPrice: String(row.unitPrice) }; }), status: "created" as const };
           }
         }
         await tx`INSERT INTO orders (org_id,order_id,customer_id,order_date) VALUES (${identity.organizationId},${orderId},${input.customerId},CURRENT_DATE)`;
