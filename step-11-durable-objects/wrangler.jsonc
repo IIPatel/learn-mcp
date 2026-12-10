@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "learn-mcp-step-11",
-  "main": "src/index.ts",
+  "main": "src/bootstrap.ts",
   "compatibility_date": "2026-12-04",
   "workers_dev": true,
   "vars": {
@@ -36,6 +36,5 @@
     }
   ],
   "ai": { "binding": "AI" },
-  "secrets": { "required": ["BETTER_AUTH_SECRET", "MIGRATION_SECRET"] },
   "alias": { "zod/v4": "zod" }
 }
