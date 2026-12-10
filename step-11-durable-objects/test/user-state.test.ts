@@ -12,7 +12,7 @@ describe("UserState Durable Object", () => {
     const second = await object.addToDraft("customer-1","product-1",3);
     expect(second.draftId).toBe(first.draftId);
     expect(second.items).toEqual([{productId:"product-1",quantity:5}]);
-    expect(object.viewDraft()?.items[0].quantity).toBe(5);
+    expect((await object.viewDraft())?.items[0].quantity).toBe(5);
   });
   it("rejects changing the customer within an active draft", async () => {
     const object = env.USER_STATE.getByName("test:customer:" + crypto.randomUUID());
@@ -36,6 +36,6 @@ describe("UserState Durable Object", () => {
     const object = env.USER_STATE.getByName("test:clear:" + crypto.randomUUID());
     await object.addToDraft("customer-1","product-1",1);
     expect(await object.clearDraft()).toEqual({cleared:true});
-    expect(object.viewDraft()).toBeNull();
+    expect(await object.viewDraft()).toBeNull();
   });
 });
