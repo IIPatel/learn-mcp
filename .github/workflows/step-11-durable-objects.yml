@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --legacy-peer-deps --no-audit --no-fund
-      - run: npm run typecheck
+      - run: npm run typecheck:bootstrap
       - name: Verify deployment credential
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
