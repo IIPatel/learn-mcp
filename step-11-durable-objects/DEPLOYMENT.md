@@ -10,3 +10,5 @@ The Step 11 Worker has its own D1 authentication database and KV namespace. The 
 Required Worker secrets: `BETTER_AUTH_SECRET` and `MIGRATION_SECRET`. They must be set on the Step 11 Worker, not committed to this repository.
 
 The GitHub Actions workflow validates the UI bundle, TypeScript, Vitest suite and deploys the Worker. It requires the repository Actions secret `CLOUDFLARE_API_TOKEN`.
+
+The order submission uses the draft UUID as the Neon order ID, so a retry after a successful database write but before draft cleanup resolves to the same order rather than creating a duplicate.
