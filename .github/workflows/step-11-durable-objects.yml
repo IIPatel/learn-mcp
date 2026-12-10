@@ -1,0 +1,37 @@
+name: Step 11 — Durable Objects
+
+on:
+  push:
+    branches: ["step-11-durable-objects"]
+    paths:
+      - "step-11-durable-objects/**"
+      - ".github/workflows/step-11-durable-objects.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-11-durable-objects
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: b765580c3e9f4cf2487fd2f79ad1217e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --legacy-peer-deps --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Verify deployment credential
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN Actions secret is not configured."
+            exit 1
+          fi
+      - run: npx wrangler deploy
