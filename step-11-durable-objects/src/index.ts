@@ -13,6 +13,8 @@ import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from
 import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
+import { UserState } from "./user-state";
+export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
 const baseURL = env.BETTER_AUTH_URL;
@@ -105,6 +107,8 @@ async function constantTimeEqual(left: string, right: string): Promise<boolean> 
 }
 
 function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
+  const userState = env.USER_STATE.getByName(tenantObjectName(tenant));
+  const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
   const server = new McpServer({ name: "learn-mcp-step-10", version: "1.0.0" });
   registerWidgetResources(server);
@@ -170,11 +174,50 @@ Composite tenant keys prevent cross-company references." }] };
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     _meta: { ui: { resourceUri: ORDER_FORM_UI_URI, visibility: ["app"] } },
   }, async (input) => {
+    await enforceWriteLimit();
     const result = await sales.createOrder(input);
     return { structuredContent: { ...result, widgetKind: "order-created" }, content: [{ type: "text" as const, text: `Order ${result.orderId} was created successfully.` }] };
   });
 
 
+  server.registerTool("add_to_draft", {
+    title: "Add item to draft order",
+    description: "Add a product and quantity to your private draft order. Drafts persist across MCP calls and are isolated by verified company and user identity.",
+    inputSchema: { customerId: z.string().min(1).max(128), productId: z.string().min(1).max(128), quantity: z.number().int().min(1).max(10000) },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ customerId, productId, quantity }) => {
+    const draft = await userState.addToDraft(customerId, productId, quantity);
+    return { structuredContent: { ...draft, itemCount: draft.items.length }, content: [{ type: "text" as const, text: "Added " + quantity + " × " + productId + " to your draft for customer " + customerId + "." }] };
+  });
+
+  server.registerTool("view_draft", {
+    title: "View draft order",
+    description: "View your current private draft order.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    const draft = userState.viewDraft();
+    return { structuredContent: { draft, empty: !draft }, content: [{ type: "text" as const, text: draft ? JSON.stringify(draft) : "Your draft order is empty." }] };
+  });
+
+  server.registerTool("clear_draft", {
+    title: "Clear draft order",
+    description: "Discard your current draft order. This does not affect submitted orders.",
+    inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  }, async () => {
+    const result = await userState.clearDraft();
+    return { structuredContent: result, content: [{ type: "text" as const, text: result.cleared ? "Draft order cleared." : "There was no draft to clear." }] };
+  });
+
+  server.registerTool("submit_draft", {
+    title: "Submit draft order",
+    description: "Submit your current draft to Neon. Retrying after a transient failure will not create a duplicate order.",
+    inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async () => {
+    const draft = await userState.prepareSubmit();
+    const result = await sales.createOrder({ customerId: draft.customerId, items: draft.items, orderId: draft.draftId });
+    await userState.finishSubmit(draft.draftId);
+    return { structuredContent: { ...result, draftCleared: true, widgetKind: "order-created" }, content: [{ type: "text" as const, text: "Draft submitted as order " + result.orderId + "; the draft was cleared." }] };
+  });
   registerAppTool(server, "prepare_order_form", {
     title: "Open order entry form",
     description: "Open the interactive order-entry form for creating an order in the signed-in company. Use when the user wants to enter a new order. The form validates customer and product IDs through the authenticated server.",
@@ -217,6 +260,7 @@ Composite tenant keys prevent cross-company references." }] };
       salesThreshold: z.number().finite().min(0).max(1000000000).optional(),
     }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, async (input) => {
+    await enforceWriteLimit();
     requireTenantAdmin(tenant);
     const settings = await sales.updateCompanySettings(input);
     const kv = (env as typeof env & { COMPANY_SETTINGS?: KVNamespace }).COMPANY_SETTINGS;
@@ -242,6 +286,7 @@ Composite tenant keys prevent cross-company references." }] };
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, async (input) => {
+    await enforceWriteLimit();
     requireTenantAdmin(tenant);
     if (input.salesTarget === undefined && input.productTerms === undefined && input.signOffSteps === undefined) {
       throw new Error("Provide at least one playbook field to update.");
@@ -258,6 +303,7 @@ Composite tenant keys prevent cross-company references." }] };
     inputSchema: { email: z.string().email().max(320), role: z.enum(["member", "admin"]).default("member") },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }, async ({ email, role }) => {
+    await enforceWriteLimit();
     requireTenantAdmin(tenant);
     const normalizedEmail = email.trim().toLowerCase();
     const existing = await env.AUTH_DB.prepare(
@@ -282,6 +328,7 @@ Composite tenant keys prevent cross-company references." }] };
     inputSchema: { email: z.string().email().max(320) },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, async ({ email }) => {
+    await enforceWriteLimit();
     requireTenantAdmin(tenant);
     const normalizedEmail = email.trim().toLowerCase();
     const target = await env.AUTH_DB.prepare(
@@ -306,6 +353,7 @@ Composite tenant keys prevent cross-company references." }] };
     inputSchema: { confirmCompanyName: z.string().min(1).max(200) },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
   }, async ({ confirmCompanyName }) => {
+    await enforceWriteLimit();
     requireTenantAdmin(tenant);
     const organization = await env.AUTH_DB.prepare(
       "SELECT name FROM organization WHERE id=? LIMIT 1",
