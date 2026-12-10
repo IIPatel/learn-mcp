@@ -36,6 +36,6 @@
     }
   ],
   "ai": { "binding": "AI" },
-  "alias": { "zod/v4": "zod" }
+  "alias": { "zod/v4": "zod" },
   "secrets": { "required": ["BETTER_AUTH_SECRET", "MIGRATION_SECRET"] }
 }
