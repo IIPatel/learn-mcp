@@ -1,12 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "learn-mcp-step-10",
+  "name": "learn-mcp-step-11",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-04",
   "workers_dev": true,
   "vars": {
-    "BETTER_AUTH_URL": "https://learn-mcp-step-10.ipatel-me.workers.dev"
+    "BETTER_AUTH_URL": "https://learn-mcp-step-11.ipatel-me.workers.dev"
   },
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
   "d1_databases": [
     {
       "binding": "AUTH_DB",
