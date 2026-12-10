@@ -35,6 +35,8 @@ jobs:
           fi
       - name: Bundle Worker for direct Cloudflare upload
         run: npx wrangler deploy --dry-run --outdir dist
+      - name: Deploy Worker while preserving Cloudflare-managed secrets
+        run: node scripts/deploy-cloudflare.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: step-11-worker-bundle
