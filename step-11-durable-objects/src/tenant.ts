@@ -19,7 +19,7 @@ export function tenantKey(ctx:Pick<TenantContext,"orgId">,...parts:string[]):str
  if(segments.some(p=>!p||p.includes(":")||p.includes("\\")||p.includes("/")))throw new Error("Invalid tenant key segment");
  return "org:"+segments.join(":");
 }
-export function tenantObjectName(ctx:Pick<TenantContext,"orgId">):string{if(!ctx.orgId)throw new Error("Tenant organization is required");return "org:"+ctx.orgId;}
+export function tenantObjectName(ctx:Pick<TenantContext,"orgId"|"userId">):string{if(!ctx.orgId||!ctx.userId)throw new Error("Tenant organization and user are required");return "org:"+ctx.orgId+":user:"+ctx.userId;}
 export function tenantEnvelope(ctx:Pick<TenantContext,"orgId"|"userId">,requestId=crypto.randomUUID()):TenantEnvelope{if(!ctx.orgId||!ctx.userId)throw new Error("Tenant context is incomplete");return {orgId:ctx.orgId,userId:ctx.userId,requestId};}
 export function requireTenantAdmin(ctx:Pick<TenantContext,"role">):void{
  // Better Auth's organization plugin persists the owner as "owner" and administrators as "admin";
