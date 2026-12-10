@@ -194,7 +194,7 @@ Composite tenant keys prevent cross-company references." }] };
     description: "View your current private draft order.",
     inputSchema: {}, annotations: { readOnlyHint: true },
   }, async () => {
-    const draft = userState.viewDraft();
+    const draft = await userState.viewDraft();
     return { structuredContent: { draft, empty: !draft }, content: [{ type: "text" as const, text: draft ? JSON.stringify(draft) : "Your draft order is empty." }] };
   });
 
