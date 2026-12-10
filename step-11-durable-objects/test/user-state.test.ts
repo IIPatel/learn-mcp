@@ -17,7 +17,9 @@ describe("UserState Durable Object", () => {
   it("rejects changing the customer within an active draft", async () => {
     const object = env.USER_STATE.getByName("test:customer:" + crypto.randomUUID());
     await object.addToDraft("customer-1","product-1",1);
-    let message = "";\n    try { await object.addToDraft("customer-2","product-2",1); } catch (error) { message = error instanceof Error ? error.message : String(error); }\n    expect(message).toMatch(/already belongs/);
+    let message = "";
+    try { await object.addToDraft("customer-2","product-2",1); } catch (error) { message = error instanceof Error ? error.message : String(error); }
+    expect(message).toMatch(/already belongs/);
   });
   it("allows exactly twenty simultaneous writes in one minute", async () => {
     const object = env.USER_STATE.getByName("test:limit:" + crypto.randomUUID());
