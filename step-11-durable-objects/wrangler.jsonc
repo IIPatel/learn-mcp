@@ -12,15 +12,15 @@
   "d1_databases": [
     {
       "binding": "AUTH_DB",
-      "database_name": "learn-mcp-step-10-auth",
-      "database_id": "4d133bf5-634e-49d2-b67e-d43f96bb4f0e",
+      "database_name": "learn-mcp-step-11-auth",
+      "database_id": "39b1d827-05cb-469a-a5f1-2297b8189636",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "COMPANY_SETTINGS",
-      "id": "3abb0d5c600f4b2c8c814ea01983b95c"
+      "id": "69d4fc2b092c4bb9b8a652ad54d1233b"
     }
   ],
   "hyperdrive": [
