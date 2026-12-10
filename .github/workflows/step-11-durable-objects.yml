@@ -33,4 +33,10 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN Actions secret is not configured."
             exit 1
           fi
-      - run: npx wrangler deploy
+      - name: Bundle Worker for direct Cloudflare upload
+        run: npx wrangler deploy --dry-run --outdir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step-11-worker-bundle
+          path: step-11-durable-objects/dist/
+          if-no-files-found: error
