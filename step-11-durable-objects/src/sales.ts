@@ -33,7 +33,7 @@ export type OrderFilters = {
   limit?: number;
   cursor?: string | null;
 };
-export type NewOrder = { customerId: string; items: Array<{ productId: string; quantity: number }> };
+export type NewOrder = { customerId: string; items: Array<{ productId: string; quantity: number }>; orderId?: string };
 export type SummaryGroup = "month" | "product" | "customer";
 
 function encodeCursor(date: string, id: string): string {
@@ -178,7 +178,17 @@ export function createSalesRepository(connectionString: string, identity: Identi
       return forTenant(async (tx) => {
         const customer = await tx`SELECT customer_id FROM customers WHERE org_id=${identity.organizationId} AND customer_id=${input.customerId} LIMIT 1`;
         if (!customer.length) throw new Error("Customer not found");
-        const orderId = crypto.randomUUID();
+        const orderId = input.orderId ?? crypto.randomUUID();
+        if (input.orderId) {
+          const existing = await tx`SELECT customer_id FROM orders WHERE org_id=${identity.organizationId} AND order_id=${orderId} LIMIT 1`;
+          if (existing.length) {
+            if (String((existing[0] as { customer_id: string }).customer_id) !== input.customerId) throw new Error("Idempotency conflict: draft ID belongs to another customer.");
+            const existingLines = await tx`SELECT product_id AS "productId", quantity, unit_price::text AS "unitPrice" FROM order_items WHERE org_id=${identity.organizationId} AND order_id=${orderId} ORDER BY line_no`;
+            const same = existingLines.length === input.items.length && existingLines.every((line, index) => String((line as {productId:string}).productId) === input.items[index].productId && Number((line as {quantity:number}).quantity) === input.items[index].quantity);
+            if (!same) throw new Error("Idempotency conflict: draft ID was submitted with different items.");
+            return { orderId, customerId: input.customerId, items: existingLines as Array<{productId:string;quantity:number;unitPrice:string}>, status: "created" as const };
+          }
+        }
         await tx`INSERT INTO orders (org_id,order_id,customer_id,order_date) VALUES (${identity.organizationId},${orderId},${input.customerId},CURRENT_DATE)`;
         const lines: Array<{ productId: string; quantity: number; unitPrice: string }> = [];
         for (let index = 0; index < input.items.length; index++) {
