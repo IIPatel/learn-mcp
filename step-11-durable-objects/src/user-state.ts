@@ -4,7 +4,7 @@ export type DraftItem = { productId: string; quantity: number };
 export type DraftOrder = { draftId: string; customerId: string; items: DraftItem[]; updatedAt: number };
 type LimitResult = { allowed: boolean; remaining: number; retryAt: number };
 
-export class UserState extends DurableObject {
+export class UserState extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
