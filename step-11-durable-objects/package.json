@@ -18,7 +18,8 @@
     "check:migration": "tsx scripts/check-migration.ts",
     "build:ui": "vite build",
     "embed:widgets": "node scripts/embed-widgets.mjs",
-    "test:unit": "node scripts/test-with-vars.mjs"
+    "test:unit": "node scripts/test-with-vars.mjs",
+    "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && wrangler types && tsc --noEmit"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
