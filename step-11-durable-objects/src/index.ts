@@ -13,7 +13,6 @@ import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from
 import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
-import { UserState } from "./user-state";
 export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
