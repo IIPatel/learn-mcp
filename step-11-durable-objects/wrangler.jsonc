@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "learn-mcp-step-11",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-04",
+  "compatibility_date": "2026-12-10",
   "workers_dev": true,
   "vars": {
     "BETTER_AUTH_URL": "https://learn-mcp-step-11.ipatel-me.workers.dev"
