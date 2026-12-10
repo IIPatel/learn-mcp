@@ -84,8 +84,8 @@ describe("required two-company isolation checks", () => {
   });
 
   it("isolates settings cache keys and Durable Object names by company", () => {
-    const a = { orgId: "company-a" };
-    const b = { orgId: "company-b" };
+    const a = { orgId: "company-a", userId: "user-a" };
+    const b = { orgId: "company-b", userId: "user-b" };
     expect(tenantKey(a, "settings")).toBe("org:company-a:settings");
     expect(tenantKey(b, "settings")).toBe("org:company-b:settings");
     expect(tenantKey(a, "settings")).not.toBe(tenantKey(b, "settings"));
