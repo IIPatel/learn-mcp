@@ -40,12 +40,11 @@
     "@modelcontextprotocol/client": "^2.4.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.10.0",
+    "@cloudflare/vitest-plugin": "^1.11.3",
     "@types/node": "26.6.11",
     "tsx": "^4.20.6",
     "typescript": "7.0.2",
     "vitest": "4.1.12",
-    "wrangler": "4.169.0",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "vite": "^8.4.1",
