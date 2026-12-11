@@ -484,28 +484,33 @@ export default {
         }
         const orgId = payload.tenant.orgId;
         const userId = payload.tenant.userId;
-        const membership = await runtimeEnv.AUTH_DB.prepare(
-          "SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1",
-        ).bind(userId, orgId).first<{ role: string }>();
-        const tenantConfig = await runtimeEnv.AUTH_DB.prepare(
+        const queueTenant = await resolveTenantContext(
+          runtimeEnv.AUTH_DB,
+          { sub: userId, [organizationClaim]: orgId },
+          organizationClaim,
+        );
+        const tenantConfig = queueTenant ? null : await runtimeEnv.AUTH_DB.prepare(
           "SELECT databaseBinding FROM tenant_config WHERE organizationId=? LIMIT 1",
         ).bind(orgId).first<{ databaseBinding: string }>();
         const runtimeBindings = runtimeEnv as typeof runtimeEnv & {
           HYPERDRIVE_SHARED?: { connectionString: string };
           HYPERDRIVE_ENTERPRISE?: { connectionString: string };
         };
-        const bindingName = tenantConfig?.databaseBinding === "HYPERDRIVE_ENTERPRISE"
-          ? "HYPERDRIVE_ENTERPRISE" : "HYPERDRIVE_SHARED";
+        const bindingName = queueTenant?.hyperdriveBinding ??
+          (tenantConfig?.databaseBinding === "HYPERDRIVE_ENTERPRISE" ? "HYPERDRIVE_ENTERPRISE" : "HYPERDRIVE_SHARED");
         const connection = bindingName === "HYPERDRIVE_ENTERPRISE"
           ? runtimeBindings.HYPERDRIVE_ENTERPRISE : runtimeBindings.HYPERDRIVE_SHARED;
         if (!connection?.connectionString) throw new Error("Tenant database binding is unavailable.");
-        const identity: Identity = { userId, organizationId: orgId, role: membership?.role ?? "revoked" };
+        const identity: Identity = { userId, organizationId: orgId, role: queueTenant?.role ?? "revoked" };
         const imports = createImportRepository(connection.connectionString, identity);
-        if (deadLetter) {
+        const belongsToUser = await imports.belongsToUser(payload.importId);
+        if (!belongsToUser) {
+          console.error(JSON.stringify({ event: "order_import_rejected", reason: "import_owner_mismatch" }));
+        } else if (deadLetter) {
           await imports.failRows(payload.importId, payload.rows, "This batch exceeded the queue retry limit and was moved to the dead-letter queue.");
-        } else if (!membership) {
+        } else if (!queueTenant) {
           await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user is no longer a member of this company.", "refused");
-        } else if (!["admin", "owner", "manager"].includes(membership.role)) {
+        } else if (!["admin", "owner", "manager"].includes(queueTenant.role)) {
           await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user's current role no longer permits order imports.", "refused");
         } else {
           await imports.process(payload.rows, payload.importId);
