@@ -93,7 +93,7 @@ jobs:
             if (issuerUrl.origin !== base || issuerUrl.pathname !== "/api/auth") {
               throw new Error("Unexpected OAuth issuer: " + issuer);
             }
-            const asUrl = issuer.replace(/\\/$/, "") + "/.well-known/oauth-authorization-server/api/auth";
+            const asUrl = (issuer.endsWith("/") ? issuer.slice(0, -1) : issuer) + "/.well-known/oauth-authorization-server/api/auth";
             const authorizationServer = await getJson(asUrl, "RFC 8414 path-insertion authorization-server metadata");
             if (authorizationServer.issuer !== issuer) throw new Error("OAuth metadata issuer mismatch: " + authorizationServer.issuer);
             for (const field of ["authorization_endpoint", "token_endpoint", "jwks_uri"]) {
