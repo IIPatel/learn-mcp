@@ -1,50 +1,50 @@
-Live MCP URL: https://learn-mcp-step-10.ipatel-me.workers.dev/mcp
+Live MCP URL: https://learn-mcp-step-11.ipatel-me.workers.dev/mcp
 
-# Step 10 — Skills over MCP
+# Step 11 — Durable Objects
 
 ## What is built
-- Started from the Step 09 implementation in this isolated folder and retained the authenticated, company-scoped sales tools.
-- Added the shared `monthly-sales-review` skill. It guides the model to use `get_sales_summary`, `list_orders` and company settings for an evidence-based review.
-- Added a dynamically generated `company-playbook` skill for the authenticated company. It includes sales target, product terms and sign-off steps.
-- Added admin-only `update_company_playbook`; it accepts bounded fields and stores them as data, never as model instructions.
-- The Skills extension uses the official TypeScript SDK v2.4.0 implementation. Company-specific skill lists, manifests and reads use `cacheScope: "private"` and `ttlMs: 0`.
-- The playbook manifest is regenerated from current database settings, so the SKILL.md digest changes after an update and clients can request approval again.
+
+- Implemented a SQLite-backed `UserState` Durable Object for per-user draft orders and write-rate-limit state.
+- Object names are derived from the verified company and user identity (`org:<orgId>:user:<userId>`), so users in different companies do not share state.
+- Added `add_to_draft`, `view_draft`, `clear_draft` and `submit_draft`. Submission creates the order in Neon and clears the draft only after the save succeeds; submission is idempotent.
+- Enforced the per-user limit of 20 write-tool calls per minute across draft writes and other registered write tools, including semantic policy-document writes.
+- Added an alarm to expire drafts left untouched for 24 hours.
+- Added company-scoped customer lookup by name and product lookup that returns catalog IDs and prices, allowing the assistant to resolve names internally rather than asking the user for database IDs.
+- Migrated the step's Cloudflare configuration and build/deploy workflow to the typed Cloudflare CLI (`cf`) configuration.
 
 ## Isolation and deployment
-- Git branch: `step-10-skills-over-mcp`.
-- Neon branch: `step-10`, cloned from Step 09.
-- Step 10 has its own D1 auth database and KV namespace.
-- Created database-scoped Step 10 application roles for shared and enterprise databases.
-- Added the `company_playbook` table with forced row-level security in both databases.
-- Tested the new RLS policy as each application role: a tenant-A context returned only tenant A's row. Temporary test rows were removed.
-- Worker deployed successfully to Cloudflare at `https://learn-mcp-step-10.ipatel-me.workers.dev`; its `workers.dev` subdomain is enabled.
-- Both isolated Hyperdrive configurations are bound in `wrangler.jsonc`; their caching is disabled.
-- `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` were generated securely and stored as Cloudflare Worker secrets. Secret values are not in Git.
-- Build passed TypeScript compilation, widget checks, and 70 unit tests across 10 test files. Deployment completed successfully.
 
-## Validation and client support
+- Git branch: `step-11-cf-migration`.
+- Neon branch: `step-10` (the isolated Step 11 application tenant is seeded separately within this branch).
+- Worker: `learn-mcp-step-11`.
+- Live endpoint: `https://learn-mcp-step-11.ipatel-me.workers.dev/mcp`.
+- The latest successful Cloudflare Build deployed Worker version 10 from commit `6bec033548f242d9348b2afa9dbaf8d79a5327fe`; that version received 100% traffic.
+- Secrets remain in Cloudflare and are not committed. The repository contains only `.dev.vars.example`.
+
+## Validation and client evidence
 
 ### Verified
-- [x] OAuth sign-in and the live `/mcp` endpoint work. Claude.ai connected successfully; the browser MCP tester also reports the endpoint as connected and discovers the server's ordinary tools, resources and Skills resource template.
-- [x] Ordinary MCP functionality remains available in Claude.ai Free. The authenticated session exposes the normal tools and resources; the company playbook can also be read through the existing `get_company_playbook` tool.
-- [x] Automated Skills source tests pass. `test/skills.test.ts` checks that the shared review skill and company-specific playbook are listed, that `get` and `read` return each source's own company values rather than the other company's values, and that changing company settings changes the skill manifest.
-- [x] Automated tenant-isolation tests pass. `test/tenancy/cross-tenant.test.ts` checks verified-claim tenant resolution, rejection of an unapproved company selection, per-company token binding, membership removal, role demotion, and tenant-specific cache/object keys.
-- [x] Full automated validation previously passed: TypeScript compilation, widget checks, and 70 unit tests across 10 test files.
 
-### Skills-over-MCP live protocol limitation
-- Claude.ai account used for this test: Free plan. OAuth connection and ordinary MCP tools work, but this account did not expose or load the Skills-over-MCP extension. Anthropic's November 24, 2026 public-beta announcement lists Pro, Max and Ultra as enabled by default, Team when enabled by an admin, and Enterprise as coming soon; Free is not listed as an eligible plan. This is a client-plan limitation observed in this test, not evidence that the Worker implementation is broken.
-- A browser-based MCP tester discovered the `io.modelcontextprotocol/skills` extension resource template (`skill://{+path}`), but its resource request failed with: `Saved resource card migration required: parameters "+path" are not present in the saved URI template.` The same failure occurred in a fresh tester session with the correct path value. This is recorded as a tester/resource-template UI limitation; it does not verify or disprove successful `skills/list`, `skills/get` or `resources/read` protocol calls.
-- The source-level automated tests exercise the tenant-aware skill source functions, not the live JSON-RPC extension methods. Therefore live protocol calls to `skills/list`, `skills/get` and `resources/read`, including a two-company live-client test, remain unverified. No claim of live protocol verification is made.
-- ChatGPT custom-MCP Skills support was not tested in this run. The Step 10 instructions describe ChatGPT support as partial; this implementation's Skills delivery in ChatGPT remains unverified.
-- No extra tester infrastructure was deployed. The Step 10 Worker, Neon database, company settings and existing deployment were left unchanged during protocol troubleshooting.
+- [x] Latest successful build completed typecheck, all unit tests, security checks, migration checks and production build.
+- [x] Unit tests: 80 passed across 11 test files.
+- [x] Security checks passed for fixed queries, tenant joins, list/summary/write predicates, the `forTenant` boundary, RLS `WITH CHECK`, and fail-closed matrix guards.
+- [x] Step 08 migration compatibility checks passed, including vector dimensions, HNSW and forced tenant RLS.
+- [x] Cloudflare deployment completed successfully; Worker version 10 is deployed at 100% traffic.
+- [x] Live client workflow resolved Amina Khan by name, resolved Desk Lamp and Notebook Set through the catalog, returned catalog prices, and built the $51.00 subtotal draft without submitting it.
+- [x] A previous live draft submission saved order `b224f96a-6adb-4f6f-a078-76029a6000e1` for Amina Khan: one Desk Lamp at $32.00 and two Notebook Sets at $9.50 each.
+- [x] Claude and ChatGPT screenshot evidence has been committed in this folder. The required `claude.png` and `chatgpt.png` are present, with additional numbered captures for the longer conversations and rate-limit evidence.
 
-### Remaining submission items
-- [x] Capture `claude.png` and `chatgpt.png` as required by the course. Where Skills-over-MCP is unavailable in a client, the screenshots document the client-support limitation rather than claiming the skill loaded.
-- [ ] Project defence video (up to five minutes): intentionally skipped.
-- [x] Complete the three reflection lines below.
-- [ ] Tag `step-10-done` and push it after the submission items are ready.
+## Submission items
+
+- [x] Step 11 code and supporting documentation are in `step-11-durable-objects/`.
+- [x] Required screenshot filenames `claude.png` and `chatgpt.png` are present; supplementary captures are included.
+- [x] Live MCP URL is recorded at the top of this file.
+- [x] Three reflections are recorded below.
+- [ ] Create and push the `step-11-done` tag after the final main-branch commit.
+- [ ] Update the bootcamp submission form after the step is tagged.
 
 ## Reflection
-- What I learned: I learned how to expose shared and company-specific skills through the MCP Skills extension, while keeping tenant-specific content private and dynamically generated from the authenticated company's settings.
-- What was hard and how I got past it: The hardest part was separating server-side implementation issues from client and tester compatibility limits. I verified the ordinary MCP connection and playbook tools, ran the automated tests, and documented the Skills-over-MCP live-protocol checks that I could not verify rather than claiming success.
-- What I will learn next on my own: I will study the Skills-over-MCP JSON-RPC methods and client support matrix in more depth, then practise validating `skills/list`, `skills/get` and `resources/read` with a client that supports the extension.
+
+- What I learned: I learned how Durable Objects provide strongly consistent per-user state for multi-call workflows and rate limits while the MCP Worker remains stateless.
+- What was hard and how I got past it: The hardest part was migrating the build and deployment path to the typed Cloudflare CLI while preserving tenant isolation and proving the write limit; I worked through the build failures, added focused tests, and verified the deployed workflow.
+- What I will learn next on my own: I will explore Durable Object alarms, concurrency and operational behavior in more depth, and compare them with database-backed state and other coordination patterns.
