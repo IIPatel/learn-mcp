@@ -4,61 +4,52 @@ Live MCP URL: https://learn-mcp-step-12.ipatel-me.workers.dev/mcp
 
 ## What is built
 
-- Background order import through `bulk_import_orders`; the tool returns an import ID immediately.
-- `get_import_status` reports processed/failed row counts, completion state and up to 25 failure reasons.
-- CSV contract: `customer_id,product_id,quantity,order_date`; maximum 500 rows and 180 KB.
-- Producer sends batches of 50 rows, each wrapped in the Step 7 tenant envelope.
-- Queue consumer re-checks current company membership and import permission before processing each message.
-- One Neon transaction per 50-row message; import ID + row number and deterministic order IDs make duplicate delivery safe.
-- Invalid rows are retained with a reason; repeated message failures move to the dead-letter queue and are marked failed by its consumer.
+- `bulk_import_orders` accepts a bounded CSV and immediately returns an import ID.
+- The producer splits rows into batches of up to 50 and sends tenant-enveloped messages to the Step 12 order-import queue.
+- The queue consumer resolves the initiating user's current company membership and role before processing each message.
+- Import records and rows are scoped to the company; valid orders use deterministic IDs and import/row keys so a redelivered row is not inserted twice.
+- Invalid customer/product IDs, quantities and dates are stored as row-level failures.
+- `get_import_status` reports progress, completion and up to 25 failure reasons.
+- A dead-letter queue and consumer are configured for messages that exhaust retries.
 
-## Shared infrastructure note
+## Infrastructure and isolation
 
-- Step 12 uses a dedicated D1 authentication database. Its OAuth clients, consent records, tokens, sessions and signing keys are isolated from Step 11.
-- Step 11 remains bound to its original D1 database; its existing user, company and OAuth records were not changed.
-- Step 12 reuses the existing Step 11 Hyperdrive configurations; migration 009 was applied to both shared and enterprise databases on the existing Neon `step-10` branch. Earlier Workers were not changed.
-- The prior Step 12 shared-D1 shortcut was removed after it was found to cause cross-step OAuth consent/resource interference.
-- The existing user credential and company membership have not yet been migrated into the new Step 12 D1. The new database is schema-initialized and empty. First-time Step 12 registration is required; after registration, the existing company identity can be reattached to preserve its organization-scoped business data. Do not claim account migration is complete.
+- Step 12 has its own D1 authentication database, separate from Step 11. Step 11's original authentication database and Worker were left unchanged.
+- Step 12 has its own company-settings KV namespace and order-import queue/DLQ.
+- The existing shared and enterprise Hyperdrive configurations are reused. Migration 009 was applied additively to both corresponding Neon databases on the existing `step-10` branch.
+- The Step 12 account and company membership were connected successfully. Both Claude and ChatGPT authenticated to the Step 12 MCP server.
 
 ## Deployment verification (11 December 2026)
 
-- Cloudflare Workers Build completed successfully for the `bootcamp/step-12-queues` branch (build `bba07133-df65-4f29-a5c4-238333487fc0`).
+- Cloudflare Workers Build completed successfully for `bootcamp/step-12-queues` (build `bba07133-df65-4f29-a5c4-238333487fc0`).
 - Deployed Worker: `learn-mcp-step-12`.
-- Active deployed version after the isolation build: `3a52f6eb-bdf1-4180-8258-7b53934912a0` (version 8).
-- Build checks: TypeScript typecheck passed; unit tests passed; query-security checks passed; migration checks passed; production build and deploy completed.
+- Active deployed version after the isolation build: version 8.
+- Build checks passed: TypeScript typecheck, unit tests, query-security checks, migration checks, production build and deployment.
 - Cloudflare confirmed the producer, order-import consumer and dead-letter consumer are bound to the Worker.
-- D1 auth schema and `tenant_config` are initialized in the dedicated Step 12 database; it contains no copied user, organization, OAuth client, consent, token or session records yet.
-- The original Step 11 D1 still contains its original user/company membership and OAuth records.
-- The account API confirms the main queue uses batch size 10, maximum retries 3, 5-second maximum wait and the configured dead-letter queue; the DLQ has its own consumer.
-- The corrected live smoke script now defaults to Step 12, checks path-specific protected-resource and authorization-server discovery, and asserts that an unauthenticated MCP initialize request receives HTTP 401 with a resource-metadata challenge. The build does not execute this live script; it remains a separate verification.
-- Still to verify interactively: first-time Step 12 registration, Claude and ChatGPT connection, actual CSV import/status, duplicate delivery, row-level failures, and mid-import membership revocation. Do not tag until these checks and screenshots are complete.
+- The main queue is configured for batches of 10 messages, up to 3 retries, a 5-second batch timeout and a dead-letter queue. The DLQ has its own consumer.
+- Authenticated MCP tool calls and live CSV imports succeeded in both Claude and ChatGPT.
 
-## Client test plan
+## Live client tests
 
-Use the same sample CSV in Claude and ChatGPT. Include:
-- one valid customer/product row;
-- one unknown customer ID;
-- one unknown product ID;
-- one invalid quantity;
-- one impossible calendar date.
+Both clients ran a four-row CSV import and returned `completed_with_errors`:
 
-Start `bulk_import_orders`, capture the returned import ID, then poll `get_import_status` until it is finished. Verify valid rows are written once and failed rows include their row numbers and reasons.
+- 4 rows total; 1 valid row was imported.
+- 3 invalid rows were rejected with specific reasons: customer not found in this company, product not found in this company, and quantity outside the allowed range.
+- The final status reported 1 processed/successful row and 3 failed rows. These validation failures are expected outcomes and demonstrate row-level error reporting; they are not a failed import service.
+- `claude.png` shows the Claude import and result.
+- `chatgpt.png` shows the final ChatGPT result; `chatgpt-2.png` shows the initial ChatGPT request and queued response.
 
-For the authority test, queue a multi-message import, allow an initial batch to finish, revoke the initiating user's company membership before the remaining messages are consumed, then verify those remaining rows are refused rather than written. Verify dead-letter rows are also marked failed.
+## Remaining verification before tagging
 
-## Evidence and submission
+The following are implemented in the consumer but have not yet been demonstrated end-to-end against the live queue:
 
-- [ ] `claude.png` and `chatgpt.png` show the import being started and final status, including failed rows.
-- [ ] Additional numbered screenshots are included only if needed; crop private data.
-- [ ] Verify live endpoint, retry behavior, duplicate delivery and membership revocation before tagging.
-- [ ] Sync fork, commit Step 12 to `main`, create and push `step-12-done`, then update the submission form.
-- [ ] Practice answers: [write your own answers here before submission].
+- Replay the same queue message and verify that it does not create a duplicate order.
+- Revoke the initiating user's company membership during a multi-message import and verify that remaining batches are refused.
+- Force a message through its retry limit and verify that the DLQ consumer records its rows as failed.
 
-## File uploads extension — future improvement
+The tenant-resolution unit tests include denial after a member is removed, but that is not a substitute for the live mid-import queue test above. Do not mark these three live checks as complete until they are run.
 
-The current tool sends CSV text through the model context. When clients support MCP File Uploads, the server can issue a short-lived upload target and accept the CSV directly into private object storage (for example, R2) under an `org:<orgId>:` key. The consumer would then read the object in bounded chunks, retaining the same tenant envelope, row-level idempotency and status reporting without routing the file bytes through the model.
-
-## Reflection — replace these prompts with your own three lines before tagging
+## Reflection — complete in your own words before creating the final tag
 
 - What I learned: [write in your own words]
 - What was hard and how I got past it: [write in your own words]
