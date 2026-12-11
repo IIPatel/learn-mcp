@@ -1,4 +1,5 @@
-import { WorkflowEntrypoint, NonRetryableError } from "cloudflare:workers";
+import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
+import { NonRetryableError } from "cloudflare:workflows";
 import postgres from "postgres";
 import type { Identity } from "./types";
 import type { TenantEnvelope, IsolationTier } from "./tenant";
@@ -35,9 +36,8 @@ export function createReportRepository(connectionString: string, identity: Ident
 }
 
 export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params> {
-  async run(event: { payload: Params; instanceId: string; timestamp: Date }, step: any) {
+  async run(event: WorkflowEvent<Params>, step: WorkflowStep) {
     const { reportId, tenant, tier } = event.payload;
-    await step.do("initialize-report-job", async () => this.env.AUTH_DB.prepare("INSERT INTO report_jobs (org_id,report_id,user_id,status,current_step,updated_at) VALUES (?,?,?,'running','initializing',now()) ON CONFLICT (org_id,report_id) DO NOTHING").bind(tenant.orgId, reportId, tenant.userId).run());
     const starter = await step.do("verify-report-starter", async () => {
       const member = await this.env.AUTH_DB.prepare(
         "SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1",
@@ -49,6 +49,13 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
     if (!connection?.connectionString) throw new NonRetryableError("The tenant database route is unavailable.");
     const db = postgres(connection.connectionString, { max: 2, prepare: false, idle_timeout: 20, connect_timeout: 10 });
     const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: starter.role };
+    await step.do("initialize-report-job", async () => db.begin(async (tx) => {
+      await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+      await tx`INSERT INTO report_jobs (org_id,report_id,user_id,status,current_step,updated_at)
+        VALUES (${tenant.orgId},${reportId},${tenant.userId},'running','initializing',now())
+        ON CONFLICT (org_id,report_id) DO NOTHING`;
+      return { initialized: true };
+    }));
     const reportEnd = event.timestamp.toISOString().slice(0, 10);
     const since = new Date(event.timestamp.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const monthly = new Map<string, {orders:Set<string>;revenue:number}>();
@@ -85,6 +92,12 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
         c.orders.add(line.order_id); c.revenue += amount; customers.set(line.customer_id,c);
       }
       offset += lines.length; page += 1;
+      await step.do("record-report-progress-" + page, async () => db.begin(async (tx) => {
+        await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+        await tx`UPDATE report_jobs SET current_step=${"read_page_" + page},updated_at=now()
+          WHERE org_id=${tenant.orgId} AND report_id=${reportId} AND user_id=${tenant.userId} AND status='running'`;
+        return { page, totalLines };
+      }));
       if (page >= 100) throw new NonRetryableError("The report exceeded 50,000 order lines. Narrow the reporting window or run a smaller report.");
       if (lines.length < 500) break;
     }
