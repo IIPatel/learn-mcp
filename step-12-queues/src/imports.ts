@@ -10,9 +10,7 @@ export type ImportRow = {
 };
 export type ImportMessage = {
   importId: string;
-  orgId: string;
-  userId: string;
-  requestId: string;
+  tenant: { orgId: string; userId: string; requestId: string };
   rows: ImportRow[];
 };
 
