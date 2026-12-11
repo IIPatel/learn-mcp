@@ -1,6 +1,6 @@
-# Step 13 — Durable Jobs with Cloudflare Workflows
+https://learn-mcp-step-13.yolkova.workers.dev/mcp
 
-Live MCP endpoint: https://learn-mcp-step-13.yolkova.workers.dev/mcp
+# Step 13 — Durable Jobs with Cloudflare Workflows
 
 ## What I built
 
