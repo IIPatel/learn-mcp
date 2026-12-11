@@ -9,7 +9,6 @@
       "DOM.Iterable"
     ],
     "types": [
-      "./worker-configuration.d.ts",
       "node"
     ],
     "strict": true,
@@ -22,6 +21,8 @@
   },
   "include": [
     "src/**/*.ts",
-    "ui/**/*.tsx"
+    "ui/**/*.tsx",
+    "cloudflare.config.ts",
+    ".cloudflare/types/**/*.d.ts"
   ]
 }
