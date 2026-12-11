@@ -1,1 +1,11 @@
-import{defineConfig}from"vite";import{viteSingleFile}from"vite-plugin-singlefile";export default defineConfig({plugins:[viteSingleFile()],build:{outDir:"dist",emptyOutDir:true,rollupOptions:{input:"ui/index.html"}}});
+import { cloudflare } from "@cloudflare/vite-plugin";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [cloudflare()],
+  resolve: {
+    alias: {
+      "zod/v4": "zod",
+    },
+  },
+});
