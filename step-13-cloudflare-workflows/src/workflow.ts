@@ -27,9 +27,9 @@ export function createReportRepository(connectionString: string, identity: Ident
   return {
     async get(reportId: string) {
       return tenantQuery(async (tx) => {
-        const rows = await tx`SELECT org_id AS "orgId", report_id AS "reportId", user_id AS "userId", status, report, error
+        const rows = await tx`SELECT org_id AS "orgId", report_id AS "reportId", user_id AS "userId", status, current_step AS "currentStep", report, error
           FROM report_jobs WHERE org_id=${identity.organizationId} AND report_id=${reportId} LIMIT 1`;
-        return rows[0] as {orgId:string;reportId:string;userId:string;status:string;report:unknown;error:string|null}|undefined;
+        return rows[0] as {orgId:string;reportId:string;userId:string;status:string;currentStep:string;report:unknown;error:string|null}|undefined;
       });
     },
   };
