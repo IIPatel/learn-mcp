@@ -45,7 +45,7 @@ describe("UserState Durable Object", () => {
 describe("write-tool rate-limit enforcement", () => {
   it("rate limits add_to_draft itself", async () => {
     const object = exports.UserState.getByName("test:limit-add:" + crypto.randomUUID());
-    for (let i = 0; i < 20; i++) expect(object.consumeWriteCall().allowed).toBe(true);
+    for (let i = 0; i < 20; i++) expect((await object.consumeWriteCall()).allowed).toBe(true);
     await expect(object.addToDraft("customer-1", "product-1", 1)).rejects.toThrow(/RATE_LIMITED/);
   });
 
@@ -58,7 +58,7 @@ describe("write-tool rate-limit enforcement", () => {
   it("rate limits submit_draft before attempting submission", async () => {
     const object = exports.UserState.getByName("test:limit-submit:" + crypto.randomUUID());
     await object.addToDraft("customer-1", "product-1", 1);
-    for (let i = 0; i < 19; i++) expect(object.consumeWriteCall().allowed).toBe(true);
+    for (let i = 0; i < 19; i++) expect((await object.consumeWriteCall()).allowed).toBe(true);
     await expect(object.prepareSubmit()).rejects.toThrow(/RATE_LIMITED/);
   });
 });
