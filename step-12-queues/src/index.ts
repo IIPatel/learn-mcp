@@ -472,11 +472,11 @@ async function ensureAuthSchema(): Promise<void> {
 }
 
 export default {
-  async queue(batch: MessageBatch<ImportMessage>, runtimeEnv: typeof env): Promise<void> {
+  async queue(batch: MessageBatch<unknown>, runtimeEnv: typeof env): Promise<void> {
     const deadLetter = batch.queue === "learn-mcp-step-12-order-imports-dlq";
     for (const message of batch.messages) {
       try {
-        const payload = message.body;
+        const payload = message.body as ImportMessage;
         if (!payload || typeof payload.importId !== "string" || !payload.tenant ||
             typeof payload.tenant.orgId !== "string" || typeof payload.tenant.userId !== "string" ||
             typeof payload.tenant.requestId !== "string" || !Array.isArray(payload.rows) || payload.rows.length < 1) {
