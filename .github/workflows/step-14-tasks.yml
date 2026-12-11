@@ -35,6 +35,35 @@ jobs:
         run: |
           test -s .cloudflare/output/v1/config.json
           find .cloudflare/output/v1 -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
+      - name: Deploy Step 14 Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
+          CLOUDFLARE_ACCOUNT_ID: "0fbeb03dd2ddaabc8f92d62ab83f781f"
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN2 is not configured."
+            exit 1
+          fi
+          npx cf deploy --prebuilt --force --message "Step 14 MCP Tasks deployment"
+      - name: Smoke-test deployed Step 14 /mcp and OAuth metadata
+        run: |
+          node <<'NODE'
+          (async () => {
+            const base = "https://learn-mcp-step-14.yolkova.workers.dev";
+            const discovery = await fetch(base + "/.well-known/oauth-protected-resource");
+            const metadata = await discovery.json();
+            if (discovery.status !== 200) throw new Error("Protected-resource discovery returned " + discovery.status);
+            if (metadata.resource !== base + "/mcp") throw new Error("OAuth resource URL mismatch: " + metadata.resource);
+            const mcp = await fetch(base + "/mcp", {
+              method: "POST",
+              headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2026-07-28" },
+              body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "step-14-deployment-smoke-test", version: "1.0.0" } } })
+            });
+            const challenge = mcp.headers.get("www-authenticate") || "";
+            if (mcp.status !== 401 || !challenge.includes("resource_metadata")) throw new Error("Unauthenticated /mcp challenge failed: status=" + mcp.status + " challenge=" + challenge);
+            console.log(JSON.stringify({ protectedResourceDiscovery: "passed", resource: metadata.resource, mcpUnauthenticatedChallenge: "passed", mcpStatus: mcp.status }));
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
       - uses: actions/upload-artifact@v4
         with:
           name: step-14-cloudflare-build-output
