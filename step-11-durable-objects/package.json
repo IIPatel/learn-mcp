@@ -16,7 +16,7 @@
     "eval:retrieval": "tsx scripts/eval-retrieval.ts",
     "eval:products": "tsx scripts/eval-product-codes.ts",
     "check:migration": "tsx scripts/check-migration.ts",
-    "build:ui": "vite build",
+    "build:ui": "vite build --config vite.ui.config.ts",
     "embed:widgets": "node scripts/embed-widgets.mjs",
     "test:unit": "node scripts/test-with-vars.mjs",
     "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && cf workers types && tsc --noEmit",
