@@ -49,7 +49,7 @@ jobs:
           status=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$worker_url")
           if [ "$status" = "404" ]; then
             umask 077
-            printf 'BETTER_AUTH_SECRET=%s\\nMIGRATION_SECRET=%s\\n' "$(openssl rand -base64 48)" "$(openssl rand -base64 48)" > .step14-secrets
+            printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\n' "$(openssl rand -base64 48)" "$(openssl rand -base64 48)" > .step14-secrets
             npx cf deploy --prebuilt --force --secrets-file .step14-secrets --message "Step 14 initial MCP Tasks deployment"
             rm -f .step14-secrets
           elif [ "$status" = "200" ]; then
