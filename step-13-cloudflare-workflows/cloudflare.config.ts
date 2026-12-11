@@ -41,7 +41,7 @@ export default defineConfig({
     ],
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
-      GenerateSalesReportWorkflow: exports.workflow({ name: "generate-sales-report", defaultRetention: { success: "3 days", error: "7 days" } }),
+      GenerateSalesReportWorkflow: exports.workflow({ name: "generate-sales-report" }),
     },
   },
 });
