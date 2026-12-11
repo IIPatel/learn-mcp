@@ -187,7 +187,7 @@ Composite tenant keys prevent cross-company references." }] };
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }, async ({ csv }) => {
     await enforceWriteLimit();
-    if (!["admin", "owner", "manager"].includes(tenant.role)) throw new Error("Forbidden: a company administrator or manager role is required to import orders.");
+    requireTenantAdmin(tenant);
     const rows = parseOrderCsv(csv);
     const importId = crypto.randomUUID();
     const imports = createImportRepository(connectionString, identity);
@@ -510,7 +510,7 @@ export default {
           await imports.failRows(payload.importId, payload.rows, "This batch exceeded the queue retry limit and was moved to the dead-letter queue.");
         } else if (!queueTenant) {
           await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user is no longer a member of this company.", "refused");
-        } else if (!["admin", "owner", "manager"].includes(queueTenant.role)) {
+        } else if (!["admin", "administrator", "owner"].includes(queueTenant.role)) {
           await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user's current role no longer permits order imports.", "refused");
         } else {
           await imports.process(payload.rows, payload.importId);
