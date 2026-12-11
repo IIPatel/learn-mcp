@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "typecheck": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && wrangler types && tsc --noEmit && npm run test:unit",
-    "deploy": "npm run build:ui && npm run embed:widgets && wrangler deploy",
+    "dev": "cf dev",
+    "typecheck": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && cf workers types && tsc --noEmit && npm run test:unit",
+    "deploy": "npm run build:ui && npm run embed:widgets && cf deploy",
     "test": "vitest run",
     "test:remote": "node scripts/live-smoke.mjs",
     "db:migrate": "tsx scripts/migrate.ts",
@@ -19,7 +19,9 @@
     "build:ui": "vite build",
     "embed:widgets": "node scripts/embed-widgets.mjs",
     "test:unit": "node scripts/test-with-vars.mjs",
-    "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && wrangler types && tsc --noEmit"
+    "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && cf workers types && tsc --noEmit",
+    "build": "cf build",
+    "db:migrate:d1": "cf d1 migrations apply 39b1d827-05cb-469a-a5f1-2297b8189636 --dir migrations"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
@@ -47,6 +49,8 @@
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "vite": "^8.4.1",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "cf": "1.0.0",
+    "@cloudflare/vite-plugin": "^2.0.0"
   }
 }
