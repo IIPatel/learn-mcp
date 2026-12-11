@@ -110,7 +110,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   const userState = exports.UserState.getByName(tenantObjectName(tenant));
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-10", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-12", version: "1.0.0" });
   registerWidgetResources(server);
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
