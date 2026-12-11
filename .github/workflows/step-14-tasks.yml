@@ -57,22 +57,70 @@ jobs:
           echo "::add-mask::$MIGRATION_SECRET"
           echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
           npx cf deploy --prebuilt --force --message "Step 14 MCP Tasks deployment"
-      - name: Smoke-test deployed Step 14 /mcp and OAuth metadata
+      - name: Verify the complete live OAuth discovery chain and both databases
+        env:
+          MIGRATION_SECRET: ${{ env.MIGRATION_SECRET }}
         run: |
           node <<'NODE'
           (async () => {
             const base = "https://learn-mcp-step-14.yolkova.workers.dev";
-            const discovery = await fetch(base + "/.well-known/oauth-protected-resource");
-            const metadata = await discovery.json();
-            if (discovery.status !== 200) throw new Error("Protected-resource discovery returned " + discovery.status);
-            if (metadata.resource !== base + "/mcp") throw new Error("OAuth resource URL mismatch: " + metadata.resource);
-            const mcp = await fetch(base + "/mcp", {
+            const mcpUrl = base + "/mcp";
+            const getJson = async (url, label) => {
+              const response = await fetch(url, { headers: { accept: "application/json" }, redirect: "error" });
+              const body = await response.text();
+              if (response.status !== 200) throw new Error(label + " returned HTTP " + response.status + ": " + body.slice(0, 300));
+              try { return JSON.parse(body); } catch { throw new Error(label + " did not return JSON: " + body.slice(0, 300)); }
+            };
+
+            // Check both RFC 9728 locations: the path-aware URL used by MCP
+            // clients and the root compatibility URL.
+            const [pathResource, rootResource] = await Promise.all([
+              getJson(base + "/.well-known/oauth-protected-resource/mcp", "Path-aware protected-resource metadata"),
+              getJson(base + "/.well-known/oauth-protected-resource", "Root protected-resource metadata"),
+            ]);
+            for (const [label, metadata] of [["path-aware", pathResource], ["root", rootResource]]) {
+              if (metadata.resource !== mcpUrl) throw new Error(label + " metadata advertised wrong resource: " + metadata.resource);
+              if (!Array.isArray(metadata.authorization_servers) || metadata.authorization_servers.length !== 1) {
+                throw new Error(label + " metadata must advertise exactly one authorization server.");
+              }
+              if (metadata.authorization_servers[0] !== pathResource.authorization_servers?.[0]) {
+                throw new Error(label + " metadata disagrees on authorization server.");
+              }
+            }
+
+            const issuer = pathResource.authorization_servers[0];
+            const issuerUrl = new URL(issuer);
+            if (issuerUrl.origin !== base || issuerUrl.pathname !== "/api/auth") {
+              throw new Error("Unexpected OAuth issuer: " + issuer);
+            }
+            const asUrl = issuer.replace(/\\/$/, "") + "/.well-known/oauth-authorization-server/api/auth";
+            const authorizationServer = await getJson(asUrl, "RFC 8414 path-insertion authorization-server metadata");
+            if (authorizationServer.issuer !== issuer) throw new Error("OAuth metadata issuer mismatch: " + authorizationServer.issuer);
+            for (const field of ["authorization_endpoint", "token_endpoint", "jwks_uri"]) {
+              if (typeof authorizationServer[field] !== "string" || !authorizationServer[field].startsWith(base + "/api/auth/")) {
+                throw new Error("OAuth metadata has missing or off-origin " + field + ": " + authorizationServer[field]);
+              }
+            }
+            if (authorizationServer.client_id_metadata_document_supported !== true) {
+              throw new Error("OAuth metadata does not advertise CIMD support.");
+            }
+            if (typeof authorizationServer.registration_endpoint !== "string") {
+              throw new Error("OAuth metadata omitted the configured registration endpoint.");
+            }
+
+            const mcp = await fetch(mcpUrl, {
               method: "POST",
               headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2026-07-28" },
-              body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "step-14-deployment-smoke-test", version: "1.0.0" } } })
+              body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2026-07-28", capabilities: {}, clientInfo: { name: "step-14-oauth-smoke-test", version: "1.0.0" } } }),
+              redirect: "error",
             });
             const challenge = mcp.headers.get("www-authenticate") || "";
-            if (mcp.status !== 401 || !challenge.includes("resource_metadata")) throw new Error("Unauthenticated /mcp challenge failed: status=" + mcp.status + " challenge=" + challenge);
+            if (mcp.status !== 401 || !challenge.toLowerCase().includes("resource_metadata")) {
+              throw new Error("Unauthenticated /mcp challenge failed: status=" + mcp.status + " challenge=" + challenge);
+            }
+            const challengeUrl = challenge.match(/resource_metadata="([^"]+)"/i)?.[1];
+            if (!challengeUrl || new URL(challengeUrl).origin !== base) throw new Error("MCP challenge did not point to same-origin protected-resource metadata: " + challenge);
+
             const dbHealth = await fetch(base + "/__internal/db-health", {
               method: "POST",
               headers: { "Authorization": "Bearer " + process.env.MIGRATION_SECRET }
@@ -85,7 +133,15 @@ jobs:
                 throw new Error("Hyperdrive " + tier + " schema verification failed: " + JSON.stringify(result));
               }
             }
-            console.log(JSON.stringify({ protectedResourceDiscovery: "passed", resource: metadata.resource, mcpUnauthenticatedChallenge: "passed", mcpStatus: mcp.status, hyperdrive: { shared: "connected; sales/tasks/report tables present", enterprise: "connected; sales/tasks/report tables present" } }));
+            console.log(JSON.stringify({
+              oauthDiscovery: "passed",
+              protectedResourcePaths: ["path-aware", "root"],
+              issuer,
+              authorizationEndpoints: "same-origin and valid",
+              cimd: "advertised",
+              unauthenticatedMcpChallenge: "passed",
+              hyperdrive: { shared: "connected", enterprise: "connected" }
+            }));
           })().catch((error) => { console.error(error); process.exit(1); });
           NODE
       - uses: actions/upload-artifact@v4
