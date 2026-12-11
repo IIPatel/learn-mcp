@@ -5,7 +5,7 @@ export default defineConfig({
   worker: {
     name: "learn-mcp-step-13",
     entrypoint,
-    compatibilityDate: "2026-12-04",
+    compatibilityDate: "2026-12-11",
     workersDev: true,
     env: {
       BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-13.ipatel-me.workers.dev"),
