@@ -21,7 +21,7 @@
     "test:unit": "node scripts/test-with-vars.mjs",
     "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && cf workers types && tsc --noEmit",
     "build": "cf build",
-    "db:migrate:d1": "cf d1 migrations apply 39b1d827-05cb-469a-a5f1-2297b8189636 --dir migrations"
+    "db:migrate:d1": "cf d1 migrations apply 53b3c253-3fd9-4730-9cbc-ea62df3eba5d --dir migrations"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
