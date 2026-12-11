@@ -449,14 +449,24 @@ Composite tenant keys prevent cross-company references." }] };
   });
   server.registerTool("get_report_status", {
     title: "Get sales report status",
-    description: "Check a sales report run started by the signed-in user in the current company. Returns status, current step, any error, and the report when ready.",
+    description: "Check a sales report run started by the signed-in user in the current company. Returns the authoritative report-job status and current step, the underlying Cloudflare Workflow execution status, any error, and the report when ready."
     inputSchema: { runId: z.string().min(1).max(100) }, annotations: { readOnlyHint: true },
   }, async ({ runId }) => {
     const job = await reports.get(runId);
     if (!job || job.orgId !== tenant.orgId || job.userId !== tenant.userId) throw new Error("Report not found for the signed-in user and company.");
     const instance = await workflow.get(runId);
-    const status = await instance.status();
-    return { structuredContent: { runId, status, report: job.report, error: job.error }, content: [{ type: "text" as const, text: JSON.stringify({ runId, status, report: job.report, error: job.error }) }] };
+    const workflowStatus = await instance.status();
+    // report_jobs is authoritative for the business lifecycle; the Workflow
+    // execution remains "running" while it is intentionally paused for approval.
+    const result = {
+      runId,
+      status: job.status,
+      currentStep: job.currentStep,
+      workflowStatus,
+      report: job.report,
+      error: job.error,
+    };
+    return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
   server.registerTool("approve_report", {
     title: "Approve sales report",
