@@ -4,7 +4,7 @@ export {};
 
 declare global {
   interface Env {
-    BETTER_AUTH_URL: string;
+    BETTER_AUTH_URL: "https://learn-mcp-step-12.ipatel-me.workers.dev";
     BETTER_AUTH_SECRET: string;
     MIGRATION_SECRET: string;
     AUTH_DB: D1Database;
