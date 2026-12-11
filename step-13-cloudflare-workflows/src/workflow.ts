@@ -1,0 +1,146 @@
+import { WorkflowEntrypoint, NonRetryableError } from "cloudflare:workers";
+import postgres from "postgres";
+import type { Identity } from "./types";
+import type { TenantEnvelope, IsolationTier } from "./tenant";
+
+type Params = { reportId: string; tenant: TenantEnvelope; tier: IsolationTier };
+type Env = {
+  AUTH_DB: D1Database;
+  HYPERDRIVE_SHARED: Hyperdrive;
+  HYPERDRIVE_ENTERPRISE: Hyperdrive;
+};
+type SaleLine = {
+  order_id: string; order_date: string; customer_id: string; customer_name: string;
+  product_id: string; product_name: string; quantity: number; unit_price: string;
+};
+type ApprovalEvent = { approverUserId: string; approvedAt: string };
+
+export function createReportRepository(connectionString: string, identity: Identity) {
+  const db = postgres(connectionString, { max: 2, prepare: false, idle_timeout: 20, connect_timeout: 10 });
+  async function tenantQuery<T>(fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+    return db.begin(async (tx) => {
+      await tx`SELECT set_config('app.tenant_id', ${identity.organizationId}, true)`;
+      return fn(tx);
+    }) as unknown as Promise<T>;
+  }
+  return {
+    async get(reportId: string) {
+      return tenantQuery(async (tx) => {
+        const rows = await tx`SELECT org_id AS "orgId", report_id AS "reportId", user_id AS "userId", status, report, error
+          FROM report_jobs WHERE org_id=${identity.organizationId} AND report_id=${reportId} LIMIT 1`;
+        return rows[0] as {orgId:string;reportId:string;userId:string;status:string;report:unknown;error:string|null}|undefined;
+      });
+    },
+  };
+}
+
+export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params> {
+  async run(event: { payload: Params; instanceId: string }, step: any) {
+    const { reportId, tenant, tier } = event.payload;
+    const starter = await step.do("verify-report-starter", async () => {
+      const member = await this.env.AUTH_DB.prepare(
+        "SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1",
+      ).bind(tenant.userId, tenant.orgId).first<{role:string}>();
+      if (!member) throw new NonRetryableError("The report starter is no longer a member of this company.");
+      return { role: member.role };
+    });
+    const connection = tier === "enterprise" ? this.env.HYPERDRIVE_ENTERPRISE : this.env.HYPERDRIVE_SHARED;
+    if (!connection?.connectionString) throw new NonRetryableError("The tenant database route is unavailable.");
+    const db = postgres(connection.connectionString, { max: 2, prepare: false, idle_timeout: 20, connect_timeout: 10 });
+    const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: starter.role };
+    const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const monthly = new Map<string, {orders:Set<string>;revenue:number}>();
+    const products = new Map<string, {name:string;units:number;revenue:number}>();
+    const customers = new Map<string, {name:string;orders:Set<string>;revenue:number}>();
+    let offset = 0, page = 0, totalLines = 0;
+    while (true) {
+      const lines = await step.do("read-sales-page-" + page, { retries: { limit: 3, delay: "10 seconds", backoff: "exponential" }, timeout: "2 minutes" }, async () => {
+        return db.begin(async (tx) => {
+          await tx`SELECT set_config('app.tenant_id', ${identity.organizationId}, true)`;
+          return tx`
+            SELECT o.order_id,o.order_date::text AS order_date,o.customer_id,c.full_name AS customer_name,
+                   p.product_id,p.product_name,i.quantity,i.unit_price::text AS unit_price
+            FROM orders o
+            JOIN order_items i USING(org_id,order_id)
+            JOIN customers c USING(org_id,customer_id)
+            JOIN products p USING(org_id,product_id)
+            WHERE o.org_id=${tenant.orgId} AND o.order_date >= ${since}::date
+            ORDER BY o.order_date,o.order_id,p.product_id
+            LIMIT 500 OFFSET ${offset}
+          `;
+        });
+      }) as unknown as SaleLine[];
+      if (!lines.length) break;
+      totalLines += lines.length;
+      for (const line of lines) {
+        const month = String(line.order_date).slice(0,7);
+        const amount = Number(line.quantity) * Number(line.unit_price);
+        const m = monthly.get(month) ?? {orders:new Set<string>(),revenue:0};
+        m.orders.add(line.order_id); m.revenue += amount; monthly.set(month,m);
+        const p = products.get(line.product_id) ?? {name:line.product_name,units:0,revenue:0};
+        p.units += Number(line.quantity); p.revenue += amount; products.set(line.product_id,p);
+        const c = customers.get(line.customer_id) ?? {name:line.customer_name,orders:new Set<string>(),revenue:0};
+        c.orders.add(line.order_id); c.revenue += amount; customers.set(line.customer_id,c);
+      }
+      offset += lines.length; page += 1;
+      if (page >= 100) throw new NonRetryableError("The report exceeded 50,000 order lines. Narrow the reporting window or run a smaller report.");
+      if (lines.length < 500) break;
+    }
+    const report = {
+      period: { from: since, to: new Date().toISOString().slice(0,10) },
+      totals: {
+        orderLines: totalLines,
+        revenue: Number([...monthly.values()].reduce((sum,v)=>sum+v.revenue,0).toFixed(2)),
+        orders: [...monthly.values()].reduce((sum,v)=>sum+v.orders.size,0),
+      },
+      monthly: [...monthly.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([month,v])=>({month,orders:v.orders.size,revenue:Number(v.revenue.toFixed(2))})),
+      products: [...products.entries()].map(([productId,v])=>({productId,productName:v.name,unitsSold:v.units,revenue:Number(v.revenue.toFixed(2))})).sort((a,b)=>b.revenue-a.revenue).slice(0,50),
+      customers: [...customers.entries()].map(([customerId,v])=>({customerId,customerName:v.name,orders:v.orders.size,revenue:Number(v.revenue.toFixed(2))})).sort((a,b)=>b.revenue-a.revenue).slice(0,50),
+    };
+    await step.do("save-report-for-approval", { retries: { limit: 3, delay: "10 seconds", backoff: "exponential" }, timeout: "2 minutes" }, async () => {
+      return db.begin(async (tx) => {
+        await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+        await tx`INSERT INTO report_jobs (org_id,report_id,user_id,status,current_step,report,updated_at)
+          VALUES (${tenant.orgId},${reportId},${tenant.userId},'awaiting_approval','awaiting_approval',${JSON.stringify(report)}::jsonb,now())
+          ON CONFLICT (org_id,report_id) DO UPDATE SET status='awaiting_approval',current_step='awaiting_approval',report=EXCLUDED.report,error=NULL,updated_at=now()
+          WHERE report_jobs.user_id=EXCLUDED.user_id`;
+        return { saved: true };
+      });
+    });
+    let approval: ApprovalEvent;
+    try {
+      approval = await step.waitForEvent<ApprovalEvent>("wait-for-manager-approval", { type: "report_approval", timeout: "7 days" });
+    } catch {
+      await step.do("mark-approval-expired", async () => db.begin(async (tx) => {
+        await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+        await tx`UPDATE report_jobs SET status='expired',current_step='approval_expired',error='Approval was not received within seven days.',updated_at=now()
+          WHERE org_id=${tenant.orgId} AND report_id=${reportId} AND user_id=${tenant.userId}`;
+      }));
+      throw new NonRetryableError("The report approval window expired.");
+    }
+    const authorization = await step.do("recheck-approver-and-starter", async () => {
+      const [starterMember, approver] = await Promise.all([
+        this.env.AUTH_DB.prepare("SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1").bind(tenant.userId,tenant.orgId).first<{role:string}>(),
+        this.env.AUTH_DB.prepare("SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1").bind(approval.approverUserId,tenant.orgId).first<{role:string}>(),
+      ]);
+      const admin = !!approver && ["admin","administrator","owner"].includes(approver.role);
+      return { starterStillMember: !!starterMember, approverStillAdmin: admin };
+    });
+    if (!authorization.starterStillMember || !authorization.approverStillAdmin) {
+      await step.do("refuse-publication-after-revocation", async () => db.begin(async (tx) => {
+        await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+        await tx`UPDATE report_jobs SET status='refused',current_step='authorization_recheck',error='Publication refused because the starter or approver no longer has the required company membership.',updated_at=now()
+          WHERE org_id=${tenant.orgId} AND report_id=${reportId}`;
+      }));
+      throw new NonRetryableError("Publication refused: the starter or approver no longer has the required company membership.");
+    }
+    await step.do("publish-approved-report", { retries: { limit: 3, delay: "10 seconds", backoff: "exponential" }, timeout: "2 minutes" }, async () => db.begin(async (tx) => {
+      await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+      await tx`UPDATE report_jobs SET status='published',current_step='published',approved_by=${approval.approverUserId},published_at=now(),updated_at=now()
+        WHERE org_id=${tenant.orgId} AND report_id=${reportId} AND user_id=${tenant.userId} AND status='awaiting_approval'`;
+      return { published: true };
+    }));
+    await db.end();
+    return { reportId, status: "published" };
+  }
+}
