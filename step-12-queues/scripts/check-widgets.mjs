@@ -1,0 +1,12 @@
+import { readFile } from "node:fs/promises";
+const html=await readFile("dist/ui/index.html","utf8");
+const app=await readFile("ui/app.tsx","utf8");
+const resource=await readFile("src/widgets.ts","utf8");
+const server=await readFile("src/index.ts","utf8");
+const required=["id=\"root\""];
+for(const value of required) if(!html.includes(value)) throw new Error("Widget bundle missing "+value);
+for(const value of ["new App(","app.connect()","app.callServerTool","widgetKind","create_order"]) if(!app.includes(value)) throw new Error("React widget missing "+value);
+for(const value of ["registerAppTool(server, \"list_orders\"","registerAppTool(server, \"get_sales_summary\"","prepare_order_form","visibility: [\"app\"]"]) if(!server.includes(value)) throw new Error("Server app integration missing "+value);
+for(const uri of ["ui://stockroom/orders.html","ui://stockroom/sales-chart.html","ui://stockroom/order-form.html"]) if(!resource.includes(uri)) throw new Error("Missing ui:// resource registration: "+uri);
+if(/<script[^>]+src=\"https?:\/\//i.test(html)) throw new Error("Widget bundle must not depend on external scripts");
+console.log("MCP Apps bundle checks passed: self-contained React UI, host bridge, three views and app-only order callback.");
