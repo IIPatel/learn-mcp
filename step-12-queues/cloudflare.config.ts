@@ -9,9 +9,11 @@ export default defineConfig({
     workersDev: true,
     env: {
       BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-12.ipatel-me.workers.dev"),
+      // Each bootcamp step must own its OAuth client, consent, token and session state.
+      // Step 12 has a dedicated D1 database; do not reuse Step 11's AUTH_DB.
       AUTH_DB: bindings.d1({
-        name: "learn-mcp-step-11-auth",
-        id: "39b1d827-05cb-469a-a5f1-2297b8189636",
+        name: "learn-mcp-step-12-auth",
+        id: "53b3c253-3fd9-4730-9cbc-ea62df3eba5d",
       }),
       COMPANY_SETTINGS: bindings.kv({
         id: "3966ac27ca2b40078bc6290a84a621ec",
