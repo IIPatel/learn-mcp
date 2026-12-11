@@ -14,6 +14,8 @@ import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
 import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
+import { createReportRepository } from "./workflow";
+export { GenerateSalesReportWorkflow } from "./workflow";
 export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
@@ -110,7 +112,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   const userState = exports.UserState.getByName(tenantObjectName(tenant));
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-12", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-13", version: "1.0.0" });
   registerWidgetResources(server);
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
@@ -424,6 +426,42 @@ Composite tenant keys prevent cross-company references." }] };
   const aiBinding = (env as typeof env & { AI?: AiBinding }).AI;
   if (!aiBinding) throw new Error("Workers AI binding is not configured.");
   registerSemanticTools(server, tenant, connectionString, aiBinding, enforceWriteLimit);
+  const reports = createReportRepository(connectionString, identity);
+  const workflow = (exports as any).GenerateSalesReportWorkflow;
+  server.registerTool("start_sales_report", {
+    title: "Start annual sales report",
+    description: "Start a durable report for the previous 12 months. Returns immediately with a run ID. The report is scoped to the signed-in company and user; use get_report_status to follow progress.",
+    inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async () => {
+    await enforceWriteLimit();
+    const reportId = "report_" + crypto.randomUUID().replace(/-/g, "");
+    const instance = await workflow.create({ id: reportId, params: { reportId, tenant: tenantEnvelope(tenant), tier: tenant.tier } });
+    return { structuredContent: { runId: instance.id, status: "queued" }, content: [{ type: "text" as const, text: "Sales report started. Run ID: " + instance.id + ". Use get_report_status to check progress." }] };
+  });
+  server.registerTool("get_report_status", {
+    title: "Get sales report status",
+    description: "Check a sales report run started by the signed-in user in the current company. Returns status, current step, any error, and the report when ready.",
+    inputSchema: { runId: z.string().min(1).max(100) }, annotations: { readOnlyHint: true },
+  }, async ({ runId }) => {
+    const job = await reports.get(runId);
+    if (!job || job.orgId !== tenant.orgId || job.userId !== tenant.userId) throw new Error("Report not found for the signed-in user and company.");
+    const instance = await workflow.get(runId);
+    const status = await instance.status();
+    return { structuredContent: { runId, status, report: job.report, error: job.error }, content: [{ type: "text" as const, text: JSON.stringify({ runId, status, report: job.report, error: job.error }) }] };
+  });
+  server.registerTool("approve_report", {
+    title: "Approve sales report",
+    description: "Approve a report for publication. Only a current company admin, administrator or owner may approve. The Workflow rechecks both the approver and report starter's membership immediately before publishing.",
+    inputSchema: { runId: z.string().min(1).max(100) }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async ({ runId }) => {
+    await enforceWriteLimit();
+    requireTenantAdmin(tenant);
+    const job = await reports.get(runId);
+    if (!job || job.orgId !== tenant.orgId) throw new Error("Report not found in this company.");
+    const instance = await workflow.get(runId);
+    await instance.sendEvent({ type: "report_approval", payload: { approverUserId: tenant.userId, approvedAt: new Date().toISOString() } });
+    return { structuredContent: { runId, approvalSent: true }, content: [{ type: "text" as const, text: "Approval sent. The Workflow will revalidate current membership and role before publishing." }] };
+  });
   attachStep10Skills(server, sales, tenant);
   return server;
 }
@@ -473,7 +511,7 @@ async function ensureAuthSchema(): Promise<void> {
 
 export default {
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
-    const deadLetter = batch.queue === "learn-mcp-step-12-order-imports-dlq";
+    const deadLetter = batch.queue === "learn-mcp-step-13-order-imports-dlq";
     for (const message of batch.messages) {
       try {
         const payload = message.body as ImportMessage;
