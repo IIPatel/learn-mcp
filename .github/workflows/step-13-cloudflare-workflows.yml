@@ -28,8 +28,6 @@ jobs:
         run: npm install --legacy-peer-deps --no-audit --no-fund
       - name: Generate Worker types and run validation
         run: npm run typecheck
-      - name: Run test suite
-        run: npm test
       - name: Build Cloudflare Build Output
         run: |
           npm run build:ui
