@@ -95,38 +95,40 @@ export function createImportRepository(connectionString: string, identity: Ident
         return { ...rows[0], finished: ["completed","completed_with_errors","refused","failed"].includes(String(rows[0].status)), failures };
       });
     },
+    async belongsToUser(importId: string) {
+      return scoped(async (tx) => {
+        const rows = await tx`SELECT user_id FROM imports WHERE org_id=${identity.organizationId} AND import_id=${importId} LIMIT 1`;
+        return rows.length > 0 && String(rows[0].user_id) === identity.userId;
+      });
+    },
     async process(rows: ImportRow[], importId: string) {
-      for (const row of rows) {
-        try {
-          await scoped(async (tx) => {
-            const existing = await tx`SELECT status FROM import_rows WHERE org_id=${identity.organizationId} AND import_id=${importId} AND row_number=${row.rowNumber} LIMIT 1`;
-            if (existing.length) return;
-            const customer = await tx`SELECT customer_id FROM customers WHERE org_id=${identity.organizationId} AND customer_id=${row.customerId} LIMIT 1`;
-            if (!customer.length) throw new Error("Customer ID was not found in this company.");
-            const product = await tx`SELECT catalog_price FROM products WHERE org_id=${identity.organizationId} AND product_id=${row.productId} LIMIT 1`;
-            if (!product.length) throw new Error("Product ID was not found in this company.");
-            const orderId = "imp-" + importId + "-" + row.rowNumber;
-            await tx`INSERT INTO orders(org_id,order_id,customer_id,order_date)
-              VALUES(${identity.organizationId},${orderId},${row.customerId},${row.orderDate}) ON CONFLICT(org_id,order_id) DO NOTHING`;
-            await tx`INSERT INTO order_items(org_id,order_id,line_no,product_id,quantity,unit_price)
-              VALUES(${identity.organizationId},${orderId},1,${row.productId},${row.quantity},${product[0].catalog_price})
-              ON CONFLICT(org_id,order_id,line_no) DO NOTHING`;
-            await tx`INSERT INTO import_rows(org_id,import_id,row_number,status,order_id,reason,created_at)
-              VALUES(${identity.organizationId},${importId},${row.rowNumber},'done',${orderId},NULL,now()) ON CONFLICT DO NOTHING`;
-            await refreshCounts(tx, importId);
-          });
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : "Row could not be imported.";
-          if (!/Customer ID was not found|Product ID was not found/.test(reason)) throw error;
-          await scoped(async (tx) => {
-            await tx`INSERT INTO import_rows(org_id,import_id,row_number,status,order_id,reason,created_at)
-              VALUES(${identity.organizationId},${importId},${row.rowNumber},'failed',NULL,${reason.slice(0,300)},now()) ON CONFLICT DO NOTHING`;
-            await refreshCounts(tx, importId);
-          });
-        }
-      }
       await scoped(async (tx) => {
-        await tx`UPDATE imports SET status='processing',updated_at=now() WHERE org_id=${identity.organizationId} AND import_id=${importId} AND status='queued'`;
+        await tx`UPDATE imports SET status='processing',updated_at=now()
+          WHERE org_id=${identity.organizationId} AND import_id=${importId} AND status='queued'`;
+        for (const row of rows) {
+          const existing = await tx`SELECT status FROM import_rows
+            WHERE org_id=${identity.organizationId} AND import_id=${importId} AND row_number=${row.rowNumber} LIMIT 1`;
+          if (existing.length) continue;
+          const customer = await tx`SELECT customer_id FROM customers
+            WHERE org_id=${identity.organizationId} AND customer_id=${row.customerId} LIMIT 1`;
+          const product = customer.length ? await tx`SELECT catalog_price FROM products
+            WHERE org_id=${identity.organizationId} AND product_id=${row.productId} LIMIT 1` : [];
+          const reason = !customer.length ? "Customer ID was not found in this company."
+            : !product.length ? "Product ID was not found in this company." : null;
+          if (reason) {
+            await tx`INSERT INTO import_rows(org_id,import_id,row_number,status,order_id,reason,created_at)
+              VALUES(${identity.organizationId},${importId},${row.rowNumber},'failed',NULL,${reason},now()) ON CONFLICT DO NOTHING`;
+            continue;
+          }
+          const orderId = "imp-" + importId + "-" + row.rowNumber;
+          await tx`INSERT INTO orders(org_id,order_id,customer_id,order_date)
+            VALUES(${identity.organizationId},${orderId},${row.customerId},${row.orderDate}) ON CONFLICT(org_id,order_id) DO NOTHING`;
+          await tx`INSERT INTO order_items(org_id,order_id,line_no,product_id,quantity,unit_price)
+            VALUES(${identity.organizationId},${orderId},1,${row.productId},${row.quantity},${product[0].catalog_price})
+            ON CONFLICT(org_id,order_id,line_no) DO NOTHING`;
+          await tx`INSERT INTO import_rows(org_id,import_id,row_number,status,order_id,reason,created_at)
+            VALUES(${identity.organizationId},${importId},${row.rowNumber},'done',${orderId},NULL,now()) ON CONFLICT DO NOTHING`;
+        }
         await refreshCounts(tx, importId);
       });
     },
