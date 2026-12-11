@@ -14,19 +14,24 @@ Live MCP URL: https://learn-mcp-step-12.ipatel-me.workers.dev/mcp
 
 ## Shared infrastructure note
 
-Cloudflare's D1 database quota was reached, so Step 12 reuses Step 11's D1 authentication database. Step 12 has its own KV namespace and queues. The existing Step 11 Hyperdrive configurations are reused; migration 009 was applied to both shared and enterprise databases on the existing Neon `step-10` branch. Earlier Workers were not changed.
+- Step 12 uses a dedicated D1 authentication database. Its OAuth clients, consent records, tokens, sessions and signing keys are isolated from Step 11.
+- Step 11 remains bound to its original D1 database; its existing user, company and OAuth records were not changed.
+- Step 12 reuses the existing Step 11 Hyperdrive configurations; migration 009 was applied to both shared and enterprise databases on the existing Neon `step-10` branch. Earlier Workers were not changed.
+- The prior Step 12 shared-D1 shortcut was removed after it was found to cause cross-step OAuth consent/resource interference.
+- The existing user credential and company membership have not yet been migrated into the new Step 12 D1. The new database is schema-initialized and empty. First-time Step 12 registration is required; after registration, the existing company identity can be reattached to preserve its organization-scoped business data. Do not claim account migration is complete.
 
 ## Deployment verification (11 December 2026)
 
-- Cloudflare Workers Build completed successfully for the `bootcamp/step-12-queues` branch.
+- Cloudflare Workers Build completed successfully for the `bootcamp/step-12-queues` branch (build `bba07133-df65-4f29-a5c4-238333487fc0`).
 - Deployed Worker: `learn-mcp-step-12`.
-- Active deployed version after the final build: `7b9ee1ad-2358-425e-8ea5-df2346b9ac7d`.
-- Build checks: TypeScript typecheck passed; all 85 unit tests passed; query-security checks passed; migration checks passed; production build and deploy completed.
+- Active deployed version after the isolation build: `3a52f6eb-bdf1-4180-8258-7b53934912a0` (version 8).
+- Build checks: TypeScript typecheck passed; unit tests passed; query-security checks passed; migration checks passed; production build and deploy completed.
 - Cloudflare confirmed the producer, order-import consumer and dead-letter consumer are bound to the Worker.
-- D1 `tenant_config` table exists in the shared Step 11 auth database. Neon migration 009 was applied to both shared and enterprise databases.
+- D1 auth schema and `tenant_config` are initialized in the dedicated Step 12 database; it contains no copied user, organization, OAuth client, consent, token or session records yet.
+- The original Step 11 D1 still contains its original user/company membership and OAuth records.
 - The account API confirms the main queue uses batch size 10, maximum retries 3, 5-second maximum wait and the configured dead-letter queue; the DLQ has its own consumer.
-- Cloudflare deployment history confirms the latest version is deployed at 100%.
-- Still to verify interactively: OAuth sign-in, actual CSV import/status in both clients, duplicate delivery, row-level failures, and mid-import membership revocation. Do not tag until these checks and screenshots are complete.
+- The corrected live smoke script now defaults to Step 12, checks path-specific protected-resource and authorization-server discovery, and asserts that an unauthenticated MCP initialize request receives HTTP 401 with a resource-metadata challenge. The build does not execute this live script; it remains a separate verification.
+- Still to verify interactively: first-time Step 12 registration, Claude and ChatGPT connection, actual CSV import/status, duplicate delivery, row-level failures, and mid-import membership revocation. Do not tag until these checks and screenshots are complete.
 
 ## Client test plan
 
