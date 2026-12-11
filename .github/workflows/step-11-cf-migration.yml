@@ -1,0 +1,50 @@
+name: Step 11 — Cloudflare CLI migration
+
+on:
+  push:
+    branches: ["step-11-cf-migration"]
+    paths:
+      - "step-11-durable-objects/**"
+      - ".github/workflows/step-11-cf-migration.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-11-durable-objects
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: step-11-cf-migration
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install existing step dependencies without creating a lockfile
+        run: npm install --legacy-peer-deps --no-package-lock --no-audit --no-fund
+      - name: Preview Wrangler migration
+        run: npx cf migrate --dry-run
+      - name: Apply Wrangler migration
+        run: npx cf migrate
+      - name: Report generated migration follow-ups
+        run: |
+          echo "===== cloudflare.config.ts ====="
+          cat cloudflare.config.ts
+          echo "===== Wrangler references remaining in scripts/workflows ====="
+          grep -RInE 'wrangler (dev|deploy|types)|npx wrangler' package.json ../.github/workflows || true
+      - name: Commit generated migration files to this isolated branch
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add step-11-durable-objects/package.json step-11-durable-objects/cloudflare.config.ts step-11-durable-objects/wrangler.jsonc
+          if git diff --cached --quiet; then
+            echo "No migration changes to commit."
+          else
+            git commit -m "Migrate Step 11 configuration to Cloudflare CLI"
+            git push origin HEAD:step-11-cf-migration
+          fi
