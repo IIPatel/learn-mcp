@@ -2,7 +2,7 @@ name: Step 11 — Durable Objects
 
 on:
   push:
-    branches: ["step-11-durable-objects"]
+    branches: ["step-11-durable-objects", "step-11-cf-migration"]
     paths:
       - "step-11-durable-objects/**"
       - ".github/workflows/step-11-durable-objects.yml"
@@ -30,6 +30,7 @@ jobs:
       - run: npm run test:security
       - run: npm run check:migration
       - name: Verify deployment credential
+        if: github.ref_name == 'step-11-durable-objects'
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::CLOUDFLARE_API_TOKEN Actions secret is not configured."
@@ -39,7 +40,11 @@ jobs:
         run: npm run build:ui && npm run embed:widgets
       - name: Build Worker with Cloudflare CLI
         run: npm run build
+      - name: Dry-run prebuilt Worker with Cloudflare CLI
+        if: github.ref_name == 'step-11-cf-migration'
+        run: npx cf deploy --prebuilt --dry-run
       - name: Deploy prebuilt Worker with Cloudflare CLI
+        if: github.ref_name == 'step-11-durable-objects'
         run: npx cf deploy --prebuilt
       - uses: actions/upload-artifact@v4
         with:
