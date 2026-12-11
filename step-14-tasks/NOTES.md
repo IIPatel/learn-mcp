@@ -23,6 +23,7 @@ The Step 13 `start_sales_report` and `get_report_status` tools remain available 
 
 - **Claude Free:** Tasks is not included in the plan eligibility described by the step README. The documented GA plans are Pro, Max and Ultra; Team and Enterprise were described as rolling out.
 - **ChatGPT:** The MCP client support matrix does not currently list Tasks as a supported extension. Do not assume Tasks support from MCP Apps support.
+- **Native Tasks negotiation was not demonstrated:** the available Claude and ChatGPT Free client tiers did not provide a verifiable Tasks-capable client session. This is a client-tier limitation, not evidence that the server-side Tasks implementation is absent. The server's compatibility fallback was successfully tested: `start_sales_report` ran the 12-month report and `get_report_status` confirmed it reached `awaiting_approval`. The report contained seeded sales data, and it was deliberately left unapproved and unpublished.
 - The Step 14 client screenshots should therefore show the Step 13 fallback report tools working in each client and make the native Tasks support limitation clear. If a client advertises Tasks at test time, show the task lifecycle instead.
 
 ## How to run
