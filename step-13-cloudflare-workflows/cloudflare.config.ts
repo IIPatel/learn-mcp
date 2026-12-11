@@ -31,6 +31,11 @@ export default defineConfig({
         },
       }),
       AI: bindings.ai(),
+      GenerateSalesReportWorkflow: bindings.workflow({
+        name: "generate-sales-report",
+        worker: "learn-mcp-step-13",
+        exportName: "GenerateSalesReportWorkflow",
+      }),
       ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-13-order-imports" }),
       BETTER_AUTH_SECRET: bindings.secret(),
       MIGRATION_SECRET: bindings.secret(),
