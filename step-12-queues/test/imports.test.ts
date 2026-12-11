@@ -14,9 +14,10 @@ describe("order import CSV", () => {
   it("rejects unexpected headers", () => {
     expect(() => parseOrderCsv("customer,product,quantity,date\ncus-1,prd-1,1,2026-12-01")).toThrow(/header must be exactly/);
   });
-  it("rejects invalid quantities and dates", () => {
-    expect(() => parseOrderCsv("customer_id,product_id,quantity,order_date\ncus-1,prd-1,0,2026-12-01")).toThrow(/invalid/);
-    expect(() => parseOrderCsv("customer_id,product_id,quantity,order_date\ncus-1,prd-1,1,2026-99-99")).toThrow(/invalid/);
+  it("preserves invalid row values for row-level consumer reporting", () => {
+    const rows = parseOrderCsv("customer_id,product_id,quantity,order_date\ncus-1,prd-1,0,2026-99-99");
+    expect(rows[0].quantity).toBe(0);
+    expect(rows[0].orderDate).toBe("2026-99-99");
   });
   it("rejects imports over 500 rows", () => {
     const rows = Array.from({ length: 501 }, () => "cus-1,prd-1,1,2026-12-01").join("\n");
