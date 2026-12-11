@@ -9,7 +9,7 @@ import { applyAuthMigrations } from "./migrate";
 import { resolveTenantContext, tenantKey, tenantObjectName, tenantEnvelope, requireTenantAdmin, type TenantContext } from "./tenant";
 import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, renderSignUp } from "./pages";
 import { fetchClientMetadataResource } from "./cimd-transport";
-import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from "./sales";
+import { BUSINESS_QUESTIONS, createSalesRepository, verifyDatabaseConnection, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
@@ -835,6 +835,28 @@ export default {
       }
       const result = await applyAuthMigrations();
       return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
+    }
+    if (url.pathname === "/__internal/db-health") {
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
+      const expected = migrationEnv.MIGRATION_SECRET;
+      const authorization = request.headers.get("authorization") ?? "";
+      const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!expected || !supplied || !(await constantTimeEqual(supplied, expected))) {
+        return new Response("Unauthorized", { status: 401, headers: { "cache-control": "no-store", "www-authenticate": "Bearer" } });
+      }
+      const bindings = env as typeof env & {
+        HYPERDRIVE_SHARED?: { connectionString: string };
+        HYPERDRIVE_ENTERPRISE?: { connectionString: string };
+      };
+      if (!bindings.HYPERDRIVE_SHARED?.connectionString || !bindings.HYPERDRIVE_ENTERPRISE?.connectionString) {
+        return Response.json({ ok: false, error: "A Hyperdrive binding is missing." }, { status: 503, headers: { "cache-control": "no-store" } });
+      }
+      const [shared, enterprise] = await Promise.all([
+        verifyDatabaseConnection(bindings.HYPERDRIVE_SHARED.connectionString),
+        verifyDatabaseConnection(bindings.HYPERDRIVE_ENTERPRISE.connectionString),
+      ]);
+      return Response.json({ ok: true, databases: { shared, enterprise } }, { headers: { "cache-control": "no-store" } });
     }
     if (url.pathname === "/mcp") return protectedMcp(request);
     if (url.pathname === "/sign-in") return renderSignIn(request);
