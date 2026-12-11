@@ -17,6 +17,8 @@ Git branch: `bootcamp/step-14-tasks`
 
 Migrations 001–011 have been applied to the shared and enterprise branches. The Step 14 task table is protected by row-level security and scoped to `org_id`.
 
+The migration fixtures initially belong to the reserved `demo-stockroom` source tenant. After the first Step 14 user signs in and creates a company, obtain that exact organization UUID from the Step 14 D1 `organization` table. Run `npm run db:seed-company` once against each Neon tier branch with `DATABASE_URL` set to that branch's owner connection string and `TARGET_ORG_ID` set to the UUID. The seed script refuses to merge into a company that already has sales rows. Do not use `demo-stockroom` as the target.
+
 ## Remaining deployment prerequisite
 
 Cloudflare Hyperdrive validates the Neon username/password during configuration creation. The Cloudflare API rejected placeholder credentials, and the connector safety boundary does not permit forwarding privileged database credentials between the Neon and Cloudflare accounts. Create two Hyperdrive configs in the second Cloudflare account using the branch credentials, with query caching disabled. On both Neon branches, set a strong password for the `mcp_connector` role (the shared role already has LOGIN; enable LOGIN on enterprise) using the Neon SQL editor. Use the same password on both branches and do not paste it into ChatGPT: `ALTER ROLE mcp_connector WITH LOGIN PASSWORD '<your strong password>';`.
