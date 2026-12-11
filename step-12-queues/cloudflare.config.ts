@@ -1,20 +1,20 @@
-import { bindings, defineConfig, exports } from "cf/config";
+import { bindings, defineConfig, exports, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
   worker: {
-    name: "learn-mcp-step-11",
+    name: "learn-mcp-step-12",
     entrypoint,
     compatibilityDate: "2026-12-04",
     workersDev: true,
     env: {
-      BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-11.ipatel-me.workers.dev"),
+      BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-12.ipatel-me.workers.dev"),
       AUTH_DB: bindings.d1({
         name: "learn-mcp-step-11-auth",
         id: "39b1d827-05cb-469a-a5f1-2297b8189636",
       }),
       COMPANY_SETTINGS: bindings.kv({
-        id: "69d4fc2b092c4bb9b8a652ad54d1233b",
+        id: "3966ac27ca2b40078bc6290a84a621ec",
       }),
       HYPERDRIVE_SHARED: bindings.hyperdrive({
         id: "9c195db1eb1b4c97a27d16cc48c07603",
@@ -29,9 +29,14 @@ export default defineConfig({
         },
       }),
       AI: bindings.ai(),
+      ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-12-order-imports" }),
       BETTER_AUTH_SECRET: bindings.secret(),
       MIGRATION_SECRET: bindings.secret(),
     },
+    triggers: [
+      triggers.queue({ name: "learn-mcp-step-12-order-imports", deadLetterQueue: "learn-mcp-step-12-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3, retryDelay: 10 }),
+      triggers.queue({ name: "learn-mcp-step-12-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3 }),
+    ],
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
     },
