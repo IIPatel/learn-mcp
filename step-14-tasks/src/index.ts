@@ -582,7 +582,7 @@ async function handleTaskProtocolRequest(
   const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
   try {
     const task = await tasks.get(taskId);
-    if (!canAccessTask(task, identity) || !workflow) return rpcError(id, -32001, "Task not found.");
+    if (!task || !workflow || !canAccessTask(task, identity)) return rpcError(id, -32001, "Task not found.");
     if (rpc.method === "tasks/get") {
       if (task.status === "working" || task.status === "input_required") {
         try {
