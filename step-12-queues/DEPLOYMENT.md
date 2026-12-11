@@ -32,7 +32,7 @@ Each message carries the Step 7 tenant envelope (`orgId`, `userId`, `requestId`)
 - Git branch: `bootcamp/step-12-queues`.
 - Cloudflare Worker Builds trigger: `Step 12 Queues deployment`.
 - Build command: `bun run typecheck && bun run test:security && bun run check:migration && bun run build`.
-- Deploy command: `bunx cf deploy --prebuilt`.
+- Deploy command: `bunx cf deploy --prebuilt --force`.
 - Build root: `step-12-queues`.
 
 ## Verification still required before tagging
