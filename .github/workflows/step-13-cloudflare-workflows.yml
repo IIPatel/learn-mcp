@@ -85,7 +85,7 @@ jobs:
             });
             if (!tokenResponse.ok) throw new Error("GitHub OIDC token request failed: " + tokenResponse.status);
             const token = (await tokenResponse.json()).value;
-            const response = await fetch("https://learn-mcp-step-13-deploy-bridge.ipatel-me.workers.dev/stage", {
+            const response = await fetch("https://learn-mcp-step-13-deploy-bridge.yolkova.workers.dev/stage", {
               method: "POST",
               headers: { authorization: "Bearer " + token, "content-type": "application/json" },
               body: JSON.stringify(payload)
