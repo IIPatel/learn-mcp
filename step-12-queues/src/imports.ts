@@ -5,7 +5,7 @@ export type ImportRow = {
   rowNumber: number;
   customerId: string;
   productId: string;
-  quantity: number;
+  quantity: number | null;
   orderDate: string;
 };
 export type ImportMessage = {
@@ -47,12 +47,8 @@ export function parseOrderCsv(csv: string): ImportRow[] {
   if (records.length - 1 > 500) throw new Error("An import is limited to 500 data rows per call.");
   return records.slice(1).map((cells, index) => {
     if (cells.length !== 4) throw new Error("CSV row " + (index + 2) + " must contain exactly four columns.");
-    const quantity = Number(cells[2]);
-    if (!cells[0] || cells[0].length > 128 || !cells[1] || cells[1].length > 128 ||
-        !Number.isInteger(quantity) || quantity < 1 || quantity > 10000 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(cells[3]) || Number.isNaN(Date.parse(cells[3] + "T00:00:00Z"))) {
-      throw new Error("CSV row " + (index + 2) + " has an invalid customer_id, product_id, quantity or order_date.");
-    }
+    const quantity = /^\d+$/.test(cells[2]) ? Number(cells[2]) : null;
+    // Preserve row-level data errors so the consumer can report them individually.
     return { rowNumber: index + 2, customerId: cells[0], productId: cells[1], quantity, orderDate: cells[3] };
   });
 }
@@ -109,11 +105,20 @@ export function createImportRepository(connectionString: string, identity: Ident
           const existing = await tx`SELECT status FROM import_rows
             WHERE org_id=${identity.organizationId} AND import_id=${importId} AND row_number=${row.rowNumber} LIMIT 1`;
           if (existing.length) continue;
-          const customer = await tx`SELECT customer_id FROM customers
-            WHERE org_id=${identity.organizationId} AND customer_id=${row.customerId} LIMIT 1`;
+          const date = new Date(row.orderDate + "T00:00:00Z");
+          const validDate = /^\d{4}-\d{2}-\d{2}$/.test(row.orderDate) &&
+            Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === row.orderDate;
+          const validIds = row.customerId.length > 0 && row.customerId.length <= 128 &&
+            row.productId.length > 0 && row.productId.length <= 128;
+          const validQuantity = Number.isInteger(row.quantity) && row.quantity !== null && row.quantity >= 1 && row.quantity <= 10000;
+          const customer = validIds && validQuantity && validDate ? await tx`SELECT customer_id FROM customers
+            WHERE org_id=${identity.organizationId} AND customer_id=${row.customerId} LIMIT 1` : [];
           const product = customer.length ? await tx`SELECT catalog_price FROM products
             WHERE org_id=${identity.organizationId} AND product_id=${row.productId} LIMIT 1` : [];
-          const reason = !customer.length ? "Customer ID was not found in this company."
+          const reason = !validIds ? "Customer and product IDs must each contain 1–128 characters."
+            : !validQuantity ? "Quantity must be a whole number between 1 and 10000."
+            : !validDate ? "Order date must be a real date in YYYY-MM-DD format."
+            : !customer.length ? "Customer ID was not found in this company."
             : !product.length ? "Product ID was not found in this company." : null;
           if (reason) {
             await tx`INSERT INTO import_rows(org_id,import_id,row_number,status,order_id,reason,created_at)
