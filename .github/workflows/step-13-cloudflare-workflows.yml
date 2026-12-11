@@ -37,6 +37,15 @@ jobs:
         run: |
           test -s .cloudflare/output/v1/config.json
           find .cloudflare/output/v1 -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort
+      - name: Deploy corrected Step 13 Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN is not configured."
+            exit 1
+          fi
+          npx cf deploy --prebuilt --force --message "Step 13 Workflow binding fix"
       - name: Smoke-test deployed Step 13 /mcp and OAuth metadata
         run: |
           node <<'NODE'
