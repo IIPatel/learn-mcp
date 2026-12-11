@@ -21,6 +21,10 @@ const questionSql: Record<BusinessQuestion, string> = {
   recent_orders: "SELECT o.order_id,o.order_date,c.full_name,sum(i.quantity*i.unit_price)::numeric(12,2) AS total FROM orders o JOIN customers c USING(org_id,customer_id) JOIN order_items i USING(org_id,order_id) WHERE o.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY o.order_id,o.order_date,c.full_name ORDER BY o.order_date DESC LIMIT 20",
 };
 
+export function getCustomerLookupSql(): string {
+  return "SELECT customer_id AS \"customerId\", full_name AS \"fullName\", email, city FROM customers WHERE org_id=$1 AND (position(lower($2) in lower(full_name)) > 0 OR position(lower($2) in lower(email)) > 0) ORDER BY CASE WHEN lower(full_name)=lower($2) THEN 0 ELSE 1 END, full_name LIMIT $3";
+}
+
 export function getBusinessQuestionSql(question: BusinessQuestion): string {
   return questionSql[question];
 }
@@ -171,6 +175,12 @@ export function createSalesRepository(connectionString: string, identity: Identi
           ON CONFLICT (org_id) DO UPDATE SET sales_target=EXCLUDED.sales_target,product_terms=EXCLUDED.product_terms,sign_off_steps=EXCLUDED.sign_off_steps,updated_at=now()`;
         return { salesTarget: String(salesTarget), productTerms, signOffSteps };
       });
+    },
+
+    async findCustomersByName(name: string, limit = 10) {
+      const needle = name.trim();
+      if (needle.length < 2) throw new Error("Enter at least two characters of the customer's name.");
+      return forTenant(async (tx) => tx.unsafe(getCustomerLookupSql(), [identity.organizationId, needle, Math.min(Math.max(limit, 1), 20)]));
     },
 
     async createOrder(input: NewOrder) {
