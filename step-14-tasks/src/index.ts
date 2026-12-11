@@ -452,7 +452,7 @@ Composite tenant keys prevent cross-company references." }] };
   server.registerTool("generate_sales_report", {
     title: "Generate a sales report",
     description: "Generate a sales report for a specified date range. For clients that support MCP Tasks, the server returns a durable task handle immediately. Otherwise this tool returns a Workflow run ID; use get_report_status. Reports longer than 12 months require the Tasks extension and explicit user confirmation.",
-    inputSchema: { fromDate: z.string().date().optional(), toDate: z.string().date().optional() },
+    inputSchema: z.object({ fromDate: z.string().date().optional(), toDate: z.string().date().optional() }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }, async ({ fromDate, toDate }) => {
     await enforceWriteLimit();
@@ -489,7 +489,7 @@ Composite tenant keys prevent cross-company references." }] };
   registerAppTool(server, "show_task_status", {
     title: "Show background task status",
     description: "Display the current state of a sales-report task in the TaskStatus widget. The task must belong to the signed-in user and company.",
-    inputSchema: { taskId: z.string().min(1).max(100) },
+    inputSchema: z.object({ taskId: z.string().min(1).max(100) }),
     annotations: { readOnlyHint: true },
     _meta: { ui: { resourceUri: TASK_STATUS_UI_URI } },
   }, async ({ taskId }) => {
@@ -532,8 +532,10 @@ function reportDates(args: unknown): { fromDate: string; toDate: string; require
   const input = args && typeof args === "object" ? args as Record<string, unknown> : {};
   const toDate = typeof input.toDate === "string" ? input.toDate : new Date().toISOString().slice(0, 10);
   const fromDate = typeof input.fromDate === "string" ? input.fromDate : new Date(Date.parse(toDate + "T00:00:00Z") - 365 * 86400000).toISOString().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate) ||
-      Number.isNaN(Date.parse(fromDate + "T00:00:00Z")) || Number.isNaN(Date.parse(toDate + "T00:00:00Z")) || fromDate > toDate) {
+  const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(value + "T00:00:00Z")) &&
+    new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+  if (!validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
     throw new Error("Provide valid ISO dates with fromDate on or before toDate.");
   }
   const days = (Date.parse(toDate + "T00:00:00Z") - Date.parse(fromDate + "T00:00:00Z")) / 86400000;

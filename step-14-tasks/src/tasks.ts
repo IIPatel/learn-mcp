@@ -15,8 +15,9 @@ export function clientSupportsTasks(meta: unknown): boolean {
   const capabilities = root["io.modelcontextprotocol/clientCapabilities"];
   if (!capabilities || typeof capabilities !== "object") return false;
   const extensions = (capabilities as Record<string, unknown>).extensions;
-  return !!extensions && typeof extensions === "object"
-    && Object.prototype.hasOwnProperty.call(extensions, TASKS_EXTENSION_ID);
+  if (!extensions || typeof extensions !== "object") return false;
+  const taskCapability = (extensions as Record<string, unknown>)[TASKS_EXTENSION_ID];
+  return !!taskCapability && typeof taskCapability === "object" && !Array.isArray(taskCapability);
 }
 
 export function canAccessTask(task: Pick<StoredTask, "orgId" | "userId"> | null, identity: Identity): boolean {
