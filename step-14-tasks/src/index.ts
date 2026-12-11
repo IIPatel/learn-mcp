@@ -687,7 +687,7 @@ const protectedMcp = requireMcpAuth(
     const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: tenant.role };
     const taskResponse = await handleTaskProtocolRequest(request, tenant, identity, connection.connectionString);
     if (taskResponse) return taskResponse;
-    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "reject" });
+    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "stateless" });
     return handler.fetch(request, { authInfo });
   },
   { resource, requiredScopes: ["mcp:tools"] },
