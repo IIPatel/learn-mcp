@@ -17,6 +17,8 @@ export default defineConfig({
       AI: bindings.ai(),
       GenerateSalesReportWorkflow: bindings.workflow({ name: "generate-sales-report-step-14", worker: "learn-mcp-step-14", exportName: "GenerateSalesReportWorkflow" }),
       ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-14-order-imports" }),
+      BETTER_AUTH_SECRET: bindings.secret(),
+      MIGRATION_SECRET: bindings.secret(),
     },
     triggers: [
       triggers.queue({ name: "learn-mcp-step-14-order-imports", deadLetterQueue: "learn-mcp-step-14-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3, retryDelay: 10 }),
