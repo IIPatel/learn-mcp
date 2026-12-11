@@ -49,10 +49,18 @@ jobs:
           status=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$worker_url")
           if [ "$status" = "404" ]; then
             umask 077
-            printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\n' "$(openssl rand -base64 48)" "$(openssl rand -base64 48)" > .step14-secrets
+            BETTER_AUTH_SECRET="$(openssl rand -base64 48)"
+            MIGRATION_SECRET="$(openssl rand -base64 48)"
+            printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" > .step14-secrets
+            echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
             npx cf deploy --prebuilt --force --secrets-file .step14-secrets --message "Step 14 initial MCP Tasks deployment"
             rm -f .step14-secrets
           elif [ "$status" = "200" ]; then
+            MIGRATION_SECRET="$(openssl rand -base64 48)"
+            payload="$(jq -n --arg name "MIGRATION_SECRET" --arg text "$MIGRATION_SECRET" '{name:$name,type:"secret_text",text:$text}')"
+            response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
+            echo "$response" | jq -e '.success == true' >/dev/null
+            echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
             npx cf deploy --prebuilt --force --message "Step 14 MCP Tasks deployment"
           else
             echo "::error::Could not determine whether the Step 14 Worker already exists (HTTP $status)."
@@ -74,7 +82,19 @@ jobs:
             });
             const challenge = mcp.headers.get("www-authenticate") || "";
             if (mcp.status !== 401 || !challenge.includes("resource_metadata")) throw new Error("Unauthenticated /mcp challenge failed: status=" + mcp.status + " challenge=" + challenge);
-            console.log(JSON.stringify({ protectedResourceDiscovery: "passed", resource: metadata.resource, mcpUnauthenticatedChallenge: "passed", mcpStatus: mcp.status }));
+            const dbHealth = await fetch(base + "/__internal/db-health", {
+              method: "POST",
+              headers: { "Authorization": "Bearer " + process.env.MIGRATION_SECRET }
+            });
+            const db = await dbHealth.json();
+            if (dbHealth.status !== 200 || db.ok !== true) throw new Error("Hyperdrive database health check failed: " + JSON.stringify(db));
+            for (const tier of ["shared", "enterprise"]) {
+              const result = db.databases?.[tier];
+              if (!result || result.database !== "neondb" || !result.has_orders_table || !result.has_tasks_table || !result.has_report_jobs_table) {
+                throw new Error("Hyperdrive " + tier + " schema verification failed: " + JSON.stringify(result));
+              }
+            }
+            console.log(JSON.stringify({ protectedResourceDiscovery: "passed", resource: metadata.resource, mcpUnauthenticatedChallenge: "passed", mcpStatus: mcp.status, hyperdrive: { shared: "connected; sales/tasks/report tables present", enterprise: "connected; sales/tasks/report tables present" } }));
           })().catch((error) => { console.error(error); process.exit(1); });
           NODE
       - uses: actions/upload-artifact@v4
