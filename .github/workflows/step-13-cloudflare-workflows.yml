@@ -39,10 +39,10 @@ jobs:
           find .cloudflare/output/v1 -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort
       - name: Deploy corrected Step 13 Worker
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Repository secret CLOUDFLARE_API_TOKEN is not configured."
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN2 is not configured."
             exit 1
           fi
           npx cf deploy --prebuilt --force --message "Step 13 Workflow binding fix"
