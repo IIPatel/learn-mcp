@@ -116,7 +116,9 @@ type ReportWorkflow = {
   }>;
 };
 
-function createServer(identity: Identity, tenant: TenantContext, connectionString: string, workflow: ReportWorkflow): McpServer {
+function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
+  const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
+  if (!workflow) throw new Error("The sales-report Workflow binding is not configured.");
   const userState = exports.UserState.getByName(tenantObjectName(tenant));
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
@@ -473,8 +475,7 @@ Composite tenant keys prevent cross-company references." }] };
   return server;
 }
 
-function createProtectedMcp(workflow: ReportWorkflow) {
-  return requireMcpAuth(
+const protectedMcp = requireMcpAuth(
   auth,
   async (request, claims) => {
     const tenant = await resolveTenantContext(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
@@ -498,12 +499,11 @@ function createProtectedMcp(workflow: ReportWorkflow) {
     const connection = tenant.hyperdriveBinding === "HYPERDRIVE_ENTERPRISE" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
     if (!connection?.connectionString) return new Response(JSON.stringify({error:"tenant_database_unavailable",message:"The selected tenant database binding is not configured."}), {status:503,headers:{"content-type":"application/json"}});
     const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: tenant.role };
-    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString, workflow), { legacy: "reject" });
+    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "reject" });
     return handler.fetch(request, { authInfo });
   },
   { resource, requiredScopes: ["mcp:tools"] },
-  );
-}
+);
 
 let authMigrationPromise: Promise<void> | null = null;
 
@@ -573,7 +573,7 @@ export default {
       }
     }
   },
-  async fetch(request: Request, _runtimeEnv: Env, ctx: ExecutionContext & { exports: { GenerateSalesReportWorkflow: ReportWorkflow } }): Promise<Response> {
+  async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
     // RFC 8414 requires path-insertion discovery for issuers with a path:
@@ -648,7 +648,7 @@ export default {
       const result = await applyAuthMigrations();
       return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
     }
-    if (url.pathname === "/mcp") return createProtectedMcp(ctx.exports.GenerateSalesReportWorkflow)(request);
+    if (url.pathname === "/mcp") return protectedMcp(request);
     if (url.pathname === "/sign-in") return renderSignIn(request);
     if (url.pathname === "/sign-up") return renderSignUp(request);
     if (url.pathname === "/sign-out") return renderSignOut();
