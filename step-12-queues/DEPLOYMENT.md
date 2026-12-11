@@ -1,28 +1,45 @@
-# Step 11 deployment
+# Step 12 deployment
 
-Worker: `learn-mcp-step-11`
-Endpoint: `https://learn-mcp-step-11.ipatel-me.workers.dev/mcp`
+Worker: `learn-mcp-step-12`
+Endpoint: `https://learn-mcp-step-12.ipatel-me.workers.dev/mcp`
 
-This step adds the SQLite-backed `UserState` Durable Object. Its deterministic name is derived only from the verified tenant and user IDs: `org:<orgId>:user:<userId>`.
+## Queues
 
-The Step 11 Worker has its own D1 authentication database and KV namespace. The Hyperdrive bindings currently point to the existing Step 10 Neon configurations because the Neon project refused a new branch with `branches limit exceeded`. Treat the shared Neon database as shared infrastructure, not as proof that a newly registered company already has demo rows.
+- Producer/consumer queue: `learn-mcp-step-12-order-imports`
+- Dead-letter queue: `learn-mcp-step-12-order-imports-dlq`
+- Consumer batch size: 10 queue messages (each message carries up to 50 CSV rows).
+- Maximum retries: 3, then the failed message moves to the dead-letter queue.
+- Batch timeout: 5 seconds; retry delay: 10 seconds.
+- The dead-letter queue has its own consumer, which records the affected rows as failed.
 
-## New-company data provisioning
+## Import contract
 
-Better Auth signup creates the company and owner membership in the Step 11 D1 database. That creates the tenant identity; it does **not** automatically create matching rows in Neon. Shared-tier routing defaults to `HYPERDRIVE_SHARED` when no `tenant_config` row exists.
+CSV header: `customer_id,product_id,quantity,order_date`
 
-After a company is created, copy the demo fixture rows to that exact company's `org_id` using `npm run db:seed-company`. Set `TARGET_ORG_ID` to the UUID from the Step 11 D1 `organization.id` row (cross-checked against its `member.organizationId`), and `DATABASE_URL` to the Step 11 shared Neon database connection. Never use an org ID from another Step, another company, or the `demo-stockroom` source tenant.
+Each row is one order line. The producer validates the CSV structure and 500-row/180-KB limits, creates a tenant-owned import record, splits rows into batches of 50, and returns the import ID without waiting for the consumer.
 
-The seed script:
-- refuses the demo source tenant and refuses to merge into a company that already has sales data;
-- copies customers, categories, products, orders, order items and staging fixtures in one Neon transaction;
-- preserves product descriptions **and** `description_embedding`, which the `find_products` semantic search needs;
-- is safe to rerun after a failed transaction because the copy is atomic.
+Each message carries the Step 7 tenant envelope (`orgId`, `userId`, `requestId`). The consumer re-resolves current membership and role from D1 for every message, checks that the import belongs to the same company and user, and routes to the shared or enterprise Hyperdrive binding. A removed user or revoked import role causes remaining rows to be marked refused. Valid rows are written in one Neon transaction per 50-row message. The composite key `(org_id, import_id, row_number)` and deterministic order IDs make duplicate delivery idempotent. Invalid customer/product IDs, quantity or date are recorded as row-level failures.
 
-Do not commit `DATABASE_URL` or put it in source control. Verify product/customer counts using the exact target `org_id` before testing order creation.
+## Shared infrastructure constraints
 
-Required Worker secrets: `BETTER_AUTH_SECRET` and `MIGRATION_SECRET`. They must be set on the Step 11 Worker, not committed to this repository.
+- The Step 12 D1 binding reuses the Step 11 authentication database because the Cloudflare account had reached its D1 database quota (10 databases). This keeps the existing user/company identity available without deleting or modifying an earlier step's Worker.
+- Step 12 has its own KV namespace: `learn-mcp-step-12-company-settings`.
+- Hyperdrive reuses the existing Step 11 shared and enterprise configurations because the Neon project had reached its branch limit. Migration `009_queues_imports.sql` was applied additively to both `neondb` and `step09_enterprise` on Neon branch `step-10`; `schema_migrations` records version `009` in both databases.
+- No Step 11 Worker code or deployment was changed. Secrets are stored as Cloudflare Worker secrets and are not committed.
 
-The Cloudflare Build trigger validates the UI bundle, TypeScript, Vitest suite and deploys the Worker from the isolated Step 11 branch.
+## Build and deployment
 
-The order submission uses the draft UUID as the Neon order ID, so a retry after a successful database write but before draft cleanup resolves to the same order rather than creating a duplicate.
+- Git branch: `bootcamp/step-12-queues`.
+- Cloudflare Worker Builds trigger: `Step 12 Queues deployment`.
+- Build command: `bun run typecheck && bun run test:security && bun run check:migration && bun run build`.
+- Deploy command: `bunx cf deploy --prebuilt`.
+- Build root: `step-12-queues`.
+
+## Verification still required before tagging
+
+- [ ] Successful Cloudflare Build and live `/mcp` endpoint check.
+- [ ] Run a valid + invalid CSV import and verify row-level status.
+- [ ] Verify duplicate delivery does not increase the order count.
+- [ ] Verify a user's membership/role is re-checked between batches and remaining work is refused after revocation.
+- [ ] Verify dead-letter consumer marks its rows failed.
+- [ ] Claude and ChatGPT end-to-end evidence and screenshots.
