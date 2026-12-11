@@ -2,7 +2,7 @@ name: Step 11 — Durable Objects
 
 on:
   push:
-    branches: ["step-11-durable-objects"]
+    branches: ["step-11-durable-objects", "step-11-cf-migration"]
     paths:
       - "step-11-durable-objects/**"
       - ".github/workflows/step-11-durable-objects.yml"
@@ -40,7 +40,7 @@ jobs:
       - name: Build Worker with Cloudflare CLI
         run: npm run build
       - name: Deploy prebuilt Worker with Cloudflare CLI
-        run: npx cf deploy --prebuilt
+        run: npx cf deploy --prebuilt --message "Step 11 cf migration" --tag "step-11-cf-migration"
       - uses: actions/upload-artifact@v4
         with:
           name: step-11-worker-build-output
