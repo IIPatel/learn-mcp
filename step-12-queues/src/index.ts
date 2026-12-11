@@ -472,7 +472,7 @@ async function ensureAuthSchema(): Promise<void> {
 }
 
 export default {
-  async queue(batch: MessageBatch<unknown>, runtimeEnv: typeof env): Promise<void> {
+  async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
     const deadLetter = batch.queue === "learn-mcp-step-12-order-imports-dlq";
     for (const message of batch.messages) {
       try {
@@ -612,4 +612,4 @@ export default {
     }
     return new Response("Not found", { status: 404 });
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;
