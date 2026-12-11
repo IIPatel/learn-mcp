@@ -15,6 +15,31 @@ type SaleLine = {
   product_id: string; product_name: string; quantity: number; unit_price: string;
 };
 type ApprovalEvent = { approverUserId: string; approvedAt: string };
+export type PublicationAuthorization = { starterStillMember: boolean; approverStillAdmin: boolean };
+
+/** Re-read current membership after the approval event, immediately before publication. */
+export async function recheckPublicationAuthorization(
+  authDb: D1Database,
+  organizationId: string,
+  starterUserId: string,
+  approverUserId: string,
+): Promise<PublicationAuthorization> {
+  const [starterMember, approver] = await Promise.all([
+    authDb.prepare("SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1")
+      .bind(starterUserId, organizationId).first<{ role: string }>(),
+    authDb.prepare("SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1")
+      .bind(approverUserId, organizationId).first<{ role: string }>(),
+  ]);
+  return {
+    starterStillMember: !!starterMember,
+    approverStillAdmin: !!approver && ["admin", "administrator", "owner"].includes(approver.role),
+  };
+}
+
+export function canPublishReport(authorization: PublicationAuthorization): boolean {
+  return authorization.starterStillMember && authorization.approverStillAdmin;
+}
+
 
 export function createReportRepository(connectionString: string, identity: Identity) {
   const db = postgres(connectionString, { max: 2, prepare: false, idle_timeout: 20, connect_timeout: 10 });
@@ -134,15 +159,10 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
       }));
       throw new NonRetryableError("The report approval window expired.");
     }
-    const authorization = await step.do("recheck-approver-and-starter", async () => {
-      const [starterMember, approver] = await Promise.all([
-        this.env.AUTH_DB.prepare("SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1").bind(tenant.userId,tenant.orgId).first<{role:string}>(),
-        this.env.AUTH_DB.prepare("SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1").bind(approval.approverUserId,tenant.orgId).first<{role:string}>(),
-      ]);
-      const admin = !!approver && ["admin","administrator","owner"].includes(approver.role);
-      return { starterStillMember: !!starterMember, approverStillAdmin: admin };
-    });
-    if (!authorization.starterStillMember || !authorization.approverStillAdmin) {
+    const authorization = await step.do("recheck-approver-and-starter", async () =>
+      recheckPublicationAuthorization(this.env.AUTH_DB, tenant.orgId, tenant.userId, approval.approverUserId)
+    );
+    if (!canPublishReport(authorization)) {
       await step.do("refuse-publication-after-revocation", async () => db.begin(async (tx) => {
         await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
         await tx`UPDATE report_jobs SET status='refused',current_step='authorization_recheck',error='Publication refused because the starter or approver no longer has the required company membership.',updated_at=now()
