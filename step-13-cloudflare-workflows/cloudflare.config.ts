@@ -8,7 +8,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-11",
     workersDev: true,
     env: {
-      BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-13.ipatel-me.workers.dev"),
+      BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-13.yolkova.workers.dev"),
       // Each bootcamp step must own its OAuth client, consent, token and session state.
       // Step 12 has a dedicated D1 database; do not reuse Step 11's AUTH_DB.
       AUTH_DB: bindings.d1({
