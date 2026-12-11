@@ -11,9 +11,9 @@ export default defineConfig({
       BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-14.yolkova.workers.dev"),
       AUTH_DB: bindings.d1({ name: "learn-mcp-step-14-auth", id: "2f382fec-c37f-4253-af5b-e8a688331fba" }),
       COMPANY_SETTINGS: bindings.kv({ id: "a889c95a74464e7f8fe61184e6291477" }),
-      // Replace these two IDs with the dedicated Step 14 Hyperdrive configs before deployment.
-      HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "00000000000000000000000000000014", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
-      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "00000000000000000000000000000015", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
+      // Dedicated Step 14 Neon branches; isolated from all earlier steps.
+      HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "a5cf42d6bb29487882ca8d50f6ebea22", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
+      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "090f77f01e004a4c976e7c2cd30dd050", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
       AI: bindings.ai(),
       GenerateSalesReportWorkflow: bindings.workflow({ name: "generate-sales-report-step-14", worker: "learn-mcp-step-14", exportName: "GenerateSalesReportWorkflow" }),
       ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-14-order-imports" }),
