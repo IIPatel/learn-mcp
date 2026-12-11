@@ -16,6 +16,18 @@ Live MCP URL: https://learn-mcp-step-12.ipatel-me.workers.dev/mcp
 
 Cloudflare's D1 database quota was reached, so Step 12 reuses Step 11's D1 authentication database. Step 12 has its own KV namespace and queues. The existing Step 11 Hyperdrive configurations are reused; migration 009 was applied to both shared and enterprise databases on the existing Neon `step-10` branch. Earlier Workers were not changed.
 
+## Deployment verification (11 December 2026)
+
+- Cloudflare Workers Build completed successfully for the `bootcamp/step-12-queues` branch.
+- Deployed Worker: `learn-mcp-step-12`.
+- Active deployed version after the final build: `7b9ee1ad-2358-425e-8ea5-df2346b9ac7d`.
+- Build checks: TypeScript typecheck passed; all 85 unit tests passed; query-security checks passed; migration checks passed; production build and deploy completed.
+- Cloudflare confirmed the producer, order-import consumer and dead-letter consumer are bound to the Worker.
+- D1 `tenant_config` table exists in the shared Step 11 auth database. Neon migration 009 was applied to both shared and enterprise databases.
+- The account API confirms the main queue uses batch size 10, maximum retries 3, 5-second maximum wait and the configured dead-letter queue; the DLQ has its own consumer.
+- Cloudflare deployment history confirms the latest version is deployed at 100%.
+- Still to verify interactively: OAuth sign-in, actual CSV import/status in both clients, duplicate delivery, row-level failures, and mid-import membership revocation. Do not tag until these checks and screenshots are complete.
+
 ## Client test plan
 
 Use the same sample CSV in Claude and ChatGPT. Include:
