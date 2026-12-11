@@ -157,6 +157,8 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
         await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
         await tx`UPDATE report_jobs SET current_step=${"read_page_" + page},updated_at=now()
           WHERE org_id=${tenant.orgId} AND report_id=${reportId} AND user_id=${tenant.userId} AND status='running'`;
+        await tx`UPDATE mcp_tasks SET status_message=${"Read " + totalLines + " sales lines across " + page + " pages."},updated_at=now()
+          WHERE org_id=${tenant.orgId} AND task_id=${reportId} AND user_id=${tenant.userId} AND status='working'`;
         return { page, totalLines };
       }));
       if (page >= 100) throw new NonRetryableError("The report exceeded 50,000 order lines. Narrow the reporting window or run a smaller report.");
@@ -180,6 +182,8 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
           VALUES (${tenant.orgId},${reportId},${tenant.userId},'awaiting_approval','awaiting_approval',${JSON.stringify(report)}::jsonb,now())
           ON CONFLICT (org_id,report_id) DO UPDATE SET status='awaiting_approval',current_step='awaiting_approval',report=EXCLUDED.report,error=NULL,updated_at=now()
           WHERE report_jobs.user_id=EXCLUDED.user_id`;
+        await tx`UPDATE mcp_tasks SET status_message='Report generated; awaiting manager approval before publication.',updated_at=now()
+          WHERE org_id=${tenant.orgId} AND task_id=${reportId} AND user_id=${tenant.userId} AND status='working'`;
         return { saved: true };
       });
     });
