@@ -23,7 +23,7 @@ The Step 13 `start_sales_report` and `get_report_status` tools remain available 
 
 - **Claude Free:** Tasks is not included in the plan eligibility described by the step README. The documented GA plans are Pro, Max and Ultra; Team and Enterprise were described as rolling out.
 - **ChatGPT:** The MCP client support matrix does not currently list Tasks as a supported extension. Do not assume Tasks support from MCP Apps support.
-- The screenshots `claude.png` and `chatgpt.png` should therefore document the fallback tools and the client support limitation unless the connected client advertises the Tasks extension.
+- The Step 14 client screenshots should therefore show the Step 13 fallback report tools working in each client and make the native Tasks support limitation clear. If a client advertises Tasks at test time, show the task lifecycle instead.
 
 ## How to run
 
@@ -31,12 +31,12 @@ For a client that supports Tasks, call `generate_sales_report` for a period long
 
 For clients without Tasks, call `start_sales_report`, poll with `get_report_status`, and use the manager approval flow from Step 13.
 
+## Practice
+
+Practice: not attempted yet.
+
 ## Reflections
 
 - **What I learned:** I learned how the Tasks extension separates client-visible task state from the durable Workflow that performs the work, and how per-request capability negotiation preserves compatibility.
 - **What was hard and how I got past it:** The hardest part was keeping task state durable across Worker instances while enforcing company and user ownership at every task operation. I stored task state in Neon, mapped task IDs directly to Workflow IDs, and rechecked membership before resuming after elicitation.
 - **What I will learn next:** I will learn how to add task notifications and improve observability without weakening the stateless, authenticated task model.
-
-## Practice
-
-Practice: not attempted yet.
