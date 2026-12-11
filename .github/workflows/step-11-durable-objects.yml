@@ -27,6 +27,8 @@ jobs:
           node-version: 24
       - run: npm install --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm run test:security
+      - run: npm run check:migration
       - name: Verify deployment credential
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
