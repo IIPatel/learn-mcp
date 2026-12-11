@@ -23,7 +23,7 @@ if (!authSecret) {
  * Current membership and role are re-read from D1 on every MCP request.
  */
 export const auth = betterAuth({
-  appName: "Learn MCP Step 10",
+  appName: "Learn MCP Step 12",
   baseURL,
   secret: authSecret,
   database: runtimeEnv.AUTH_DB,
