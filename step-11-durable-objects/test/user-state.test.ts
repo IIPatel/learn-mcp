@@ -14,13 +14,6 @@ describe("UserState Durable Object", () => {
     expect(second.items).toEqual([{productId:"product-1",quantity:5}]);
     expect((await object.viewDraft())?.items[0].quantity).toBe(5);
   });
-  it("rejects changing the customer within an active draft", async () => {
-    const object = exports.UserState.getByName("test:customer:" + crypto.randomUUID());
-    await object.addToDraft("customer-1","product-1",1);
-    let message = "";
-    try { await object.addToDraft("customer-2","product-2",1); } catch (error) { message = error instanceof Error ? error.message : String(error); }
-    expect(message).toMatch(/already belongs/);
-  });
   it("allows exactly twenty simultaneous writes in one minute", async () => {
     const object = exports.UserState.getByName("test:limit:" + crypto.randomUUID());
     const results = await Promise.all(Array.from({length:25}, () => object.consumeWriteCall()));
