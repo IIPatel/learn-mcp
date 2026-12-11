@@ -2,7 +2,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
-import { env } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
@@ -106,7 +106,7 @@ async function constantTimeEqual(left: string, right: string): Promise<boolean> 
 }
 
 function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
-  const userState = env.USER_STATE.getByName(tenantObjectName(tenant));
+  const userState = exports.UserState.getByName(tenantObjectName(tenant));
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
   const server = new McpServer({ name: "learn-mcp-step-10", version: "1.0.0" });
