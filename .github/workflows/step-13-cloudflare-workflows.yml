@@ -95,6 +95,45 @@ jobs:
             console.log(JSON.stringify({ staged: true, chunks: result.chunks, bytes: result.bytes, uploadId: result.uploadId }));
           })().catch((error) => { console.error(error); process.exit(1); });
           NODE
+      - name: Smoke-test deployed Step 13 /mcp and OAuth metadata
+        run: |
+          node <<'NODE'
+          (async () => {
+            const base = "https://learn-mcp-step-13.yolkova.workers.dev";
+            const discovery = await fetch(base + "/.well-known/oauth-protected-resource");
+            const metadata = await discovery.json();
+            if (discovery.status !== 200) throw new Error("Protected-resource discovery returned " + discovery.status);
+            if (metadata.resource !== base + "/mcp") throw new Error("OAuth resource URL mismatch: " + metadata.resource);
+            const mcp = await fetch(base + "/mcp", {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                accept: "application/json, text/event-stream",
+                "MCP-Protocol-Version": "2026-07-28"
+              },
+              body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: 1,
+                method: "initialize",
+                params: {
+                  protocolVersion: "2026-07-28",
+                  capabilities: {},
+                  clientInfo: { name: "step-13-deployment-smoke-test", version: "1.0.0" }
+                }
+              })
+            });
+            const challenge = mcp.headers.get("www-authenticate") || "";
+            if (mcp.status !== 401 || !challenge.includes("resource_metadata")) {
+              throw new Error("Unauthenticated /mcp challenge failed: status=" + mcp.status + " challenge=" + challenge);
+            }
+            console.log(JSON.stringify({
+              protectedResourceDiscovery: "passed",
+              resource: metadata.resource,
+              mcpUnauthenticatedChallenge: "passed",
+              mcpStatus: mcp.status
+            }));
+          })().catch((error) => { console.error(error); process.exit(1); });
+          NODE
       - uses: actions/upload-artifact@v4
         with:
           name: step-13-cloudflare-build-output
