@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: learn-mcp-step-14-deploy
+  cancel-in-progress: false
+
 jobs:
   validate-and-build:
     runs-on: ubuntu-latest
@@ -46,28 +50,13 @@ jobs:
           fi
           set -euo pipefail
           worker_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/learn-mcp-step-14"
-          status=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$worker_url")
-          if [ "$status" = "404" ]; then
-            umask 077
-            BETTER_AUTH_SECRET="$(openssl rand -base64 48)"
-            MIGRATION_SECRET="$(openssl rand -base64 48)"
-            printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" > .step14-secrets
-            echo "::add-mask::$MIGRATION_SECRET"
-            echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
-            npx cf deploy --prebuilt --force --secrets-file .step14-secrets --message "Step 14 initial MCP Tasks deployment"
-            rm -f .step14-secrets
-          elif [ "$status" = "200" ]; then
-            MIGRATION_SECRET="$(openssl rand -base64 48)"
-            payload="$(jq -n --arg name "MIGRATION_SECRET" --arg text "$MIGRATION_SECRET" '{name:$name,type:"secret_text",text:$text}')"
-            response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
-            echo "$response" | jq -e '.success == true' >/dev/null
-            echo "::add-mask::$MIGRATION_SECRET"
-            echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
-            npx cf deploy --prebuilt --force --message "Step 14 MCP Tasks deployment"
-          else
-            echo "::error::Could not determine whether the Step 14 Worker already exists (HTTP $status)."
-            exit 1
-          fi
+          MIGRATION_SECRET="$(openssl rand -base64 48)"
+          payload="$(jq -n --arg name "MIGRATION_SECRET" --arg text "$MIGRATION_SECRET" '{name:$name,type:"secret_text",text:$text}')"
+          response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
+          echo "$response" | jq -e '.success == true' >/dev/null
+          echo "::add-mask::$MIGRATION_SECRET"
+          echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
+          npx cf deploy --prebuilt --force --message "Step 14 MCP Tasks deployment"
       - name: Smoke-test deployed Step 14 /mcp and OAuth metadata
         run: |
           node <<'NODE'
