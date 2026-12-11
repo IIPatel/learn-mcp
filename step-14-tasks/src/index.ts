@@ -2,6 +2,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
+import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
@@ -764,14 +765,11 @@ export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
-    // RFC 8414 requires path-insertion discovery for issuers with a path:
-    // https://host/.well-known/oauth-authorization-server/api/auth
-    // Better Auth serves the same document under its configured basePath.
-    // Alias the standards-based discovery URL to Better Auth's route.
+    // Better Auth's helper builds RFC 8414 metadata for the path-insertion
+    // URL. Do not rewrite this request to /api/auth: that route returns 404
+    // for the discovery document on this Worker.
     if (url.pathname === "/.well-known/oauth-authorization-server/api/auth") {
-      const authMetadataUrl = new URL(request.url);
-      authMetadataUrl.pathname = "/api/auth/.well-known/oauth-authorization-server";
-      request = new Request(authMetadataUrl, request);
+      return oauthProviderAuthServerMetadata(auth)(request);
     }
 
     if (url.pathname !== "/__internal/migrate") await ensureAuthSchema();
