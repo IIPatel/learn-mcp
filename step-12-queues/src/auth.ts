@@ -103,7 +103,7 @@ export const auth = betterAuth({
             .prepare("SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt ASC")
             .bind(session.userId)
             .all<{ organizationId: string }>();
-          const organizationIds = (memberships.results ?? []).map((item) => item.organizationId);
+          const organizationIds = (memberships.results ?? []).map((item: { organizationId: string }) => item.organizationId);
           const activeIsValid = typeof session.activeOrganizationId === "string"
             && organizationIds.includes(session.activeOrganizationId);
 
