@@ -35,7 +35,7 @@ export function createReportRepository(connectionString: string, identity: Ident
 }
 
 export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params> {
-  async run(event: { payload: Params; instanceId: string }, step: any) {
+  async run(event: { payload: Params; instanceId: string; timestamp: Date }, step: any) {
     const { reportId, tenant, tier } = event.payload;
     await step.do("initialize-report-job", async () => this.env.AUTH_DB.prepare("INSERT INTO report_jobs (org_id,report_id,user_id,status,current_step,updated_at) VALUES (?,?,?,'running','initializing',?) ON CONFLICT (org_id,report_id) DO NOTHING").bind(tenant.orgId, reportId, tenant.userId, Date.now()).run());
     const starter = await step.do("verify-report-starter", async () => {
@@ -49,7 +49,8 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
     if (!connection?.connectionString) throw new NonRetryableError("The tenant database route is unavailable.");
     const db = postgres(connection.connectionString, { max: 2, prepare: false, idle_timeout: 20, connect_timeout: 10 });
     const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: starter.role };
-    const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const reportEnd = event.timestamp.toISOString().slice(0, 10);
+    const since = new Date(event.timestamp.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const monthly = new Map<string, {orders:Set<string>;revenue:number}>();
     const products = new Map<string, {name:string;units:number;revenue:number}>();
     const customers = new Map<string, {name:string;orders:Set<string>;revenue:number}>();
@@ -88,7 +89,7 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
       if (lines.length < 500) break;
     }
     const report = {
-      period: { from: since, to: new Date().toISOString().slice(0,10) },
+      period: { from: since, to: reportEnd },
       totals: {
         orderLines: totalLines,
         revenue: Number([...monthly.values()].reduce((sum,v)=>sum+v.revenue,0).toFixed(2)),
