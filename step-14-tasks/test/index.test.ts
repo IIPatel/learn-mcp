@@ -41,6 +41,23 @@ describe("learn-mcp-step-14 OAuth boundary", () => {
     expect(response.headers.get("www-authenticate")).toContain("resource_metadata");
   });
 
+  it("publishes RFC 8414 authorization-server metadata at the path-insertion URL", async () => {
+    const response = await SELF.fetch("https://learn-mcp-step-14.test/.well-known/oauth-authorization-server/api/auth");
+    expect(response.status).toBe(200);
+    const metadata = await response.json() as {
+      issuer?: string;
+      authorization_endpoint?: string;
+      token_endpoint?: string;
+      jwks_uri?: string;
+      client_id_metadata_document_supported?: boolean;
+    };
+    expect(metadata.issuer).toBe("https://learn-mcp-step-14.yolkova.workers.dev/api/auth");
+    expect(metadata.authorization_endpoint).toContain("/api/auth/oauth2/authorize");
+    expect(metadata.token_endpoint).toContain("/api/auth/oauth2/token");
+    expect(metadata.jwks_uri).toContain("/api/auth/jwks");
+    expect(metadata.client_id_metadata_document_supported).toBe(true);
+  });
+
   it("publishes protected-resource discovery metadata", async () => {
     const response = await SELF.fetch("https://learn-mcp-step-14.test/.well-known/oauth-protected-resource");
     expect(response.status).toBe(200);
