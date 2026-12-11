@@ -10,7 +10,7 @@ export default defineConfig({
     env: {
       BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-13.yolkova.workers.dev"),
       // Each bootcamp step must own its OAuth client, consent, token and session state.
-      // Step 12 has a dedicated D1 database; do not reuse Step 11's AUTH_DB.
+      // Step 13 has a dedicated D1 database; do not reuse any earlier step's AUTH_DB.
       AUTH_DB: bindings.d1({
         name: "learn-mcp-step-13-auth",
         id: "1618767e-4a30-48dd-a2a7-ca46f9304f5b",
@@ -21,13 +21,13 @@ export default defineConfig({
       HYPERDRIVE_SHARED: bindings.hyperdrive({
         id: "654a542abc9a4463b05a8a133a3e27df",
         dev: {
-          connectionString: "postgresql://mcp_step10_shared:replace-me@localhost:5432/neondb",
+          connectionString: "postgresql://step13_shared:replace-me@localhost:5432/neondb",
         },
       }),
       HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
         id: "58e0a47e20e54cbbac952a46dbd6b8a8",
         dev: {
-          connectionString: "postgresql://mcp_step10_enterprise:replace-me@localhost:5432/step09_enterprise",
+          connectionString: "postgresql://step13_enterprise:replace-me@localhost:5432/neondb",
         },
       }),
       AI: bindings.ai(),
