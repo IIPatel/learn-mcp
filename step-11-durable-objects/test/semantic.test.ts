@@ -40,3 +40,14 @@ describe("semantic write-tool rate limiting", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("tenant-scoped product lookup", () => {
+  it("returns product IDs and catalog prices from the signed-in company's catalog", async () => {
+    const { PRODUCT_LEXICAL_LOOKUP_SQL, PRODUCT_SEMANTIC_LOOKUP_SQL } = await import("../src/semantic");
+    for (const sql of [PRODUCT_LEXICAL_LOOKUP_SQL, PRODUCT_SEMANTIC_LOOKUP_SQL]) {
+      expect(sql).toContain("product_id");
+      expect(sql).toContain("catalog_price::text AS catalog_price");
+      expect(sql).toContain("org_id=$");
+    }
+  });
+});
