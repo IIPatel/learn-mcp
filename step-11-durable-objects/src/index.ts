@@ -162,7 +162,7 @@ Composite tenant keys prevent cross-company references." }] };
   });
 
   registerAppTool(server, "create_order", {
-    description: "Create an order for a customer in the signed-in company. Product prices are read from the catalog and copied to order_items in the same transaction. The company is always taken from verified authentication.",
+    description: "Create an order for a customer in the signed-in company. Resolve customer and product names with find_customers and find_products first, then pass their IDs internally; never ask the user for IDs. Product prices are read from the catalog and copied to order_items in the same transaction. The company is always taken from verified authentication.",
     inputSchema: {
       customerId: z.string().min(1).max(128),
       items: z.array(z.object({
@@ -179,9 +179,20 @@ Composite tenant keys prevent cross-company references." }] };
   });
 
 
+  server.registerTool("find_customers", {
+    title: "Find customers by name",
+    description: "Search customers in the signed-in company's customer list by name or email. Returns the internal customer ID with name and contact details. Always use this before add_to_draft or create_order when the user names a customer. Resolve the ID yourself; never ask the user to copy or provide a customer UUID. If multiple people match, ask the user to choose using the returned names or email addresses.",
+    inputSchema: { query: z.string().trim().min(2).max(120), limit: z.number().int().min(1).max(20).optional() },
+    annotations: { readOnlyHint: true },
+  }, async ({ query, limit }) => {
+    const customers = await sales.findCustomersByName(query, limit ?? 10);
+    const payload = { customers };
+    return { structuredContent: payload, content: [{ type: "text" as const, text: JSON.stringify(payload) }] };
+  });
+
   server.registerTool("add_to_draft", {
     title: "Add item to draft order",
-    description: "Add a product and quantity to your private draft order. Drafts persist across MCP calls and are isolated by verified company and user identity.",
+    description: "Add a product and quantity to your private draft order. This write consumes one per-user rate-limit call. Before calling, resolve the customer name with find_customers and the product name with find_products; pass the returned IDs internally. Never ask the user to provide or paste IDs. Drafts persist across MCP calls and are isolated by verified company and user identity.",
     inputSchema: { customerId: z.string().min(1).max(128), productId: z.string().min(1).max(128), quantity: z.number().int().min(1).max(10000) },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }, async ({ customerId, productId, quantity }) => {
@@ -200,7 +211,7 @@ Composite tenant keys prevent cross-company references." }] };
 
   server.registerTool("clear_draft", {
     title: "Clear draft order",
-    description: "Discard your current draft order. This does not affect submitted orders.",
+    description: "Discard your current draft order. This write consumes one per-user rate-limit call. This does not affect submitted orders.",
     inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, async () => {
     const result = await userState.clearDraft();
@@ -209,7 +220,7 @@ Composite tenant keys prevent cross-company references." }] };
 
   server.registerTool("submit_draft", {
     title: "Submit draft order",
-    description: "Submit your current draft to Neon. Retrying after a transient failure will not create a duplicate order.",
+    description: "Submit your current draft to Neon. This write consumes one per-user rate-limit call. Retrying after a transient failure will not create a duplicate order.",
     inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, async () => {
     const draft = await userState.prepareSubmit();
@@ -371,7 +382,7 @@ Composite tenant keys prevent cross-company references." }] };
 
   const aiBinding = (env as typeof env & { AI?: AiBinding }).AI;
   if (!aiBinding) throw new Error("Workers AI binding is not configured.");
-  registerSemanticTools(server, tenant, connectionString, aiBinding);
+  registerSemanticTools(server, tenant, connectionString, aiBinding, enforceWriteLimit);
   attachStep10Skills(server, sales, tenant);
   return server;
 }
