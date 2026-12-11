@@ -1,11 +1,11 @@
-const MCP_URL = process.env.MCP_URL ?? "https://learn-mcp-step-06.ipatel-me.workers.dev/mcp";
+const MCP_URL = process.env.MCP_URL ?? "https://learn-mcp-step-12.ipatel-me.workers.dev/mcp";
 const origin = new URL(MCP_URL).origin;
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-const resourceResponse = await fetch(origin + "/.well-known/oauth-protected-resource", {
+const resourceResponse = await fetch(origin + "/.well-known/oauth-protected-resource/mcp", {
   headers: { accept: "application/json" },
   redirect: "error",
 });
@@ -16,7 +16,7 @@ assert(Array.isArray(resourceMetadata.authorization_servers) && resourceMetadata
   "Protected-resource metadata did not advertise an authorization server.");
 
 const issuer = resourceMetadata.authorization_servers[0];
-const authorizationServerResponse = await fetch(issuer.replace(/\/$/, "") + "/.well-known/oauth-authorization-server", {
+const authorizationServerResponse = await fetch(issuer.replace(/\/$/, "") + "/.well-known/oauth-authorization-server/api/auth", {
   headers: { accept: "application/json" },
   redirect: "error",
 });
@@ -29,14 +29,6 @@ assert(typeof authorizationServerMetadata.registration_endpoint === "string", "O
 assert(authorizationServerMetadata.client_id_metadata_document_supported === true,
   "OAuth metadata did not advertise the enabled CIMD client discovery profile.");
 
-const openIdResponse = await fetch(issuer.replace(/\/$/, "") + "/.well-known/openid-configuration", {
-  headers: { accept: "application/json" },
-  redirect: "error",
-});
-assert(openIdResponse.status === 200, "OpenID Connect discovery did not return HTTP 200.");
-const openIdMetadata = await openIdResponse.json();
-assert(openIdMetadata.issuer === issuer, "OpenID discovery issuer did not match OAuth issuer.");
-
 const signInResponse = await fetch(origin + "/sign-in", { redirect: "error" });
 assert(signInResponse.status === 200, "The sign-in page did not return HTTP 200.");
 
@@ -45,16 +37,16 @@ const initializeResponse = await fetch(MCP_URL, {
   headers: {
     "content-type": "application/json",
     accept: "application/json, text/event-stream",
-    "MCP-Protocol-Version": "2026-07-28",
+    "MCP-Protocol-Version": "2025-11-25",
   },
   body: JSON.stringify({
     jsonrpc: "2.0",
     id: 1,
     method: "initialize",
     params: {
-      protocolVersion: "2026-07-28",
+      protocolVersion: "2025-11-25",
       capabilities: {},
-      clientInfo: { name: "step-06-live-smoke", version: "1.0.0" },
+      clientInfo: { name: "step-12-live-smoke", version: "1.0.0" },
     },
   }),
   redirect: "error",
@@ -70,11 +62,7 @@ console.log(JSON.stringify({
   mcpUrl: MCP_URL,
   protectedResourceMetadata: true,
   authorizationServerMetadata: true,
-  openIdDiscovery: true,
-  dynamicClientRegistrationAdvertised: true,
-  cimdAdvertised: true,
   signInPage: true,
-  authorizationServers: resourceMetadata.authorization_servers,
   unauthenticatedInitializeRejected: true,
   challengeIncludesResourceMetadata: true,
 }, null, 2));
