@@ -44,7 +44,20 @@ jobs:
             echo "::error::Repository secret CLOUDFLARE_API_TOKEN2 is not configured."
             exit 1
           fi
-          npx cf deploy --prebuilt --force --message "Step 14 MCP Tasks deployment"
+          set -euo pipefail
+          worker_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/learn-mcp-step-14"
+          status=$(curl -sS -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$worker_url")
+          if [ "$status" = "404" ]; then
+            umask 077
+            printf 'BETTER_AUTH_SECRET=%s\\nMIGRATION_SECRET=%s\\n' "$(openssl rand -base64 48)" "$(openssl rand -base64 48)" > .step14-secrets
+            npx cf deploy --prebuilt --force --secrets-file .step14-secrets --message "Step 14 initial MCP Tasks deployment"
+            rm -f .step14-secrets
+          elif [ "$status" = "200" ]; then
+            npx cf deploy --prebuilt --force --message "Step 14 MCP Tasks deployment"
+          else
+            echo "::error::Could not determine whether the Step 14 Worker already exists (HTTP $status)."
+            exit 1
+          fi
       - name: Smoke-test deployed Step 14 /mcp and OAuth metadata
         run: |
           node <<'NODE'
