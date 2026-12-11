@@ -23,6 +23,7 @@ export function registerSemanticTools(
   tenant: TenantContext,
   connectionString: string,
   ai: AiBinding,
+  enforceWriteLimit: () => Promise<void>,
 ): void {
   const db = postgres(connectionString, { max: 4, prepare: false, idle_timeout: 20, connect_timeout: 10 });
 
@@ -67,7 +68,7 @@ export function registerSemanticTools(
   });
 
   server.registerTool("find_products", {
-    description: "Find products in the signed-in company's catalog by meaning or exact product code. Exact code/name matches are combined with semantic description matches; lexical matches rank first. Results include product ID, name, description, similarity and match type. Never search another company's catalog.",
+    description: "Find products in the signed-in company's catalog by meaning or exact product code. Exact code/name matches are combined with semantic description matches; lexical matches rank first. Results include product ID, name, description, current catalog price, similarity and match type. Use the returned product ID internally when adding an item to a draft; never ask the user to supply an ID. Never search another company's catalog.",
     inputSchema: { query: z.string().min(2).max(1000), limit: z.number().int().min(1).max(10).optional() },
     annotations: { readOnlyHint: true },
   }, async ({ query, limit }) => {
@@ -76,17 +77,17 @@ export function registerSemanticTools(
     const queryEmbedding = looksLikeCode ? null : (await embed([query]))[0];
     const searches = await withTenant(async (tx) => {
       const lexical = await tx.unsafe(
-        "SELECT product_id, product_name, description, 1.0::float8 AS similarity FROM products WHERE org_id=$1 AND (product_id ILIKE '%' || $2 || '%' OR product_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%') ORDER BY CASE WHEN product_id ILIKE $2 THEN 0 WHEN product_name ILIKE $2 THEN 1 ELSE 2 END LIMIT $3",
+        "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, 1.0::float8 AS similarity FROM products WHERE org_id=$1 AND (product_id ILIKE '%' || $2 || '%' OR product_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%') ORDER BY CASE WHEN product_id ILIKE $2 THEN 0 WHEN product_name ILIKE $2 THEN 1 ELSE 2 END LIMIT $3",
         [tenant.orgId, query.trim(), maxResults],
       );
       const semantic = queryEmbedding ? await tx.unsafe(
-        "SELECT product_id, product_name, description, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3",
+        "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3",
         [vectorLiteral(queryEmbedding), tenant.orgId, maxResults],
       ) : [];
       return { lexical, semantic };
     }) as unknown as {
-      lexical: Array<{ product_id: string; product_name: string; description: string; similarity: number }>;
-      semantic: Array<{ product_id: string; product_name: string; description: string; similarity: number }>;
+      lexical: Array<{ product_id: string; product_name: string; description: string; catalog_price: string; similarity: number }>;
+      semantic: Array<{ product_id: string; product_name: string; description: string; catalog_price: string; similarity: number }>;
     };
     const exact = searches.lexical.map((row) => ({ ...row, similarity: Number(row.similarity), matchType: "lexical" as const }));
     const seen = new Set(exact.map((row) => row.product_id));
@@ -106,6 +107,7 @@ export function registerSemanticTools(
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, async ({ documentId, documentName, content }) => {
+    await enforceWriteLimit();
     if (tenant.role !== "admin") throw new Error("Forbidden: company administrator role required.");
     const passages = content.split(/\r?\n/).map((line, index) => ({ line: index + 1, content: line.replace(/^\s*\d+[.)]\s*/, "").trim() })).filter((p) => p.content.length > 0);
     if (passages.length < 1 || passages.length > 50) throw new Error("A policy document must contain between 1 and 50 non-empty rules.");
