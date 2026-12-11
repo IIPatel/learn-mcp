@@ -11,6 +11,9 @@ const MODEL = "@cf/baai/bge-m3";
 const DIMENSIONS = 1024;
 const DEFAULT_THRESHOLD = 0.55;
 
+export const PRODUCT_LEXICAL_LOOKUP_SQL = "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, 1.0::float8 AS similarity FROM products WHERE org_id=$1 AND (product_id ILIKE '%' || $2 || '%' OR product_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%') ORDER BY CASE WHEN product_id ILIKE $2 THEN 0 WHEN product_name ILIKE $2 THEN 1 ELSE 2 END LIMIT $3";
+export const PRODUCT_SEMANTIC_LOOKUP_SQL = "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3";
+
 export function vectorLiteral(values: number[]): string {
   if (values.length !== DIMENSIONS || values.some((n) => !Number.isFinite(n))) {
     throw new Error("Embedding model returned an invalid vector; expected 1,024 finite dimensions.");
@@ -77,11 +80,11 @@ export function registerSemanticTools(
     const queryEmbedding = looksLikeCode ? null : (await embed([query]))[0];
     const searches = await withTenant(async (tx) => {
       const lexical = await tx.unsafe(
-        "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, 1.0::float8 AS similarity FROM products WHERE org_id=$1 AND (product_id ILIKE '%' || $2 || '%' OR product_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%') ORDER BY CASE WHEN product_id ILIKE $2 THEN 0 WHEN product_name ILIKE $2 THEN 1 ELSE 2 END LIMIT $3",
+        PRODUCT_LEXICAL_LOOKUP_SQL,
         [tenant.orgId, query.trim(), maxResults],
       );
       const semantic = queryEmbedding ? await tx.unsafe(
-        "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3",
+        PRODUCT_SEMANTIC_LOOKUP_SQL,
         [vectorLiteral(queryEmbedding), tenant.orgId, maxResults],
       ) : [];
       return { lexical, semantic };
