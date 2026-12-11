@@ -124,7 +124,8 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
     });
     let approval: ApprovalEvent;
     try {
-      approval = await step.waitForEvent<ApprovalEvent>("wait-for-manager-approval", { type: "report_approval", timeout: "7 days" });
+      const approvalEvent = await step.waitForEvent<ApprovalEvent>("wait-for-manager-approval", { type: "report_approval", timeout: "7 days" });
+      approval = approvalEvent.payload;
     } catch {
       await step.do("mark-approval-expired", async () => db.begin(async (tx) => {
         await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
