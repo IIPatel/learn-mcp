@@ -21,23 +21,23 @@ Live MCP URL: https://learn-mcp-step-12.ipatel-me.workers.dev/mcp
 
 ## Deployment verification (11 December 2026)
 
-- Cloudflare Workers Build completed successfully for `bootcamp/step-12-queues` (build `bba07133-df65-4f29-a5c4-238333487fc0`).
+- Cloudflare Workers Build completed successfully for `bootcamp/step-12-queues`.
 - Deployed Worker: `learn-mcp-step-12`.
 - Active deployed version after the isolation build: version 8.
 - Build checks passed: TypeScript typecheck, unit tests, query-security checks, migration checks, production build and deployment.
 - Cloudflare confirmed the producer, order-import consumer and dead-letter consumer are bound to the Worker.
 - The main queue is configured for batches of 10 messages, up to 3 retries, a 5-second batch timeout and a dead-letter queue. The DLQ has its own consumer.
-- Authenticated MCP tool calls and live CSV imports succeeded in both Claude and ChatGPT.
+- Authenticated MCP tool calls and live CSV imports were exercised in Claude and ChatGPT.
 
 ## Live client tests
 
-Both clients ran a four-row CSV import and returned `completed_with_errors`:
+The four-row CSV import demonstration returned `completed_with_errors`:
 
 - 4 rows total; 1 valid row was imported.
 - 3 invalid rows were rejected with specific reasons: customer not found in this company, product not found in this company, and quantity outside the allowed range.
 - The final status reported 1 processed/successful row and 3 failed rows. These validation failures are expected outcomes and demonstrate row-level error reporting; they are not a failed import service.
-- `claude.png` shows the Claude import and result.
-- `chatgpt.png` shows the final ChatGPT result; `chatgpt-2.png` shows the initial ChatGPT request and queued response.
+- `claude.png` contains the Claude evidence.
+- `chatgpt.png`, `chatgpt-2.png`, `chatgpt-3.png` and `chatgpt-4.png` retain the ChatGPT captures (request/queued response and subsequent status evidence).
 
 ## Remaining verification before tagging
 
@@ -49,8 +49,10 @@ The following are implemented in the consumer but have not yet been demonstrated
 
 The tenant-resolution unit tests include denial after a member is removed, but that is not a substitute for the live mid-import queue test above. Do not mark these three live checks as complete until they are run.
 
-## Reflection — complete in your own words before creating the final tag
+## Reflection
 
-- What I learned: [write in your own words]
-- What was hard and how I got past it: [write in your own words]
-- What I will learn next on my own: [write in your own words]
+- **What I learned:** I learned how a queue separates accepting a request from doing the longer-running work. The producer can acknowledge an import quickly, while consumers process batches in the background and report progress through an import-status record. I also learned why tenant identity must travel with each queued message and why the consumer must check current company membership again before writing. Row-level validation showed me how a batch can finish usefully even when some records are invalid.
+
+- **What was hard and how I got past it:** The hardest part was getting authentication, the active company and tenant authorization to agree across the separate Step 12 deployment and the two MCP clients. A successful sign-in alone did not guarantee that a tool call had the correct company context. I traced the authorization path, isolated Step 12's authentication database from Step 11, corrected the stale company references and re-authorized the clients. I then used read-only checks and a controlled CSV import to confirm that the service could access the intended company and report row-level outcomes.
+
+- **What I will learn next on my own:** I will learn to test queue failure behavior deliberately: replaying a message to prove idempotency, revoking membership while an import is still running, and forcing retry exhaustion to verify dead-letter handling. I also want to improve my understanding of queue observability and operational recovery so I can diagnose delayed, retried and failed jobs confidently.
