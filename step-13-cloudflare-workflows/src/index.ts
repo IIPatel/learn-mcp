@@ -449,7 +449,7 @@ Composite tenant keys prevent cross-company references." }] };
   });
   server.registerTool("get_report_status", {
     title: "Get sales report status",
-    description: "Check a sales report run started by the signed-in user in the current company. Returns the authoritative report-job status and current step, the underlying Cloudflare Workflow execution status, any error, and the report when ready."
+    description: "Check a sales report run started by the signed-in user in the current company. Returns the authoritative report-job status and current step, the underlying Cloudflare Workflow execution status, any error, and the report when ready.",
     inputSchema: { runId: z.string().min(1).max(100) }, annotations: { readOnlyHint: true },
   }, async ({ runId }) => {
     const job = await reports.get(runId);
