@@ -51,7 +51,7 @@ describe("write-tool rate-limit enforcement", () => {
 
   it("rate limits clear_draft itself", async () => {
     const object = exports.UserState.getByName("test:limit-clear:" + crypto.randomUUID());
-    for (let i = 0; i < 20; i++) expect(object.consumeWriteCall().allowed).toBe(true);
+    for (let i = 0; i < 20; i++) expect((await object.consumeWriteCall()).allowed).toBe(true);
     await expect(object.clearDraft()).rejects.toThrow(/RATE_LIMITED/);
   });
 
