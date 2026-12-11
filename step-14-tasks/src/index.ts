@@ -1,6 +1,6 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI } from "./widgets";
+import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
 import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
 import { createReportRepository } from "./workflow";
+import { clientSupportsTasks, createTaskHandle, createTaskRepository, readConfirmation, taskGetResult, taskStatusFromWorkflow, terminateTaskWorkflow, type TaskStatus } from "./tasks";
 export { GenerateSalesReportWorkflow } from "./workflow";
 export { UserState } from "./user-state";
 
@@ -111,8 +112,9 @@ async function constantTimeEqual(left: string, right: string): Promise<boolean> 
 type ReportWorkflow = {
   create(options: { id: string; params: unknown }): Promise<{ id: string }>;
   get(id: string): Promise<{
-    status(): Promise<unknown>;
+    status(): Promise<{ status?: string; error?: { name?: string; message?: string }; output?: unknown }>;
     sendEvent(event: { type: string; payload: unknown }): Promise<void>;
+    terminate(options?: { rollback?: boolean }): Promise<void>;
   }>;
 };
 
@@ -122,7 +124,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   const userState = exports.UserState.getByName(tenantObjectName(tenant));
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-13", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-14", version: "1.0.0" });
   registerWidgetResources(server);
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
@@ -447,6 +449,22 @@ Composite tenant keys prevent cross-company references." }] };
     const instance = await workflow.create({ id: reportId, params: { reportId, tenant: tenantEnvelope(tenant), tier: tenant.tier } });
     return { structuredContent: { runId: instance.id, status: "queued" }, content: [{ type: "text" as const, text: "Sales report started. Run ID: " + instance.id + ". Use get_report_status to check progress." }] };
   });
+  server.registerTool("generate_sales_report", {
+    title: "Generate a sales report",
+    description: "Generate a sales report for a specified date range. For clients that support MCP Tasks, the server returns a durable task handle immediately. Otherwise this tool returns a Workflow run ID; use get_report_status. Reports longer than 12 months require the Tasks extension and explicit user confirmation.",
+    inputSchema: { fromDate: z.string().date().optional(), toDate: z.string().date().optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  }, async ({ fromDate, toDate }) => {
+    await enforceWriteLimit();
+    const end = toDate ?? new Date().toISOString().slice(0, 10);
+    const start = fromDate ?? new Date(Date.parse(end + "T00:00:00Z") - 365 * 86400000).toISOString().slice(0, 10);
+    if (start > end) throw new Error("fromDate must be on or before toDate.");
+    const days = (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86400000;
+    if (days > 365) throw new Error("This report covers more than 12 months. Use a client that supports the MCP Tasks extension so the server can request explicit confirmation.");
+    const reportId = "report_" + crypto.randomUUID().replace(/-/g, "");
+    const instance = await workflow.create({ id: reportId, params: { reportId, tenant: tenantEnvelope(tenant), tier: tenant.tier, fromDate: start, toDate: end, requiresConfirmation: false } });
+    return { structuredContent: { runId: instance.id, status: "queued", period: { from: start, to: end } }, content: [{ type: "text" as const, text: "Sales report started. Run ID: " + instance.id + ". Use get_report_status to check progress." }] };
+  });
   server.registerTool("get_report_status", {
     title: "Get sales report status",
     description: "Check a sales report run started by the signed-in user in the current company. Returns the authoritative report-job status and current step, the underlying Cloudflare Workflow execution status, any error, and the report when ready.",
@@ -468,6 +486,21 @@ Composite tenant keys prevent cross-company references." }] };
     };
     return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
+  registerAppTool(server, "show_task_status", {
+    title: "Show background task status",
+    description: "Display the current state of a sales-report task in the TaskStatus widget. The task must belong to the signed-in user and company.",
+    inputSchema: { taskId: z.string().min(1).max(100) },
+    annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: TASK_STATUS_UI_URI } },
+  }, async ({ taskId }) => {
+    const taskRepository = createTaskRepository(connectionString, identity);
+    try {
+      const task = await taskRepository.get(taskId);
+      if (!task) throw new Error("Task not found for the signed-in user and company.");
+      return { structuredContent: { widgetKind: "task-status", task: taskGetResult(task) },
+        content: [{ type: "text" as const, text: "Task " + taskId + " is " + task.status + "." }] };
+    } finally { await taskRepository.close(); }
+  });
   server.registerTool("approve_report", {
     title: "Approve sales report",
     description: "Approve a report for publication. Only a current company admin, administrator or owner may approve. The Workflow rechecks both the approver and report starter's membership immediately before publishing.",
@@ -485,11 +518,144 @@ Composite tenant keys prevent cross-company references." }] };
   return server;
 }
 
+type JsonRpcEnvelope = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+function rpcResult(id: string | number | null | undefined, result: unknown): Response {
+  return Response.json({ jsonrpc: "2.0", id: id ?? null, result }, { headers: { "cache-control": "no-store" } });
+}
+function rpcError(id: string | number | null | undefined, code: number, message: string): Response {
+  return Response.json({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }, { headers: { "cache-control": "no-store" } });
+}
+function taskIdFrom(params: Record<string, unknown>): string | null {
+  return typeof params.taskId === "string" && params.taskId.length > 0 && params.taskId.length <= 100 ? params.taskId : null;
+}
+function reportDates(args: unknown): { fromDate: string; toDate: string; requiresConfirmation: boolean } {
+  const input = args && typeof args === "object" ? args as Record<string, unknown> : {};
+  const toDate = typeof input.toDate === "string" ? input.toDate : new Date().toISOString().slice(0, 10);
+  const fromDate = typeof input.fromDate === "string" ? input.fromDate : new Date(Date.parse(toDate + "T00:00:00Z") - 365 * 86400000).toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate) ||
+      Number.isNaN(Date.parse(fromDate + "T00:00:00Z")) || Number.isNaN(Date.parse(toDate + "T00:00:00Z")) || fromDate > toDate) {
+    throw new Error("Provide valid ISO dates with fromDate on or before toDate.");
+  }
+  const days = (Date.parse(toDate + "T00:00:00Z") - Date.parse(fromDate + "T00:00:00Z")) / 86400000;
+  return { fromDate, toDate, requiresConfirmation: days > 365 };
+}
+async function handleTaskProtocolRequest(
+  request: Request, tenant: TenantContext, identity: Identity, connectionString: string,
+): Promise<Response | null> {
+  if (request.method !== "POST") return null;
+  let rpc: JsonRpcEnvelope;
+  try { rpc = await request.clone().json() as JsonRpcEnvelope; } catch { return null; }
+  if (!rpc || rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") return null;
+  const id = rpc.id;
+  const params = rpc.params ?? {};
+  if (rpc.method === "server/discover") {
+    return rpcResult(id, { capabilities: { extensions: { "io.modelcontextprotocol/tasks": {} } } });
+  }
+  if (rpc.method === "tools/call" && params.name === "generate_sales_report" &&
+      clientSupportsTasks(params._meta)) {
+    let dates: ReturnType<typeof reportDates>;
+    try { dates = reportDates(params.arguments); } catch (error) { return rpcError(id, -32602, error instanceof Error ? error.message : "Invalid report date range."); }
+    const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
+    if (!workflow) return rpcError(id, -32603, "The report Workflow is not configured.");
+    const taskId = "task_" + crypto.randomUUID().replace(/-/g, "");
+    const tasks = createTaskRepository(connectionString, identity);
+    try {
+      await tasks.create(taskId, "Sales report Workflow started.");
+      await workflow.create({ id: taskId, params: {
+        reportId: taskId, tenant: tenantEnvelope(tenant), tier: tenant.tier,
+        fromDate: dates.fromDate, toDate: dates.toDate, requiresConfirmation: dates.requiresConfirmation,
+      } });
+      return rpcResult(id, createTaskHandle(taskId));
+    } catch (error) {
+      await tasks.setStatus(taskId, "failed", "The report Workflow could not be started.", {
+        error: { code: -32603, message: error instanceof Error ? error.message : "Workflow start failed." },
+      });
+      return rpcError(id, -32603, "The report Workflow could not be started.");
+    } finally { await tasks.close(); }
+  }
+  if (!["tasks/get", "tasks/update", "tasks/cancel"].includes(rpc.method)) return null;
+  const taskId = taskIdFrom(params);
+  if (!taskId) return rpcError(id, -32602, "A valid taskId is required.");
+  const tasks = createTaskRepository(connectionString, identity);
+  const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
+  try {
+    const task = await tasks.get(taskId);
+    if (!task || !workflow) return rpcError(id, -32001, "Task not found.");
+    if (rpc.method === "tasks/get") {
+      if (task.status === "working" || task.status === "input_required") {
+        try {
+          const status = await (await workflow.get(taskId)).status();
+          const mapped = taskStatusFromWorkflow(status.status ?? "unknown");
+          if (mapped === "failed") {
+            await tasks.setStatus(taskId, "failed", status.error?.message ?? "The report Workflow failed.", {
+              error: { code: -32603, message: status.error?.message ?? "The report Workflow failed." },
+            });
+            task.status = "failed"; task.statusMessage = status.error?.message ?? "The report Workflow failed.";
+            task.error = { code: -32603, message: task.statusMessage };
+          } else if (mapped === "cancelled") {
+            await tasks.setStatus(taskId, "cancelled", "The report Workflow was terminated.");
+            task.status = "cancelled"; task.statusMessage = "The report Workflow was terminated.";
+          }
+        } catch { /* A just-created task may not yet be visible to the Workflow binding. */ }
+      }
+      return rpcResult(id, taskGetResult(task));
+    }
+    if (rpc.method === "tasks/cancel") {
+      if (task.status === "working" || task.status === "input_required") {
+        try { await terminateTaskWorkflow(workflow, taskId); } catch { /* terminal Workflow */ }
+        await tasks.setStatus(taskId, "cancelled", "The user requested cancellation; the Workflow was terminated.");
+      }
+      return rpcResult(id, { resultType: "complete" });
+    }
+    if (task.status !== "input_required") return rpcError(id, -32602, "This task has no outstanding input request.");
+    const confirmed = readConfirmation(params.inputResponses);
+    if (confirmed === null) return rpcError(id, -32602, "Respond to the confirm_report elicitation with an explicit boolean.");
+    if (!confirmed) {
+      try { await (await workflow.get(taskId)).terminate(); } catch { /* already terminal */ }
+      await tasks.setStatus(taskId, "cancelled", "The user declined the larger report.");
+      return rpcResult(id, { resultType: "complete" });
+    }
+    await (await workflow.get(taskId)).sendEvent({ type: "task_confirmation", payload: { confirmed: true, userId: tenant.userId, orgId: tenant.orgId } });
+    await tasks.setStatus(taskId, "working", "Confirmation received. Generating the sales report.");
+    return rpcResult(id, { resultType: "complete" });
+  } finally { await tasks.close(); }
+}
+async function handleRevokedTaskRequest(request: Request, claims: Record<string, unknown>): Promise<Response | null> {
+  if (request.method !== "POST") return null;
+  let rpc: JsonRpcEnvelope;
+  try { rpc = await request.clone().json() as JsonRpcEnvelope; } catch { return null; }
+  if (!rpc || rpc.jsonrpc !== "2.0" || !["tasks/get", "tasks/update", "tasks/cancel"].includes(rpc.method ?? "")) return null;
+  const orgId = typeof claims[organizationClaim] === "string" ? claims[organizationClaim] as string : "";
+  const userId = typeof claims.sub === "string" ? claims.sub : "";
+  const taskId = taskIdFrom(rpc.params ?? {});
+  if (!orgId || !userId || !taskId) return rpcError(rpc.id, -32001, "Task not found.");
+  const config = await env.AUTH_DB.prepare("SELECT tier FROM tenant_config WHERE organizationId=? LIMIT 1").bind(orgId).first<{ tier: string }>();
+  const bindings = env as typeof env & { HYPERDRIVE_SHARED?: { connectionString: string }; HYPERDRIVE_ENTERPRISE?: { connectionString: string }; GenerateSalesReportWorkflow?: ReportWorkflow };
+  const connection = config?.tier === "enterprise" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
+  if (!connection?.connectionString || !bindings.GenerateSalesReportWorkflow) return rpcError(rpc.id, -32001, "Task not found.");
+  const tasks = createTaskRepository(connection.connectionString, { userId, organizationId: orgId, role: "revoked" });
+  try {
+    const task = await tasks.get(taskId);
+    if (!task) return rpcError(rpc.id, -32001, "Task not found.");
+    if (task.status === "working" || task.status === "input_required") {
+      try { await terminateTaskWorkflow(bindings.GenerateSalesReportWorkflow, taskId); } catch { /* terminal Workflow */ }
+      await tasks.setStatus(taskId, "cancelled", "Cancelled because the starter's company membership was removed.");
+      task.status = "cancelled";
+      task.statusMessage = "Cancelled because the starter's company membership was removed.";
+    }
+    if (rpc.method === "tasks/get") return rpcResult(rpc.id, taskGetResult(task));
+    if (rpc.method === "tasks/cancel") return rpcResult(rpc.id, { resultType: "complete" });
+    return rpcError(rpc.id, -32001, "The task was cancelled because the starter is no longer a company member.");
+  } finally { await tasks.close(); }
+}
+
 const protectedMcp = requireMcpAuth(
   auth,
   async (request, claims) => {
     const tenant = await resolveTenantContext(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
     if (!tenant) {
+      const revokedResponse = await handleRevokedTaskRequest(request, claims as Record<string, unknown>);
+      if (revokedResponse) return revokedResponse;
       return new Response(JSON.stringify({ error: "forbidden", message: "No active membership in the selected company." }), {
         status: 403, headers: { "content-type": "application/json" },
       });
@@ -509,6 +675,8 @@ const protectedMcp = requireMcpAuth(
     const connection = tenant.hyperdriveBinding === "HYPERDRIVE_ENTERPRISE" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
     if (!connection?.connectionString) return new Response(JSON.stringify({error:"tenant_database_unavailable",message:"The selected tenant database binding is not configured."}), {status:503,headers:{"content-type":"application/json"}});
     const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: tenant.role };
+    const taskResponse = await handleTaskProtocolRequest(request, tenant, identity, connection.connectionString);
+    if (taskResponse) return taskResponse;
     const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "reject" });
     return handler.fetch(request, { authInfo });
   },
@@ -530,7 +698,7 @@ async function ensureAuthSchema(): Promise<void> {
 
 export default {
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
-    const deadLetter = batch.queue === "learn-mcp-step-13-order-imports-dlq";
+    const deadLetter = batch.queue === "learn-mcp-step-14-order-imports-dlq";
     for (const message of batch.messages) {
       try {
         const payload = message.body as ImportMessage;

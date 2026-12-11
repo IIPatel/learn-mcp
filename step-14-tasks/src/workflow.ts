@@ -3,8 +3,9 @@ import { NonRetryableError } from "cloudflare:workflows";
 import postgres from "postgres";
 import type { Identity } from "./types";
 import type { TenantEnvelope, IsolationTier } from "./tenant";
+import { canResumeTask } from "./tasks";
 
-type Params = { reportId: string; tenant: TenantEnvelope; tier: IsolationTier };
+type Params = { reportId: string; tenant: TenantEnvelope; tier: IsolationTier; fromDate?: string; toDate?: string; requiresConfirmation?: boolean };
 type Env = {
   AUTH_DB: D1Database;
   HYPERDRIVE_SHARED: Hyperdrive;
@@ -81,8 +82,43 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
         ON CONFLICT (org_id,report_id) DO NOTHING`;
       return { initialized: true };
     }));
-    const reportEnd = event.timestamp.toISOString().slice(0, 10);
-    const since = new Date(event.timestamp.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const reportEnd = event.payload.toDate ?? event.timestamp.toISOString().slice(0, 10);
+    const since = event.payload.fromDate ?? new Date(event.timestamp.getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    if (event.payload.requiresConfirmation) {
+      await step.do("mark-task-input-required", async () => db.begin(async (tx) => {
+        await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+        await tx`UPDATE mcp_tasks SET status='input_required',status_message='Waiting for confirmation to run a report covering more than 12 months.',input_requests=${JSON.stringify({
+          confirm_report: { method: "elicitation/create", params: { mode: "form", message: `This report covers ${since} through ${reportEnd}, more than 12 months. Confirm that you want to run this larger report.`, requestedSchema: { type: "object", properties: { confirmed: { type: "boolean", title: "Run this report?" } }, required: ["confirmed"] } } }
+        })}::jsonb,updated_at=now()
+          WHERE org_id=${tenant.orgId} AND task_id=${reportId} AND user_id=${tenant.userId} AND status='working'`;
+      }));
+      const confirmation = await step.waitForEvent<{ confirmed: boolean; userId: string; orgId: string }>("wait-for-report-confirmation", { type: "task_confirmation", timeout: "7 days" });
+      const currentMember = await step.do("recheck-task-starter-after-confirmation", async () =>
+        this.env.AUTH_DB.prepare("SELECT id FROM member WHERE userId=? AND organizationId=? LIMIT 1")
+          .bind(tenant.userId, tenant.orgId).first<{ id: string }>()
+      );
+      if (!canResumeTask(!!currentMember, confirmation.payload.userId === tenant.userId && confirmation.payload.orgId === tenant.orgId)) {
+        await step.do("cancel-task-after-membership-removal", async () => db.begin(async (tx) => {
+          await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+          await tx`UPDATE mcp_tasks SET status='cancelled',status_message='Cancelled because the starter's membership or task ownership could not be revalidated.',input_requests=NULL,updated_at=now()
+            WHERE org_id=${tenant.orgId} AND task_id=${reportId} AND user_id=${tenant.userId}`;
+        }));
+        throw new NonRetryableError("Task cancelled because the starter is no longer a member of this company.");
+      }
+      if (!confirmation.payload.confirmed) {
+        await step.do("cancel-unconfirmed-report", async () => db.begin(async (tx) => {
+          await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+          await tx`UPDATE mcp_tasks SET status='cancelled',status_message='The user declined the larger report.',input_requests=NULL,updated_at=now()
+            WHERE org_id=${tenant.orgId} AND task_id=${reportId} AND user_id=${tenant.userId}`;
+        }));
+        throw new NonRetryableError("The user declined the larger report.");
+      }
+      await step.do("resume-task-after-confirmation", async () => db.begin(async (tx) => {
+        await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+        await tx`UPDATE mcp_tasks SET status='working',status_message='Confirmation received. Generating the sales report.',input_requests=NULL,updated_at=now()
+          WHERE org_id=${tenant.orgId} AND task_id=${reportId} AND user_id=${tenant.userId}`;
+      }));
+    }
     const monthly = new Map<string, {orders:Set<string>;revenue:number}>();
     const products = new Map<string, {name:string;units:number;revenue:number}>();
     const customers = new Map<string, {name:string;orders:Set<string>;revenue:number}>();
@@ -175,6 +211,13 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
       await tx`UPDATE report_jobs SET status='published',current_step='published',approved_by=${approval.approverUserId},published_at=now(),updated_at=now()
         WHERE org_id=${tenant.orgId} AND report_id=${reportId} AND user_id=${tenant.userId} AND status='awaiting_approval'`;
       return { published: true };
+    }));
+    await step.do("mark-mcp-task-completed", async () => db.begin(async (tx) => {
+      await tx`SELECT set_config('app.tenant_id', ${tenant.orgId}, true)`;
+      await tx`UPDATE mcp_tasks SET status='completed',status_message='The sales report was published successfully.',
+        result=${JSON.stringify({ content: [{ type: "text", text: "Sales report published successfully." }], structuredContent: { reportId, status: "published", report } })}::jsonb,
+        input_requests=NULL,updated_at=now()
+        WHERE org_id=${tenant.orgId} AND task_id=${reportId} AND user_id=${tenant.userId}`;
     }));
     await db.end();
     return { reportId, status: "published" };
