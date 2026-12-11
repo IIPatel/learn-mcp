@@ -134,7 +134,7 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
             JOIN order_items i USING(org_id,order_id)
             JOIN customers c USING(org_id,customer_id)
             JOIN products p USING(org_id,product_id)
-            WHERE o.org_id=${tenant.orgId} AND o.order_date >= ${since}::date
+            WHERE o.org_id=${tenant.orgId} AND o.order_date >= ${since}::date AND o.order_date <= ${reportEnd}::date
             ORDER BY o.order_date,o.order_id,p.product_id
             LIMIT 500 OFFSET ${offset}
           `;

@@ -19,12 +19,12 @@ Migrations 001–011 have been applied to the shared and enterprise branches. Th
 
 ## Remaining deployment prerequisite
 
-Cloudflare Hyperdrive validates the Neon username/password during configuration creation. The Cloudflare API rejected placeholder credentials, and the connector safety boundary does not permit forwarding privileged database credentials between the Neon and Cloudflare accounts. Create two Hyperdrive configs in the second Cloudflare account using the branch credentials, with query caching disabled:
+Cloudflare Hyperdrive validates the Neon username/password during configuration creation. The Cloudflare API rejected placeholder credentials, and the connector safety boundary does not permit forwarding privileged database credentials between the Neon and Cloudflare accounts. Create two Hyperdrive configs in the second Cloudflare account using the branch credentials, with query caching disabled. On both Neon branches, set a strong password for the `mcp_connector` role (the shared role already has LOGIN; enable LOGIN on enterprise) using the Neon SQL editor. Use the same password on both branches and do not paste it into ChatGPT: `ALTER ROLE mcp_connector WITH LOGIN PASSWORD '<your strong password>';`.
 
 - `learn-mcp-step-14-shared` → `step-14-shared`, database role `mcp_connector`
 - `learn-mcp-step-14-enterprise` → `step-14-enterprise`, database owner role `neondb_owner`
 
-Then replace the two placeholder IDs in `cloudflare.config.ts` with the resulting Hyperdrive IDs. Do not reuse Step 13 Hyperdrive IDs. The worker is not considered deployed until those bindings are real and the deployment smoke test passes.
+Then replace the two placeholder IDs in `cloudflare.config.ts` with the resulting Hyperdrive IDs. Do not reuse Step 13 Hyperdrive IDs. Shared host: `ep-cold-pond-bi26zpvu-pooler.c-5.ap-southeast-1.aws.neon.tech`. Enterprise host: `ep-red-mode-biyorzfm-pooler.c-5.ap-southeast-1.aws.neon.tech`. Both use port `5432`, database `neondb`, user `mcp_connector`, and TLS. Send only the resulting Hyperdrive config IDs back here, never the password. The worker is not considered deployed until those bindings are real and the deployment smoke test passes.
 
 ## Validation and deployment
 

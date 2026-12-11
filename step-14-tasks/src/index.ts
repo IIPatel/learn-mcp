@@ -15,7 +15,7 @@ import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
 import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
 import { createReportRepository } from "./workflow";
-import { clientSupportsTasks, createTaskHandle, createTaskRepository, readConfirmation, taskGetResult, taskStatusFromWorkflow, terminateTaskWorkflow, type TaskStatus } from "./tasks";
+import { clientSupportsTasks, createTaskHandle, createTaskRepository, readConfirmation, taskGetResult, taskStatusFromWorkflow, terminateTaskWorkflow, canAccessTask, type TaskStatus } from "./tasks";
 export { GenerateSalesReportWorkflow } from "./workflow";
 export { UserState } from "./user-state";
 
@@ -557,6 +557,8 @@ async function handleTaskProtocolRequest(
     try { dates = reportDates(params.arguments); } catch (error) { return rpcError(id, -32602, error instanceof Error ? error.message : "Invalid report date range."); }
     const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
     if (!workflow) return rpcError(id, -32603, "The report Workflow is not configured.");
+    const limit = await exports.UserState.getByName(tenantObjectName(tenant)).consumeWriteCall();
+    if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
     const taskId = "task_" + crypto.randomUUID().replace(/-/g, "");
     const tasks = createTaskRepository(connectionString, identity);
     try {
@@ -580,7 +582,7 @@ async function handleTaskProtocolRequest(
   const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
   try {
     const task = await tasks.get(taskId);
-    if (!task || !workflow) return rpcError(id, -32001, "Task not found.");
+    if (!canAccessTask(task, identity) || !workflow) return rpcError(id, -32001, "Task not found.");
     if (rpc.method === "tasks/get") {
       if (task.status === "working" || task.status === "input_required") {
         try {
@@ -601,12 +603,16 @@ async function handleTaskProtocolRequest(
       return rpcResult(id, taskGetResult(task));
     }
     if (rpc.method === "tasks/cancel") {
+      const limit = await exports.UserState.getByName(tenantObjectName(tenant)).consumeWriteCall();
+      if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
       if (task.status === "working" || task.status === "input_required") {
         try { await terminateTaskWorkflow(workflow, taskId); } catch { /* terminal Workflow */ }
         await tasks.setStatus(taskId, "cancelled", "The user requested cancellation; the Workflow was terminated.");
       }
       return rpcResult(id, { resultType: "complete" });
     }
+    const limit = await exports.UserState.getByName(tenantObjectName(tenant)).consumeWriteCall();
+    if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
     if (task.status !== "input_required") return rpcError(id, -32602, "This task has no outstanding input request.");
     const confirmed = readConfirmation(params.inputResponses);
     if (confirmed === null) return rpcError(id, -32602, "Respond to the confirm_report elicitation with an explicit boolean.");
@@ -629,9 +635,9 @@ async function handleRevokedTaskRequest(request: Request, claims: Record<string,
   const userId = typeof claims.sub === "string" ? claims.sub : "";
   const taskId = taskIdFrom(rpc.params ?? {});
   if (!orgId || !userId || !taskId) return rpcError(rpc.id, -32001, "Task not found.");
-  const config = await env.AUTH_DB.prepare("SELECT tier FROM tenant_config WHERE organizationId=? LIMIT 1").bind(orgId).first<{ tier: string }>();
+  const config = await env.AUTH_DB.prepare("SELECT databaseBinding FROM tenant_config WHERE organizationId=? LIMIT 1").bind(orgId).first<{ databaseBinding: string }>();
   const bindings = env as typeof env & { HYPERDRIVE_SHARED?: { connectionString: string }; HYPERDRIVE_ENTERPRISE?: { connectionString: string }; GenerateSalesReportWorkflow?: ReportWorkflow };
-  const connection = config?.tier === "enterprise" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
+  const connection = config?.databaseBinding === "HYPERDRIVE_ENTERPRISE" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
   if (!connection?.connectionString || !bindings.GenerateSalesReportWorkflow) return rpcError(rpc.id, -32001, "Task not found.");
   const tasks = createTaskRepository(connection.connectionString, { userId, organizationId: orgId, role: "revoked" });
   try {
@@ -642,6 +648,8 @@ async function handleRevokedTaskRequest(request: Request, claims: Record<string,
       await tasks.setStatus(taskId, "cancelled", "Cancelled because the starter's company membership was removed.");
       task.status = "cancelled";
       task.statusMessage = "Cancelled because the starter's company membership was removed.";
+    } else if (task.status !== "cancelled") {
+      return rpcError(rpc.id, -32001, "The starter is no longer a company member.");
     }
     if (rpc.method === "tasks/get") return rpcResult(rpc.id, taskGetResult(task));
     if (rpc.method === "tasks/cancel") return rpcResult(rpc.id, { resultType: "complete" });

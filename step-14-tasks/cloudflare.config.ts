@@ -13,7 +13,7 @@ export default defineConfig({
       COMPANY_SETTINGS: bindings.kv({ id: "a889c95a74464e7f8fe61184e6291477" }),
       // Replace these two IDs with the dedicated Step 14 Hyperdrive configs before deployment.
       HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "00000000000000000000000000000014", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
-      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "00000000000000000000000000000015", dev: { connectionString: "postgresql://neondb_owner:replace-me@localhost:5432/neondb" } }),
+      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "00000000000000000000000000000015", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
       AI: bindings.ai(),
       GenerateSalesReportWorkflow: bindings.workflow({ name: "generate-sales-report-step-14", worker: "learn-mcp-step-14", exportName: "GenerateSalesReportWorkflow" }),
       ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-14-order-imports" }),
