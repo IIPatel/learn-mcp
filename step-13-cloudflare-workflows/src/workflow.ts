@@ -37,7 +37,7 @@ export function createReportRepository(connectionString: string, identity: Ident
 export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params> {
   async run(event: { payload: Params; instanceId: string; timestamp: Date }, step: any) {
     const { reportId, tenant, tier } = event.payload;
-    await step.do("initialize-report-job", async () => this.env.AUTH_DB.prepare("INSERT INTO report_jobs (org_id,report_id,user_id,status,current_step,updated_at) VALUES (?,?,?,'running','initializing',?) ON CONFLICT (org_id,report_id) DO NOTHING").bind(tenant.orgId, reportId, tenant.userId, Date.now()).run());
+    await step.do("initialize-report-job", async () => this.env.AUTH_DB.prepare("INSERT INTO report_jobs (org_id,report_id,user_id,status,current_step,updated_at) VALUES (?,?,?,'running','initializing',now()) ON CONFLICT (org_id,report_id) DO NOTHING").bind(tenant.orgId, reportId, tenant.userId).run());
     const starter = await step.do("verify-report-starter", async () => {
       const member = await this.env.AUTH_DB.prepare(
         "SELECT role FROM member WHERE userId=? AND organizationId=? LIMIT 1",
