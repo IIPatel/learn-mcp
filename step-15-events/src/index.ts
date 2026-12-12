@@ -961,6 +961,7 @@ export default {
       const results = await Promise.all(targets.map(async ({ client, url }) => {
         const started = Date.now();
         let pinned: Record<string, unknown>;
+        const pinnedStarted = Date.now();
         try {
           const response = await fetchClientMetadataResource(new Request(url, {
             method: "GET", headers: { accept: "application/json" },
@@ -970,10 +971,11 @@ export default {
           let jsonValid = false;
           let metadataFields: string[] = [];
           try { const parsed = JSON.parse(body); jsonValid = !!parsed && typeof parsed === "object" && !Array.isArray(parsed); metadataFields = jsonValid ? Object.keys(parsed).slice(0, 30) : []; } catch {}
-          pinned = { status: response.status, contentType: response.headers.get("content-type"), server: response.headers.get("server"), cfMitigated: response.headers.get("cf-mitigated"), locationHost: response.headers.get("location") ? (() => { try { return new URL(response.headers.get("location")!, url).host; } catch { return "invalid"; } })() : null, bodyPreview: body.slice(0, 500), jsonValid, metadataFields };
-        } catch (error) { pinned = { error: error instanceof Error ? error.message : String(error) }; }
+          pinned = { elapsedMs: Date.now() - pinnedStarted, status: response.status, contentType: response.headers.get("content-type"), server: response.headers.get("server"), cfMitigated: response.headers.get("cf-mitigated"), locationHost: response.headers.get("location") ? (() => { try { return new URL(response.headers.get("location")!, url).host; } catch { return "invalid"; } })() : null, bodyPreview: body.slice(0, 500), jsonValid, metadataFields };
+        } catch (error) { pinned = { elapsedMs: Date.now() - pinnedStarted, error: error instanceof Error ? error.message : String(error) }; }
 
         let nativeFetch: Record<string, unknown>;
+        const nativeStarted = Date.now();
         try {
           const response = await fetch(url, {
             method: "GET", headers: { accept: "application/json", "user-agent": "Learn-MCP-CIMD-Diagnostic/1.0" },
@@ -983,8 +985,8 @@ export default {
           let jsonValid = false;
           let metadataFields: string[] = [];
           try { const parsed = JSON.parse(body); jsonValid = !!parsed && typeof parsed === "object" && !Array.isArray(parsed); metadataFields = jsonValid ? Object.keys(parsed).slice(0, 30) : []; } catch {}
-          nativeFetch = { status: response.status, contentType: response.headers.get("content-type"), server: response.headers.get("server"), cfMitigated: response.headers.get("cf-mitigated"), locationHost: response.headers.get("location") ? (() => { try { return new URL(response.headers.get("location")!, url).host; } catch { return "invalid"; } })() : null, bodyPreview: body.slice(0, 500), jsonValid, metadataFields };
-        } catch (error) { nativeFetch = { error: error instanceof Error ? error.message : String(error) }; }
+          nativeFetch = { elapsedMs: Date.now() - nativeStarted, status: response.status, contentType: response.headers.get("content-type"), server: response.headers.get("server"), cfMitigated: response.headers.get("cf-mitigated"), locationHost: response.headers.get("location") ? (() => { try { return new URL(response.headers.get("location")!, url).host; } catch { return "invalid"; } })() : null, bodyPreview: body.slice(0, 500), jsonValid, metadataFields };
+        } catch (error) { nativeFetch = { elapsedMs: Date.now() - nativeStarted, error: error instanceof Error ? error.message : String(error) }; }
         return { client, host: new URL(url).host, pinnedTransport: pinned, nativeFetch, elapsedMs: Date.now() - started };
       }));
       return Response.json({ ok: true, testedAt: new Date().toISOString(), results }, {
