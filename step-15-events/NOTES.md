@@ -6,7 +6,7 @@
 - The outbox carries the Step 7 tenant envelope fields (`org_id`, `actor_user_id`, `request_id`) and stable `event_id`.
 - A one-minute Cloudflare scheduled invocation visits active tenant IDs from D1, selects each tenant's database binding, sets `app.tenant_id` inside a Neon transaction, and publishes pending rows to the dedicated business-events Queue. The outbox row is marked published only after Queue accepts it. A crash between Queue acceptance and the database commit can redeliver; that is expected and handled idempotently.
 - The Queue consumer rechecks current D1 membership before delivery and fans out to each active member's Step 11 `UserState` Durable Object. The DO key is company + user, so identical user IDs in different companies cannot share subscriptions or event history.
-- The DO persists subscriptions, received events and deduplication IDs. A duplicate queue message is acknowledged without adding a second event.
+- The DO persists subscriptions, received events, deduplication IDs and the last monthly threshold delivered to each member. A duplicate queue message is acknowledged without adding a second event.
 - `list_recent_events` is the tool fallback for clients without the Events extension. The protocol advertises only `poll` for both event types; push and webhook are deliberately not advertised because they are not implemented and must not be claimed.
 
 ## Event contracts

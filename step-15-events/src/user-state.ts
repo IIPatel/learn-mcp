@@ -23,6 +23,10 @@ export class UserState extends DurableObject<Env> {
           event_id TEXT PRIMARY KEY, event_name TEXT NOT NULL, event_json TEXT NOT NULL,
           received_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS threshold_delivery_state (
+          month TEXT PRIMARY KEY, threshold TEXT NOT NULL, total TEXT NOT NULL,
+          event_id TEXT NOT NULL, delivered_at INTEGER NOT NULL
+        );
       `);
     });
   }
@@ -87,12 +91,30 @@ export class UserState extends DurableObject<Env> {
     if (!canDeliverEvent(event,context)) return {delivered:false,duplicate:false};
     const exists=this.ctx.storage.sql.exec("SELECT 1 AS found FROM received_event WHERE event_id=?",event.eventId).toArray().length>0;
     if(exists)return {delivered:false,duplicate:true};
-    this.ctx.storage.sql.exec("INSERT INTO received_event(event_id,event_name,event_json,received_at) VALUES(?,?,?,?)",event.eventId,event.name,JSON.stringify(event),Date.now());
-    this.ctx.storage.sql.exec("DELETE FROM received_event WHERE received_at < ?",Date.now()-7*24*60*60*1000);
+    const deliveredAt = Date.now();
+    this.ctx.storage.sql.exec("INSERT INTO received_event(event_id,event_name,event_json,received_at) VALUES(?,?,?,?)",event.eventId,event.name,JSON.stringify(event),deliveredAt);
+    if (event.name === "sales.threshold_reached" && typeof event.data.month === "string" &&
+        typeof event.data.threshold === "string" && typeof event.data.total === "string") {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO threshold_delivery_state(month,threshold,total,event_id,delivered_at) VALUES(?,?,?,?,?) ON CONFLICT(month) DO UPDATE SET threshold=excluded.threshold,total=excluded.total,event_id=excluded.event_id,delivered_at=excluded.delivered_at",
+        event.data.month,event.data.threshold,event.data.total,event.eventId,deliveredAt
+      );
+    }
+    this.ctx.storage.sql.exec("DELETE FROM received_event WHERE received_at < ?",deliveredAt-7*24*60*60*1000);
     return {delivered:true,duplicate:false};
   }
   listRecentEvents(limit=20): BusinessEvent[] {
     const safe=Math.min(Math.max(Math.trunc(limit),1),1000);
     return this.ctx.storage.sql.exec<{event_json:string}>("SELECT event_json FROM received_event ORDER BY received_at DESC LIMIT ?",safe).toArray().map(row=>JSON.parse(row.event_json) as BusinessEvent);
+  }
+  lastThresholdSent(month?: string): {month:string;threshold:string;total:string;eventId:string;deliveredAt:number} | null {
+    const row = month
+      ? this.ctx.storage.sql.exec<{month:string;threshold:string;total:string;event_id:string;delivered_at:number}>(
+          "SELECT month,threshold,total,event_id,delivered_at FROM threshold_delivery_state WHERE month=?",month
+        ).toArray()[0]
+      : this.ctx.storage.sql.exec<{month:string;threshold:string;total:string;event_id:string;delivered_at:number}>(
+          "SELECT month,threshold,total,event_id,delivered_at FROM threshold_delivery_state ORDER BY delivered_at DESC LIMIT 1"
+        ).toArray()[0];
+    return row ? {month:row.month,threshold:row.threshold,total:row.total,eventId:row.event_id,deliveredAt:row.delivered_at} : null;
   }
 }

@@ -52,6 +52,20 @@ describe("UserState Durable Object", () => {
     expect(await object.deliverEvent(event)).toEqual({delivered:false,duplicate:false});
     expect(await object.listRecentEvents(10)).toHaveLength(0);
   });
+
+  it("persists the last monthly sales threshold delivered to this member", async () => {
+    const object = exports.UserState.getByName("org:company-a:user:threshold-member");
+    await object.subscribeEvent("company-a","threshold-member","sales.threshold_reached",{});
+    const event: BusinessEvent = {
+      orgId:"company-a", userId:"actor-a", requestId:"req-threshold", eventId:"evt-threshold",
+      name:"sales.threshold_reached", timestamp:new Date().toISOString(),
+      data:{month:"2026-12",total:"1250.00",threshold:"1000.00",currency:"USD"},
+    };
+    expect(await object.deliverEvent(event)).toEqual({delivered:true,duplicate:false});
+    expect(await object.lastThresholdSent("2026-12")).toMatchObject({
+      month:"2026-12",threshold:"1000.00",total:"1250.00",eventId:"evt-threshold",
+    });
+  });
   it("clears a draft on explicit clear", async () => {
     const object = exports.UserState.getByName("test:clear:" + crypto.randomUUID());
     await object.addToDraft("customer-1","product-1",1);
