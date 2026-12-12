@@ -18,10 +18,17 @@ CREATE INDEX IF NOT EXISTS event_outbox_recent_idx
   ON public.event_outbox (org_id,occurred_at DESC);
 ALTER TABLE public.event_outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_outbox FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON public.event_outbox;
-CREATE POLICY tenant_isolation ON public.event_outbox
-  USING (org_id = current_setting('app.tenant_id', true))
-  WITH CHECK (org_id = current_setting('app.tenant_id', true));
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation'
+  ) THEN
+    CREATE POLICY tenant_isolation ON public.event_outbox
+      USING (org_id = current_setting('app.tenant_id', true))
+      WITH CHECK (org_id = current_setting('app.tenant_id', true));
+  END IF;
+END $;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector') THEN
