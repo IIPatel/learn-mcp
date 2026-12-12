@@ -106,17 +106,18 @@ jobs:
           fi
           set -euo pipefail
           worker_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/learn-mcp-step-15"
-          script_status="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$worker_url")"
-          FIRST_DEPLOY=false
-          if [ "$script_status" = "404" ]; then
-            FIRST_DEPLOY=true
+          scripts_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          scripts_response="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$scripts_url")"
+          echo "$scripts_response" | jq -e '.success == true' >/dev/null
+          FIRST_DEPLOY=true
+          if echo "$scripts_response" | jq -e '.result[]? | select(.id == "learn-mcp-step-15")' >/dev/null; then
+            FIRST_DEPLOY=false
+          fi
+          if [ "$FIRST_DEPLOY" = true ]; then
             BETTER_AUTH_SECRET="$(openssl rand -base64 48)"
             echo "::add-mask::$BETTER_AUTH_SECRET"
             echo "BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET" >> "$GITHUB_ENV"
             export BETTER_AUTH_SECRET
-          elif [ "$script_status" != "200" ]; then
-            echo "::error::Could not inspect the existing Step 15 Worker (HTTP $script_status)."
-            exit 1
           fi
           MIGRATION_SECRET="$(openssl rand -base64 48)"
           echo "::add-mask::$MIGRATION_SECRET"
