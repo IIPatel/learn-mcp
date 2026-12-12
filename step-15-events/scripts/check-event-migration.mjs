@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const sql = readFileSync(new URL("../db/migrations/012_event_outbox.sql", import.meta.url), "utf8");
-const normalized = sql.replaceAll("  ", " ").replaceAll(" 
-", "
-").replaceAll("''", "'");
+const normalized = sql.replaceAll("''", "'");
 for (const fragment of [
   "CREATE TABLE IF NOT EXISTS public.event_outbox",
   "PRIMARY KEY (org_id,event_id)",
