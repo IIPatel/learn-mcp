@@ -27,4 +27,8 @@ BEGIN
     EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.event_outbox TO mcp_connector';
     EXECUTE 'REVOKE TRUNCATE ON public.event_outbox FROM mcp_connector';
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_step14') THEN
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.event_outbox TO mcp_step14';
+    EXECUTE 'REVOKE TRUNCATE ON public.event_outbox FROM mcp_step14';
+  END IF;
 END $grant$;
