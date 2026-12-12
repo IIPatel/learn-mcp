@@ -51,3 +51,9 @@ What I learned: I learned how a transactional outbox, a queue and per-user Durab
 What was hard and how I got past it: The difficult part was keeping event delivery idempotent and tenant-safe across retries and asynchronous processing; I used forced row-level security, delivery-time membership checks, stable event IDs and automated isolation tests.
 
 What I will learn next: I will learn how to add secure webhook delivery, including callback verification and destination-address validation, so the server can interoperate with clients that support webhook Events.
+
+## Claude MCP connection incident — 2026-12-12
+
+Cloudflare Worker telemetry captured repeated Claude-originated POST requests to `/api/auth/oauth2/token` returning HTTP 500. The Better Auth log gives the exact cause: `Failed to decrypt private key`, because the private key stored in the shared Step 14 D1 `jwks` table was encrypted using a different `BETTER_AUTH_SECRET` from the one configured on Step 15. Step 15's first-deploy workflow generated a fresh random secret even though it reuses Step 14's `AUTH_DB`. This was a deployment-workflow defect, not a Claude MCP URL or tool-discovery problem.
+
+The deployment workflow has been corrected to require the repository Actions secret `STEP14_BETTER_AUTH_SECRET`, sourced from the existing Step 14 Worker's `BETTER_AUTH_SECRET`. It will apply that secret only to Step 15, then deploy the already-validated artifact. It does not rotate Step 14's secret, clear shared JWKS, or change Step 14. Do not dispatch a deployment until the repository secret has been added. After the secret is available, manually dispatch the Step 15 workflow with `deploy=true`, then retry Claude and inspect for a successful token exchange. The error reference supplied by the user is `ofid_bd1222e33ae952a1`.
