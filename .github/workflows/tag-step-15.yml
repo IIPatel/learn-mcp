@@ -1,0 +1,40 @@
+name: Tag verified Step 15 release
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/tag-step-15.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  tag-step-15:
+    if: contains(github.event.head_commit.message, '[tag-step-15]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Create the immutable Step 15 completion tag
+        env:
+          TARGET_SHA: "3430d3306bb7b8ef99dec756261aa18c334bd71b"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags
+          git cat-file -e "${TARGET_SHA}^{commit}"
+          if git show-ref --verify --quiet refs/tags/step-15-done; then
+            existing="$(git rev-list -n 1 step-15-done)"
+            test "$existing" = "$TARGET_SHA" || {
+              echo "step-15-done already points to a different commit: $existing"
+              exit 1
+            }
+            echo "step-15-done already points to the verified Step 15 merge commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a step-15-done "$TARGET_SHA" -m "Step 15 Events verified release"
+          git push origin refs/tags/step-15-done
