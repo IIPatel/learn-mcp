@@ -82,7 +82,7 @@ describe("Step 14-issued access tokens at the Step 15 resource boundary", () => 
   });
 
   it("rejects a token from a different issuer", async () => {
-    const keys = await makeKeyPair();
+    const keys = trustedKeys;
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [keys.jwk] })));
     const token = await signToken(keys.privateKey, { iss: "https://attacker.example/api/auth" });
     const response = await makeHandler()(new Request(audience, {
@@ -92,7 +92,7 @@ describe("Step 14-issued access tokens at the Step 15 resource boundary", () => 
   });
 
   it("rejects a token whose audience is Step 14 rather than Step 15", async () => {
-    const keys = await makeKeyPair();
+    const keys = trustedKeys;
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [keys.jwk] })));
     const token = await signToken(keys.privateKey, { aud: `${issuer}/mcp` });
     const response = await makeHandler()(new Request(audience, {
@@ -102,7 +102,7 @@ describe("Step 14-issued access tokens at the Step 15 resource boundary", () => 
   });
 
   it("rejects an expired token", async () => {
-    const keys = await makeKeyPair();
+    const keys = trustedKeys;
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [keys.jwk] })));
     const token = await signToken(keys.privateKey, { exp: Math.floor(Date.now() / 1000) - 60 });
     const response = await makeHandler()(new Request(audience, {
@@ -112,7 +112,7 @@ describe("Step 14-issued access tokens at the Step 15 resource boundary", () => 
   });
 
   it("rejects a token without the required mcp:tools scope", async () => {
-    const keys = await makeKeyPair();
+    const keys = trustedKeys;
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [keys.jwk] })));
     const token = await signToken(keys.privateKey, { scope: "openid profile" });
     const response = await makeHandler()(new Request(audience, {
