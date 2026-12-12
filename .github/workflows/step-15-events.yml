@@ -131,11 +131,6 @@ jobs:
           echo "::add-mask::$MIGRATION_SECRET"
           echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
           export MIGRATION_SECRET
-          if [ "$FIRST_DEPLOY" = false ]; then
-            payload="$(jq -n --arg name "MIGRATION_SECRET" --arg text "$MIGRATION_SECRET" '{name:$name,type:"secret_text",text:$text}')"
-            response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
-            echo "$response" | jq -e '.success == true' >/dev/null
-          fi
           secrets_file="$(mktemp)"
           chmod 600 "$secrets_file"
           trap 'rm -f "$secrets_file"' EXIT
