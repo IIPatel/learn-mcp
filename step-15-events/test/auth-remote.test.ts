@@ -10,7 +10,7 @@ function base64url(value: Uint8Array | ArrayBuffer): string {
   const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replaceAll("+", "-").replaceAll("/", "_");
 }
 
 async function makeKeyPair() {
