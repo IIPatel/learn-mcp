@@ -530,7 +530,7 @@ Composite tenant keys prevent cross-company references." }] };
     inputSchema: { limit: z.number().int().min(1).max(100).optional() },
     annotations: { readOnlyHint: true },
   }, async ({ limit }) => {
-    const rows = eventState.listRecentEvents(limit ?? 20);
+    const rows = await eventState.listRecentEvents(limit ?? 20);
     return { structuredContent: { events: rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data })) },
       content: [{ type: "text" as const, text: JSON.stringify(rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data }))) }] };
   });
@@ -620,7 +620,7 @@ async function handleTaskProtocolRequest(
       after = Number(cursorParts[0]);
       if (!Number.isSafeInteger(after) || after < 0 || cursorParts.length > 2) throw new Error("bad cursor");
     } catch { return rpcError(id, -32602, "Invalid event cursor."); }
-    const all = state.listRecentEvents(100).filter(event => event.name === name &&
+    const all = (await state.listRecentEvents(1000)).filter(event => event.name === name &&
       (Date.parse(event.timestamp) > after || (Date.parse(event.timestamp) === after && event.eventId > (typeof params.cursor === "string" && atob(params.cursor).split("|")[1] || ""))) &&
       (typeof args.orderId !== "string" || event.data.orderId === args.orderId) &&
       (typeof args.month !== "string" || event.data.month === args.month))

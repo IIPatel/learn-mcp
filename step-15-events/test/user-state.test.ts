@@ -39,7 +39,7 @@ describe("UserState Durable Object", () => {
     };
     expect(await object.deliverEvent(event)).toEqual({delivered:true,duplicate:false});
     expect(await object.deliverEvent(event)).toEqual({delivered:false,duplicate:true});
-    expect(object.listRecentEvents(10)).toHaveLength(1);
+    expect(await object.listRecentEvents(10)).toHaveLength(1);
   });
   it("does not deliver an event from another company into this member's state", async () => {
     const object = exports.UserState.getByName("org:company-a:user:member-2");
@@ -50,7 +50,7 @@ describe("UserState Durable Object", () => {
       data:{orderId:"order-2",total:"20.00",currency:"USD",customerName:"Customer"},
     };
     expect(await object.deliverEvent(event)).toEqual({delivered:false,duplicate:false});
-    expect(object.listRecentEvents(10)).toHaveLength(0);
+    expect(await object.listRecentEvents(10)).toHaveLength(0);
   });
   it("clears a draft on explicit clear", async () => {
     const object = exports.UserState.getByName("test:clear:" + crypto.randomUUID());
