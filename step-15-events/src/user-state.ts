@@ -17,7 +17,8 @@ export class UserState extends DurableObject<Env> {
         );
         CREATE TABLE IF NOT EXISTS write_window (window_start INTEGER PRIMARY KEY, calls INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS event_subscription (
-          event_name TEXT PRIMARY KEY, arguments_json TEXT NOT NULL, updated_at INTEGER NOT NULL
+          event_name TEXT PRIMARY KEY, org_id TEXT NOT NULL, user_id TEXT NOT NULL,
+          arguments_json TEXT NOT NULL, updated_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS received_event (
           event_id TEXT PRIMARY KEY, event_name TEXT NOT NULL, event_json TEXT NOT NULL,
@@ -77,17 +78,17 @@ export class UserState extends DurableObject<Env> {
     ).toArray()[0];
     if (existing?.arguments_json === serialized) return;
     this.enforceLimit();
-    this.ctx.storage.sql.exec("INSERT INTO event_subscription(event_name,arguments_json,updated_at) VALUES(?,?,?) ON CONFLICT(event_name) DO UPDATE SET arguments_json=excluded.arguments_json,updated_at=excluded.updated_at", name, serialized, Date.now());
+    this.ctx.storage.sql.exec("INSERT INTO event_subscription(event_name,org_id,user_id,arguments_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(event_name) DO UPDATE SET org_id=excluded.org_id,user_id=excluded.user_id,arguments_json=excluded.arguments_json,updated_at=excluded.updated_at", name, orgId, userId, serialized, Date.now());
   }
-  listEventSubscriptions(): Array<{name: BusinessEventName; arguments: Record<string, unknown>}> {
-    return this.ctx.storage.sql.exec<{event_name:BusinessEventName;arguments_json:string}>("SELECT event_name,arguments_json FROM event_subscription ORDER BY event_name").toArray().map(row=>({name:row.event_name,arguments:JSON.parse(row.arguments_json)}));
+  listEventSubscriptions(): Array<{orgId:string;userId:string;name:BusinessEventName;arguments:Record<string,unknown>}> {
+    return this.ctx.storage.sql.exec<{org_id:string;user_id:string;event_name:BusinessEventName;arguments_json:string}>("SELECT org_id,user_id,event_name,arguments_json FROM event_subscription ORDER BY event_name").toArray().map(row=>({orgId:row.org_id,userId:row.user_id,name:row.event_name,arguments:JSON.parse(row.arguments_json)}));
   }
   async deliverEvent(event: BusinessEvent): Promise<{delivered:boolean;duplicate:boolean}> {
     if (!event.orgId || !event.userId || !event.requestId || !event.eventId) throw new Error("Invalid event envelope.");
     const subscriptions=this.listEventSubscriptions();
     const subscription=subscriptions.find(s=>s.name===event.name);
     if (!subscription) return {delivered:false,duplicate:false};
-    const context: EventSubscription={orgId:event.orgId,userId:event.userId,name:subscription.name,arguments:subscription.arguments};
+    const context: EventSubscription={orgId:subscription.orgId,userId:subscription.userId,name:subscription.name,arguments:subscription.arguments};
     if (!canDeliverEvent(event,context)) return {delivered:false,duplicate:false};
     const exists=this.ctx.storage.sql.exec("SELECT 1 AS found FROM received_event WHERE event_id=?",event.eventId).toArray().length>0;
     if(exists)return {delivered:false,duplicate:true};
