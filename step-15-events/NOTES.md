@@ -51,7 +51,7 @@ What I will learn next: I will learn how to add secure webhook delivery, includi
 
 ## Remote OAuth boundary repair — 2026-12-12
 
-The Step 15 Worker no longer creates a second Better Auth authorization server against the shared Step 14 D1 database. It is now a remote OAuth resource server: `createMcpProtectedRequestHandler` verifies access-token signatures against Step 14's public JWKS at `https://learn-mcp-step-14.yolkova.workers.dev/api/auth/jwks`.
+The Step 15 Worker no longer creates a second Better Auth authorization server against the shared Step 14 D1 database. It is a remote OAuth resource server: `createMcpProtectedRequestHandler` verifies Step 14-issued access-token signatures against a Step 15-hosted public JWKS endpoint at `https://learn-mcp-step-15.yolkova.workers.dev/.well-known/jwks.json`. That endpoint reads only the `id`, `alg`, and `publicKey` columns from the already-bound Step 14 D1 `jwks` table. It never selects or returns `privateKey`; malformed keys or any private JWK parameters fail closed.
 
 The verifier pins:
 - Issuer: `https://learn-mcp-step-14.yolkova.workers.dev/api/auth`.
@@ -64,6 +64,15 @@ Step 14's organization claim is read from its existing origin-level `/claims/org
 
 A read-only inspection of the live Step 14 D1 OAuth registry confirmed that the Step 15 resource already exists and both registered CIMD clients (Claude and ChatGPT) are linked to it. No new client-resource links were needed.
 
-The Step 15 deployment workflow no longer asks for or injects `STEP14_BETTER_AUTH_SECRET`; Step 15 only needs Step 14's public JWKS. The verified release completed after all validation/build gates passed, followed by live OAuth discovery, CIMD authorization-start, MCP challenge, Neon connectivity, and CIMD transport checks.
+The Step 15 deployment workflow does not ask for or inject `STEP14_BETTER_AUTH_SECRET`. Step 15 uses its existing D1 binding to read public key records and serves them from its own Worker origin, so JWT verification no longer depends on a separate HTTP request to Step 14's JWKS route. The verified release completed after all validation/build gates passed, followed by live OAuth discovery, CIMD authorization-start, MCP challenge, Neon connectivity, and CIMD transport checks.
 
 Automated coverage now includes valid Step 14-signed tokens, invalid signatures, wrong issuers, wrong audiences, expired tokens, missing required scope, active tenant membership, and cross-tenant/non-member denial. CI run #63 exposed test-fixture and stale test expectations and correctly stopped before build/deployment. The repair is deployed and the post-deploy checks passed. Authenticated `events/list` and `events/poll` using a real user access token still require a client-side login/connection test; the CI token-verifier tests use synthetic signed tokens.
+
+
+## Claude connection incident and JWKS repair — 2026-12-12
+
+Claude completed the OAuth authorization flow but failed during MCP initialization. Cloudflare request logs showed HTTP 500 responses from Step 15 and the JWT verifier reported `Jwks failed: Not Found` while fetching Step 14's advertised JWKS route. The Step 14 D1 database did contain an active signing-key record; the issue was the cross-Worker HTTP JWKS retrieval path, not an absent signing key or a failed user authorization.
+
+The repair is confined to Step 15. Step 15 now serves a standards-compliant public JWKS from its own `/.well-known/jwks.json` route using the already configured D1 binding. It selects only public key columns, attaches the persisted key ID as `kid`, the stored algorithm as `alg`, and signing/verification metadata. The unit tests verify the Ed25519 projection, empty-set behavior, malformed key rejection, and explicit rejection of private JWK parameters. The release smoke test checks that the live endpoint returns at least one valid public key and contains no private key parameters.
+
+The repair PR passed the full Step 15 validation pipeline before merge: PostgreSQL migration/RLS checks, typecheck, unit tests, and Cloudflare build output. The merge itself does not deploy; the following release commit runs the same validation gates again before deployment.
