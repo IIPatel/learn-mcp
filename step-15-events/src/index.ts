@@ -570,9 +570,73 @@ async function handleTaskProtocolRequest(
   if (!rpc || rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") return null;
   const id = rpc.id;
   const params = rpc.params ?? {};
+  if (rpc.method === "events/list") {
+    return rpcResult(id, {
+      resultType: "complete",
+      events: [
+        {
+          name: "order.created",
+          title: "Order created",
+          description: "A new order was committed in this company.",
+          delivery: ["poll"],
+          inputSchema: { type: "object", properties: { orderId: { type: "string", description: "Optional exact order ID filter." } }, additionalProperties: false },
+          payloadSchema: { type: "object", required: ["orderId","total","currency","customerName"], properties: {
+            orderId: { type: "string" }, total: { type: "string" }, currency: { type: "string" }, customerName: { type: "string" }
+          } },
+        },
+        {
+          name: "sales.threshold_reached",
+          title: "Monthly sales threshold reached",
+          description: "Monthly company sales crossed the configured threshold.",
+          delivery: ["poll"],
+          inputSchema: { type: "object", properties: { month: { type: "string", pattern: "^\\d{4}-\\d{2}$" } }, additionalProperties: false },
+          payloadSchema: { type: "object", required: ["month","total","threshold","currency"], properties: {
+            month: { type: "string" }, total: { type: "string" }, threshold: { type: "string" }, currency: { type: "string" }
+          } },
+        },
+      ],
+    });
+  }
+  if (rpc.method === "events/poll") {
+    const name = typeof params.name === "string" ? params.name : "";
+    if (!EVENT_NAMES.includes(name as BusinessEventName)) return rpcError(id, -32023, "Unknown event type.");
+    const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments)
+      ? params.arguments as Record<string, unknown> : {};
+    if (name === "order.created" && args.orderId !== undefined && typeof args.orderId !== "string") return rpcError(id, -32602, "orderId must be a string.");
+    if (name === "sales.threshold_reached" && args.month !== undefined && (typeof args.month !== "string" || !/^\\d{4}-\\d{2}$/.test(args.month))) return rpcError(id, -32602, "month must use YYYY-MM.");
+    const state = exports.UserState.getByName(tenantObjectName(tenant));
+    await state.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args);
+    const maxEvents = typeof params.maxEvents === "number" && Number.isInteger(params.maxEvents) ? Math.min(Math.max(params.maxEvents,1),100) : 50;
+    const cursor = typeof params.cursor === "string" ? params.cursor : null;
+    if (cursor === null) {
+      const start = Date.now();
+      return rpcResult(id, { resultType: "complete", events: [], cursor: btoa("v1:" + start), truncated: false, hasMore: false, nextPollMs: 5000 });
+    }
+    let after = 0;
+    try {
+      const decoded = atob(cursor);
+      if (!decoded.startsWith("v1:")) throw new Error("bad cursor");
+      after = Number(decoded.slice(3));
+      if (!Number.isSafeInteger(after) || after < 0) throw new Error("bad cursor");
+    } catch { return rpcError(id, -32602, "Invalid event cursor."); }
+    const all = state.listRecentEvents(100).filter(event => event.name === name &&
+      Date.parse(event.timestamp) > after &&
+      (typeof args.orderId !== "string" || event.data.orderId === args.orderId) &&
+      (typeof args.month !== "string" || event.data.month === args.month))
+      .sort((a,b) => Date.parse(a.timestamp)-Date.parse(b.timestamp) || a.eventId.localeCompare(b.eventId));
+    const selected = all.slice(0,maxEvents);
+    const nextCursor = selected.length ? btoa("v1:" + Date.parse(selected[selected.length-1].timestamp)) : cursor;
+    return rpcResult(id, {
+      resultType: "complete",
+      events: selected.map(event => ({ eventId:event.eventId,name:event.name,timestamp:event.timestamp,data:event.data,cursor:btoa("v1:"+Date.parse(event.timestamp)) })),
+      cursor: nextCursor, truncated: false, hasMore: all.length > selected.length, nextPollMs: 5000,
+    });
+  }
+  if (rpc.method === "events/stream" || rpc.method === "events/subscribe" || rpc.method === "events/unsubscribe") {
+    return rpcError(id, -32026, "This Worker currently supports the poll delivery mode only.");
+  }
   if (rpc.method === "server/discover") {
-    // Keep the SDK's standard 2026-07-28 discovery contract intact while
-    // advertising the Tasks extension handled by this Worker below.
+    // Advertise only implemented delivery modes. Push and webhook are intentionally not claimed.
     return rpcResult(id, {
       resultType: "complete",
       supportedVersions: ["2026-07-28"],
