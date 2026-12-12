@@ -6,7 +6,8 @@ Live MCP endpoint: https://learn-mcp-step-15.yolkova.workers.dev/mcp
 
 - Release source branch: `bootcamp/step-15-events`.
 - Verified release commit: `4b00299a2578ef5cdf427cfd50e8d63ea0a8d53a`.
-- GitHub Actions run: [Step 15 validation and release run #43](https://github.com/IIPatel/learn-mcp/actions/runs/48942910967) — completed successfully.
+- GitHub Actions release run: [#43](https://github.com/IIPatel/learn-mcp/actions/runs/48942910967) — completed successfully, including deployment and live OAuth/CIMD/Hyperdrive checks.
+- Post-hardening validation run: [#51](https://github.com/IIPatel/learn-mcp/actions/runs/48946585105) — completed successfully; migration, RLS, typecheck, unit tests and Cloudflare build passed. Deployment and live post-deploy checks were correctly skipped because this was a validation-only push.
 - The run passed migration invariants, a disposable PostgreSQL 17 migration/RLS test, typechecking, unit tests, Cloudflare build-output checks, Worker deployment, OAuth discovery, sign-in, unauthenticated MCP challenge, both Neon database checks, live Claude CIMD authorization, and outbound CIMD metadata transport checks.
 - The Cloudflare build artifact was uploaded as `step-15-cloudflare-build-output` (2.16 MB; retained until 15 December 2026).
 - The deployed Worker is `learn-mcp-step-15` in the 2nd Cloudflare account. Its current deployed version is serving 100% of traffic. Its bindings and queue/scheduled triggers were independently inspected after deployment.
@@ -39,7 +40,8 @@ Live MCP endpoint: https://learn-mcp-step-15.yolkova.workers.dev/mcp
 
 - Genuine Step 15 client screenshots: not yet captured. Do not reuse Step 14 screenshots.
 - Five-minute project-defence video/link: not yet recorded or supplied.
-- `step-15-done` tag and main-branch promotion: not yet completed.
+- Main-branch promotion: completed through [PR #12](https://github.com/IIPatel/learn-mcp/pull/12), merge commit `3430d3306bb7b8ef99dec756261aa18c334bd71b`.
+- `step-15-done` Git tag: not yet created; the available GitHub connection can create commits/branches but does not expose a Git-tag/ref creation action.
 - Update the existing submission response only after the remaining evidence and promotion steps are actually complete.
 
 ## Reflection draft — personalize before submission
