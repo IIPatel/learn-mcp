@@ -67,8 +67,13 @@ export class UserState extends DurableObject<Env> {
 
   async subscribeEvent(orgId: string, userId: string, name: BusinessEventName, args: Record<string, unknown>): Promise<void> {
     if (!orgId || !userId || !["order.created","sales.threshold_reached"].includes(name)) throw new Error("Invalid event subscription.");
+    const serialized = JSON.stringify(args);
+    const existing = this.ctx.storage.sql.exec<{arguments_json:string}>(
+      "SELECT arguments_json FROM event_subscription WHERE event_name=?", name
+    ).toArray()[0];
+    if (existing?.arguments_json === serialized) return;
     this.enforceLimit();
-    this.ctx.storage.sql.exec("INSERT INTO event_subscription(event_name,arguments_json,updated_at) VALUES(?,?,?) ON CONFLICT(event_name) DO UPDATE SET arguments_json=excluded.arguments_json,updated_at=excluded.updated_at", name, JSON.stringify(args), Date.now());
+    this.ctx.storage.sql.exec("INSERT INTO event_subscription(event_name,arguments_json,updated_at) VALUES(?,?,?) ON CONFLICT(event_name) DO UPDATE SET arguments_json=excluded.arguments_json,updated_at=excluded.updated_at", name, serialized, Date.now());
   }
   listEventSubscriptions(): Array<{name: BusinessEventName; arguments: Record<string, unknown>}> {
     return this.ctx.storage.sql.exec<{event_name:BusinessEventName;arguments_json:string}>("SELECT event_name,arguments_json FROM event_subscription ORDER BY event_name").toArray().map(row=>({name:row.event_name,arguments:JSON.parse(row.arguments_json)}));
@@ -87,7 +92,7 @@ export class UserState extends DurableObject<Env> {
     return {delivered:true,duplicate:false};
   }
   listRecentEvents(limit=20): BusinessEvent[] {
-    const safe=Math.min(Math.max(Math.trunc(limit),1),100);
+    const safe=Math.min(Math.max(Math.trunc(limit),1),1000);
     return this.ctx.storage.sql.exec<{event_json:string}>("SELECT event_json FROM received_event ORDER BY received_at DESC LIMIT ?",safe).toArray().map(row=>JSON.parse(row.event_json) as BusinessEvent);
   }
 }
