@@ -195,3 +195,28 @@ jobs:
             console.log(JSON.stringify({oauthDiscovery:"passed",signInPage:"passed",unauthenticatedMcpChallenge:"passed",hyperdrive:{shared:"connected",enterprise:"connected",eventOutbox:"present"}}));
           })().catch(error=>{console.error(error);process.exit(1);});
           NODE
+
+      - name: Verify outbound CIMD metadata transport within the client deadline
+        if: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip-deploy]') }}
+        env:
+          MIGRATION_SECRET: ${{ env.MIGRATION_SECRET }}
+        run: |
+          node <<'NODE'
+          (async () => {
+            const base = "https://learn-mcp-step-15.yolkova.workers.dev";
+            const response = await fetch(base + "/__internal/cimd-diagnostic", {
+              method: "POST",
+              headers: { "Authorization": "Bearer " + process.env.MIGRATION_SECRET }
+            });
+            const report = await response.json();
+            if (response.status !== 200 || report.ok !== true) throw new Error("CIMD diagnostic endpoint failed: " + JSON.stringify(report));
+            for (const result of report.results ?? []) {
+              const pinned = result.pinnedTransport;
+              if (!pinned || pinned.status !== 200 || pinned.jsonValid !== true || pinned.elapsedMs >= 4500) {
+                throw new Error(result.client + " CIMD transport failed or exceeded the 4.5s safety budget: " + JSON.stringify(result));
+              }
+            }
+            if ((report.results ?? []).length !== 2) throw new Error("Expected Claude and ChatGPT CIMD diagnostic results.");
+            console.log(JSON.stringify({ cimdTransport: "passed", clients: report.results.map(x => ({ client: x.client, elapsedMs: x.pinnedTransport.elapsedMs, status: x.pinnedTransport.status })) }));
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
