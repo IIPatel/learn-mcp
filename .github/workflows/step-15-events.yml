@@ -1,25 +1,17 @@
 name: Step 15 — Events validation (no deployment)
-
 on:
   push:
     branches: ["bootcamp/step-15-events"]
-    paths:
-      - "step-15-events/**"
-      - ".github/workflows/step-15-events.yml"
+    paths: ["step-15-events/**", ".github/workflows/step-15-events.yml"]
   pull_request:
     branches: ["bootcamp/step-15-events"]
-    paths:
-      - "step-15-events/**"
-      - ".github/workflows/step-15-events.yml"
+    paths: ["step-15-events/**", ".github/workflows/step-15-events.yml"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: learn-mcp-step-15-validation
   cancel-in-progress: false
-
 jobs:
   validate-and-build:
     runs-on: ubuntu-latest
@@ -33,13 +25,10 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: events_test
-        ports:
-          - 5432:5432
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres -d events_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -49,16 +38,37 @@ jobs:
         run: npm install --legacy-peer-deps --no-audit --no-fund
       - name: Validate migration invariants
         run: npm run check:migration:events
-      - name: Apply migration to ephemeral PostgreSQL
+      - name: Apply migration and exercise RLS
         env:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -c "CREATE ROLE mcp_connector;"
           psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -f db/migrations/012_event_outbox.sql
-          security_flags="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity || '|' || relforcerowsecurity FROM pg_class WHERE oid='public.event_outbox'::regclass;")"
-          test "$security_flags" = "t|t"
-          policy_count="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation';")"
-          test "$policy_count" = "1"
+          flags="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity::text || '|' || relforcerowsecurity::text FROM pg_class WHERE oid='public.event_outbox'::regclass;")"
+          test "$flags" = "true|true"
+          policies="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation';")"
+          test "$policies" = "1"
+          psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE mcp_connector;
+          SELECT set_config('app.tenant_id','company-a',false);
+          INSERT INTO event_outbox(org_id,event_id,event_name,payload) VALUES ('company-a','evt_a','order.created','{"orderId":"a"}');
+          DO $$
+          BEGIN
+            BEGIN
+              INSERT INTO event_outbox(org_id,event_id,event_name,payload) VALUES ('company-b','evt_b','order.created','{"orderId":"b"}');
+              RAISE EXCEPTION 'cross-tenant insert unexpectedly succeeded';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+          END $$;
+          DO $$
+          DECLARE visible_rows integer;
+          BEGIN
+            SELECT count(*) INTO visible_rows FROM event_outbox;
+            IF visible_rows <> 1 THEN RAISE EXCEPTION 'tenant A should see exactly one event, saw %', visible_rows; END IF;
+          END $$;
+          SQL
+          psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM event_outbox WHERE org_id='company-b';" | grep -qx '0'
       - name: Typecheck and run unit tests
         run: npm run typecheck
       - name: Build Cloudflare output
