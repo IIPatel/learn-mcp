@@ -11,28 +11,22 @@ CREATE TABLE IF NOT EXISTS public.event_outbox (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (org_id,event_id)
 );
-CREATE INDEX IF NOT EXISTS event_outbox_pending_idx
-  ON public.event_outbox (created_at)
-  WHERE published_at IS NULL;
-CREATE INDEX IF NOT EXISTS event_outbox_recent_idx
-  ON public.event_outbox (org_id,occurred_at DESC);
+CREATE INDEX IF NOT EXISTS event_outbox_pending_idx ON public.event_outbox (created_at) WHERE published_at IS NULL;
+CREATE INDEX IF NOT EXISTS event_outbox_recent_idx ON public.event_outbox (org_id,occurred_at DESC);
 ALTER TABLE public.event_outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_outbox FORCE ROW LEVEL SECURITY;
 DO $policy$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies
-    WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation'
-  ) THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation') THEN
     CREATE POLICY tenant_isolation ON public.event_outbox
       USING (org_id = current_setting('app.tenant_id', true))
       WITH CHECK (org_id = current_setting('app.tenant_id', true));
   END IF;
 END $policy$;
-DO $
+DO $grant$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector') THEN
-    EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.event_outbox TO mcp_connector';
-    EXECUTE 'REVOKE TRUNCATE ON public.event_outbox FROM mcp_connector';
+    GRANT SELECT, INSERT, UPDATE ON public.event_outbox TO mcp_connector;
+    REVOKE TRUNCATE ON public.event_outbox FROM mcp_connector;
   END IF;
-END $$;
+END $grant$;
