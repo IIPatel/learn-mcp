@@ -95,16 +95,6 @@ export const auth = betterAuth({
       loginPage: "/sign-in",
       consentPage: "/consent",
       resource: `${baseURL}/mcp`,
-      // Step 15 is a separate protected resource. Keep Step 14's own resource
-      // unchanged while allowing the same issuer to mint a Step 15-audience token.
-      resources: [{
-        identifier: "https://learn-mcp-step-15.yolkova.workers.dev/mcp",
-        name: "Learn MCP Step 15 Events",
-        allowedScopes: ["mcp:tools"],
-      }],
-      clientRegistrationDefaultResources: [
-        "https://learn-mcp-step-15.yolkova.workers.dev/mcp",
-      ],
       scopes: ["openid", "profile", "email", "offline_access", "mcp:tools"],
       postLogin: {
         page: "/select-organization",
