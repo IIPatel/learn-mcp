@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "model": "@cf/baai/bge-m3",
+  "dimensions": 1024,
+  "threshold": 0.55,
+  "questions": [
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "discount maximum new customer",
+      "expected": {
+        "document": "discount-policy",
+        "line": 1
+      },
+      "database": "shared"
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "discount above 15 percent manager approval",
+      "expected": {
+        "document": "discount-policy",
+        "line": 2
+      },
+      "database": "shared"
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "return unopened products within 30 days",
+      "expected": {
+        "document": "returns-policy",
+        "line": 1
+      },
+      "database": "shared"
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "opened products not returnable unless damaged",
+      "expected": {
+        "document": "returns-policy",
+        "line": 2
+      },
+      "database": "shared"
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "approved business customer net 30 payment terms",
+      "expected": {
+        "document": "credit-policy",
+        "line": 1
+      },
+      "database": "shared"
+    },
+    {
+      "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+      "query": "employee holiday allowance",
+      "expected": "abstain",
+      "database": "shared"
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "discount maximum Stockroom customer",
+      "expected": {
+        "document": "discount-policy",
+        "line": 1
+      },
+      "database": "enterprise"
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "discount above 10 percent administrator approval",
+      "expected": {
+        "document": "discount-policy",
+        "line": 2
+      },
+      "database": "enterprise"
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "return unopened Stockroom products within 14 days",
+      "expected": {
+        "document": "returns-policy",
+        "line": 1
+      },
+      "database": "enterprise"
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "opened products not returnable unless damaged",
+      "expected": {
+        "document": "returns-policy",
+        "line": 2
+      },
+      "database": "enterprise"
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "approved Stockroom business customer net 15 payment terms",
+      "expected": {
+        "document": "credit-policy",
+        "line": 1
+      },
+      "database": "enterprise"
+    },
+    {
+      "org": "demo-stockroom",
+      "query": "employee holiday allowance",
+      "expected": "abstain",
+      "database": "enterprise"
+    }
+  ]
+}
