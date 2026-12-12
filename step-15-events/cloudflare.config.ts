@@ -7,6 +7,13 @@ export default defineConfig({
     entrypoint,
     compatibilityDate: "2026-12-11",
     workersDev: true,
+    observability: {
+      enabled: true,
+      headSamplingRate: 1,
+      redactQueryString: true,
+      logs: { enabled: true, headSamplingRate: 1, invocationLogs: true, persist: true, destinations: ["cloudflare"] },
+      traces: { enabled: true, headSamplingRate: 1, persist: true, destinations: ["cloudflare"] },
+    },
     env: {
       BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-15.yolkova.workers.dev"),
       AUTH_DB: bindings.d1({ name: "learn-mcp-step-14-auth", id: "2f382fec-c37f-4253-af5b-e8a688331fba" }),
