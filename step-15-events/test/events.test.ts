@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDeliverEvent, isDuplicateEvent, validateWebhookTarget, EVENT_NAMES, type BusinessEvent } from "../src/events";
+import { canDeliverEvent, isDuplicateEvent, validateWebhookTarget, EVENT_NAMES, encodeEventCursor, decodeEventCursor, type BusinessEvent } from "../src/events";
 
 const event: BusinessEvent = {
   orgId: "company-a", userId: "actor-a", requestId: "request-1",
@@ -8,6 +8,11 @@ const event: BusinessEvent = {
 };
 
 describe("MCP business event isolation and delivery", () => {
+  it("round-trips opaque cursors and rejects malformed cursors", () => {
+    const cursor = { timestamp: 1797033600000, eventId: "evt_123" };
+    expect(decodeEventCursor(encodeEventCursor(cursor))).toEqual(cursor);
+    expect(() => decodeEventCursor("not-a-cursor")).toThrow();
+  });
   it("defines only the two documented business event types", () => {
     expect(EVENT_NAMES).toEqual(["order.created", "sales.threshold_reached"]);
   });

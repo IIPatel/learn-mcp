@@ -102,3 +102,62 @@ export async function publishTenantOutbox(
     }) as number;
   } finally { await db.end({ timeout: 2 }); }
 }
+
+export type EventCursor = { timestamp: number; eventId: string };
+
+export function encodeEventCursor(cursor: EventCursor): string {
+  return btoa("v1:" + cursor.timestamp + "|" + cursor.eventId);
+}
+
+export function decodeEventCursor(value: string): EventCursor {
+  const decoded = atob(value);
+  if (!decoded.startsWith("v1:")) throw new Error("Invalid event cursor.");
+  const parts = decoded.slice(3).split("|");
+  const timestamp = Number(parts[0]);
+  const eventId = parts[1] ?? "";
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0 || parts.length !== 2) throw new Error("Invalid event cursor.");
+  return { timestamp, eventId };
+}
+
+/**
+ * Read committed outbox rows and a safe cursor watermark. The advisory lock is
+ * shared with create_order; clock_timestamp() is evaluated after the lock is
+ * acquired, so later order transactions cannot commit an event behind the
+ * returned watermark. Polling backfills the DO before advancing its cursor,
+ * so Queue delivery latency cannot cause skipped events.
+ */
+export async function readTenantEvents(
+  connectionString: string,
+  orgId: string,
+  after: EventCursor | null,
+  limit = 1000,
+): Promise<{ events: BusinessEvent[]; watermark: number; complete: boolean }> {
+  const db = postgres(connectionString, { max: 1, prepare: false, connect_timeout: 10 });
+  try {
+    return await db.begin(async (tx) => {
+      await tx`SELECT set_config('app.tenant_id', ${orgId}, true)`;
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${orgId}), 0)`;
+      const rows = after
+        ? await tx`SELECT org_id,actor_user_id,request_id,event_id,event_name,occurred_at,payload
+            FROM event_outbox
+            WHERE (occurred_at,event_id) > (${new Date(after.timestamp)}::timestamptz,${after.eventId})
+            ORDER BY occurred_at,event_id
+            LIMIT ${Math.min(Math.max(limit,1),1000)}`
+        : [];
+      const watermarkRows = await tx`SELECT clock_timestamp() AS watermark`;
+      const watermark = new Date((watermarkRows[0] as {watermark:Date}).watermark).getTime();
+      const events = (rows as Array<Record<string,unknown>>).map(row => ({
+        orgId: String(row.org_id),
+        userId: String(row.actor_user_id),
+        requestId: String(row.request_id),
+        eventId: String(row.event_id),
+        name: row.event_name as BusinessEventName,
+        timestamp: new Date(row.occurred_at as Date).toISOString(),
+        data: row.payload as Record<string,string|number>,
+      }));
+      return { events, watermark, complete: rows.length < Math.min(Math.max(limit,1),1000) };
+    }) as { events: BusinessEvent[]; watermark: number; complete: boolean };
+  } finally {
+    await db.end({ timeout: 2 });
+  }
+}

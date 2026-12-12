@@ -192,7 +192,7 @@ export function createSalesRepository(connectionString: string, identity: Identi
         const orderId = input.orderId ?? crypto.randomUUID();
         // Serialize monthly threshold evaluation for this company so concurrent
         // orders cannot both announce the same threshold crossing.
-        await tx`SELECT pg_advisory_xact_lock(hashtext(${identity.organizationId}), hashtext(to_char(CURRENT_DATE,'YYYY-MM')))`;
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${identity.organizationId}), 0)`;
         const thresholdRows = await tx`SELECT sales_threshold::text AS threshold, currency FROM company_settings WHERE org_id=${identity.organizationId} LIMIT 1`;
         const threshold = Number((thresholdRows[0] as {threshold?:string}|undefined)?.threshold ?? "1000.00");
         const currency = String((thresholdRows[0] as {currency?:string}|undefined)?.currency ?? "USD");

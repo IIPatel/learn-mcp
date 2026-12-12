@@ -11,7 +11,7 @@ import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, r
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, verifyDatabaseConnection, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
-import { EVENT_NAMES, type BusinessEvent, type BusinessEventName, publishTenantOutbox } from "./events";
+import { EVENT_NAMES, type BusinessEvent, type BusinessEventName, publishTenantOutbox, readTenantEvents, encodeEventCursor, decodeEventCursor } from "./events";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
 import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
@@ -611,50 +611,49 @@ async function handleTaskProtocolRequest(
     const maxAgeMs = params.maxAgeMs;
     if (maxAgeMs !== undefined && (typeof maxAgeMs !== "number" || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 0 || maxAgeMs > 30*24*60*60*1000)) return rpcError(id, -32602, "maxAgeMs must be an integer from 0 to 30 days.");
     const state = exports.UserState.getByName(tenantObjectName(tenant));
-    await state.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args);
-    const cursor = typeof params.cursor === "string" ? params.cursor : null;
     if (params.cursor !== undefined && params.cursor !== null && typeof params.cursor !== "string") return rpcError(id, -32602, "cursor must be a string or null.");
-    if (cursor === null) {
-      const start = Date.now();
-      return rpcResult(id, { resultType: "complete", events: [], cursor: btoa("v1:" + start + "|"), truncated: false, hasMore: false, nextPollMs: 5000 });
+    if (params.cursor === undefined || params.cursor === null) {
+      // Establish the watermark before registering. Events created between
+      // these operations are included on the next poll rather than skipped.
+      const batch = await readTenantEvents(connectionString, tenant.orgId, null, 1);
+      await state.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args);
+      return rpcResult(id, { resultType: "complete", events: [], cursor: encodeEventCursor({timestamp:batch.watermark,eventId:""}), truncated: false, hasMore: false, nextPollMs: 5000 });
     }
-    let after = 0;
-    let afterId = "";
-    try {
-      const decoded = atob(cursor);
-      if (!decoded.startsWith("v1:")) throw new Error("bad cursor");
-      const parts = decoded.slice(3).split("|");
-      after = Number(parts[0]);
-      afterId = parts[1] ?? "";
-      if (!Number.isSafeInteger(after) || after < 0 || parts.length > 2) throw new Error("bad cursor");
-    } catch { return rpcError(id, -32602, "Invalid event cursor."); }
-    const history = await state.listRecentEvents(1000);
+    let after;
+    try { after = decodeEventCursor(params.cursor); }
+    catch { return rpcError(id, -32602, "Invalid event cursor."); }
     let truncated = false;
-    const retentionFloor = Date.now() - 7*24*60*60*1000;
-    if (after < retentionFloor) { after = retentionFloor; afterId = ""; truncated = true; }
-    const oldest = history[history.length-1];
-    if (history.length === 1000 && oldest && after < Date.parse(oldest.timestamp)) {
-      after = Date.parse(oldest.timestamp) - 1;
-      afterId = "";
-      truncated = true;
-    }
-    if (maxAgeMs !== undefined && maxAgeMs > 0) {
+    if (maxAgeMs !== undefined) {
       const ageFloor = Date.now() - maxAgeMs;
-      if (ageFloor > after) { after = ageFloor; afterId = ""; truncated = true; }
+      if (ageFloor > after.timestamp) {
+        after = { timestamp: ageFloor, eventId: "" };
+        truncated = true;
+      }
     }
-    const all = history.filter(event => event.name === name &&
-      (Date.parse(event.timestamp) > after || (Date.parse(event.timestamp) === after && event.eventId > afterId)) &&
+    await state.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args);
+    const batch = await readTenantEvents(connectionString, tenant.orgId, after, 1000);
+    for (const event of batch.events) await state.deliverEvent(event);
+    const history = await state.listRecentEvents(1000);
+    const matching = history.filter(event => event.name === name &&
+      (Date.parse(event.timestamp) > after.timestamp || (Date.parse(event.timestamp) === after.timestamp && event.eventId > after.eventId)) &&
       (typeof args.orderId !== "string" || event.data.orderId === args.orderId) &&
       (typeof args.month !== "string" || event.data.month === args.month))
       .sort((a,b) => Date.parse(a.timestamp)-Date.parse(b.timestamp) || a.eventId.localeCompare(b.eventId));
-    const selected = all.slice(0,maxEvents);
-    const nextCursor = selected.length
-      ? btoa("v1:" + Date.parse(selected[selected.length-1].timestamp) + "|" + selected[selected.length-1].eventId)
-      : (truncated ? btoa("v1:" + after + "|" + afterId) : cursor);
+    const selected = matching.slice(0,maxEvents);
+    const hasMore = matching.length > selected.length || !batch.complete;
+    let nextCursor;
+    if (selected.length === maxEvents) {
+      nextCursor = encodeEventCursor({timestamp:Date.parse(selected[selected.length-1].timestamp),eventId:selected[selected.length-1].eventId});
+    } else if (!batch.complete && batch.events.length) {
+      const last = batch.events[batch.events.length-1];
+      nextCursor = encodeEventCursor({timestamp:Date.parse(last.timestamp),eventId:last.eventId});
+    } else {
+      nextCursor = encodeEventCursor({timestamp:batch.watermark,eventId:""});
+    }
     return rpcResult(id, {
       resultType: "complete",
       events: selected.map(event => ({ eventId:event.eventId,name:event.name,timestamp:event.timestamp,data:event.data })),
-      cursor: nextCursor, truncated, hasMore: all.length > selected.length, nextPollMs: 5000,
+      cursor: nextCursor, truncated, hasMore, nextPollMs: 5000,
     });
   }
   if (rpc.method === "events/stream" || rpc.method === "events/subscribe" || rpc.method === "events/unsubscribe") {
