@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from "vitest";
+import { beforeAll, describe, expect, it, vi, afterEach } from "vitest";
 import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 
 const authOrigin = "https://learn-mcp-step-14.yolkova.workers.dev";
@@ -51,10 +51,16 @@ function makeHandler(callback = async (_request: Request, claims: Record<string,
 }
 
 describe("Step 14-issued access tokens at the Step 15 resource boundary", () => {
+  let trustedKeys: Awaited<ReturnType<typeof makeKeyPair>>;
+  let attackerKeys: Awaited<ReturnType<typeof makeKeyPair>>;
+  beforeAll(async () => {
+    trustedKeys = await makeKeyPair();
+    attackerKeys = await makeKeyPair();
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it("accepts a correctly signed, unexpired Step 15 audience token with mcp:tools", async () => {
-    const keys = await makeKeyPair();
+    const keys = trustedKeys;
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [keys.jwk] })));
     const token = await signToken(keys.privateKey);
     const response = await makeHandler()(new Request(audience, {
@@ -65,8 +71,8 @@ describe("Step 14-issued access tokens at the Step 15 resource boundary", () => 
   });
 
   it("rejects an invalid signature", async () => {
-    const trusted = await makeKeyPair();
-    const attacker = await makeKeyPair();
+    const trusted = trustedKeys;
+    const attacker = attackerKeys;
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [trusted.jwk] })));
     const token = await signToken(attacker.privateKey);
     const response = await makeHandler()(new Request(audience, {
