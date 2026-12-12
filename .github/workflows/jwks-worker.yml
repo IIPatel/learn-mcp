@@ -1,0 +1,66 @@
+name: Shared JWKS Worker — validate and deploy
+
+on:
+  push:
+    branches: ["fix/step-15-dedicated-jwks-worker", "bootcamp/step-15-events"]
+    paths: ["jwks-worker/**", ".github/workflows/jwks-worker.yml"]
+  pull_request:
+    branches: ["bootcamp/step-15-events"]
+    paths: ["jwks-worker/**", ".github/workflows/jwks-worker.yml"]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy the read-only JWKS Worker"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Validate worker source
+        run: |
+          node --check jwks-worker/index.js
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const source = fs.readFileSync('jwks-worker/index.js', 'utf8');
+          if (!source.includes('SELECT id, alg, publicKey FROM jwks')) throw new Error('Public-only query missing');
+          if (/SELECT[^;]*privateKey/i.test(source)) throw new Error('Private key column selected');
+          for (const member of ['"d"', '"p"', '"q"', '"dp"', '"dq"', '"qi"', '"oth"', '"k"']) {
+            if (!source.includes(member)) throw new Error('Private JWK member guard missing: ' + member);
+          }
+          if (!source.includes('if (url.pathname !== "/.well-known/jwks.json")')) throw new Error('Path allowlist missing');
+          console.log('JWKS source invariants passed');
+          JS
+      - name: Deploy JWKS Worker
+        if: (github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Deploy shared JWKS Worker'))
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
+          accountId: 0fbeb03dd2ddaabc8f92d62ab83f781f
+          command: deploy --config jwks-worker/wrangler.toml
+      - name: Verify live public JWKS endpoint
+        if: (github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Deploy shared JWKS Worker'))
+        run: |
+          node --input-type=module <<'JS'
+          const url = 'https://learn-mcp-jwks.yolkova.workers.dev/.well-known/jwks.json';
+          const response = await fetch(url, { headers: { accept: 'application/jwk-set+json' } });
+          const text = await response.text();
+          if (!response.ok) throw new Error(`JWKS endpoint returned HTTP ${response.status}: ${text.slice(0, 300)}`);
+          const body = JSON.parse(text);
+          if (!Array.isArray(body.keys) || body.keys.length === 0) throw new Error('JWKS contains no signing keys.');
+          const privateMembers = ['d', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'k'];
+          for (const key of body.keys) {
+            if (!key.kid || !key.alg || key.use !== 'sig' || !Array.isArray(key.key_ops) || !key.key_ops.includes('verify')) throw new Error('JWKS key metadata is incomplete.');
+            for (const member of privateMembers) if (member in key) throw new Error('Private JWK material was exposed.');
+          }
+          console.log(JSON.stringify({ endpoint: url, status: response.status, keyCount: body.keys.length, privateMaterial: 'absent' }));
+          JS
