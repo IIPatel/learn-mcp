@@ -105,14 +105,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
           CLOUDFLARE_ACCOUNT_ID: "0fbeb03dd2ddaabc8f92d62ab83f781f"
-          STEP14_BETTER_AUTH_SECRET: ${{ secrets.STEP14_BETTER_AUTH_SECRET }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Repository secret CLOUDFLARE_API_TOKEN2 is not configured."
-            exit 1
-          fi
-          if [ -z "$STEP14_BETTER_AUTH_SECRET" ]; then
-            echo "::error::Add repository Actions secret STEP14_BETTER_AUTH_SECRET using the existing Step 14 BETTER_AUTH_SECRET. Step 15 shares Step 14 AUTH_DB and must use the same encryption secret."
             exit 1
           fi
           set -euo pipefail
@@ -120,13 +115,7 @@ jobs:
           scripts_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
           scripts_response="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$scripts_url")"
           echo "$scripts_response" | jq -e '.success == true' >/dev/null
-          # Step 15 shares Step 14 AUTH_DB. Its Better Auth encryption secret
-          # must match the Step 14 Worker or existing JWKS private keys cannot decrypt.
-          BETTER_AUTH_SECRET="$STEP14_BETTER_AUTH_SECRET"
-          echo "::add-mask::$BETTER_AUTH_SECRET"
-          payload="$(jq -n --arg name "BETTER_AUTH_SECRET" --arg text "$BETTER_AUTH_SECRET" '{name:$name,type:"secret_text",text:$text}')"
-          response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
-          echo "$response" | jq -e '.success == true' >/dev/null
+          # Step 15 verifies Step 14 access tokens through its public JWKS; it does not hold or need the issuer's signing secret.
           MIGRATION_SECRET="$(openssl rand -base64 48)"
           echo "::add-mask::$MIGRATION_SECRET"
           echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
@@ -134,7 +123,7 @@ jobs:
           secrets_file="$(mktemp)"
           chmod 600 "$secrets_file"
           trap 'rm -f "$secrets_file"' EXIT
-          printf 'BETTER_AUTH_SECRET=%s\\nMIGRATION_SECRET=%s\\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" > "$secrets_file"
+          printf 'MIGRATION_SECRET=%s\\n' "$MIGRATION_SECRET" > "$secrets_file"
           npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 15 release using shared Step 14 auth secret"
       - name: Verify live OAuth, MCP challenge and both Neon branches
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy == true }}
@@ -162,16 +151,17 @@ jobs:
             }
             const issuer = pathResource.authorization_servers[0];
             const issuerUrl = new URL(issuer);
-            if (issuerUrl.origin !== base || issuerUrl.pathname !== "/api/auth") throw new Error("Unexpected OAuth issuer: " + issuer);
-            const asUrl = issuerUrl.origin + "/.well-known/oauth-authorization-server" + issuerUrl.pathname;
+            const authOrigin = "https://learn-mcp-step-14.yolkova.workers.dev";
+            if (issuerUrl.origin !== authOrigin || issuerUrl.pathname !== "/api/auth") throw new Error("Unexpected OAuth issuer: " + issuer);
+            const asUrl = issuerUrl.origin + issuerUrl.pathname + "/.well-known/oauth-authorization-server";
             const authorizationServer = await getJson(asUrl, "OAuth authorization-server metadata");
             if (authorizationServer.issuer !== issuer) throw new Error("OAuth metadata issuer mismatch.");
             for (const field of ["authorization_endpoint","token_endpoint","jwks_uri"]) {
-              if (typeof authorizationServer[field] !== "string" || !authorizationServer[field].startsWith(base + "/api/auth/")) throw new Error("OAuth metadata has missing or off-origin " + field + ".");
+              if (typeof authorizationServer[field] !== "string" || !authorizationServer[field].startsWith(authOrigin + "/api/auth/")) throw new Error("OAuth metadata has missing or off-origin " + field + ".");
             }
             if (authorizationServer.client_id_metadata_document_supported !== true || typeof authorizationServer.registration_endpoint !== "string") throw new Error("OAuth CIMD/registration metadata missing.");
-            const signIn = await fetch(base + "/sign-in", { redirect:"error" });
-            if (signIn.status !== 200) throw new Error("Sign-in page returned HTTP " + signIn.status);
+            const signIn = await fetch(authOrigin + "/sign-in", { redirect:"error" });
+            if (signIn.status !== 200) throw new Error("Step 14 sign-in page returned HTTP " + signIn.status);
             // Exercise the actual Better Auth authorization route with Claude's published CIMD client ID.
             // This verifies the plugin path, not merely an isolated outbound fetch.
             const verifier = "step15-cimd-live-probe-verifier-2026";
