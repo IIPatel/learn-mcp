@@ -28,7 +28,8 @@ Migration `db/migrations/012_event_outbox.sql` is applied to both branches. Veri
 1. `create_order` inserts `order.created` and, on a monthly threshold crossing, `sales.threshold_reached` into `event_outbox` in the same Neon transaction as the order.
 2. The one-minute scheduled Worker selects each active tenant's shared/enterprise Hyperdrive, publishes pending outbox rows to `learn-mcp-step-15-business-events`, and marks rows published only after Queue acceptance.
 3. The Queue consumer rechecks active D1 membership and fans out to each member's company-scoped `UserState` DO. DO storage deduplicates event IDs and stores subscriptions, recent deliveries and last monthly threshold delivered.
-4. MCP Events advertises the poll mode only. `events/list` and `events/poll` are protocol requests; `subscribe_to_events` and `list_recent_events` are the fallback tools for clients without Events support. Push and webhook are not advertised.
+4. `events/poll` also backfills committed outbox rows from Neon before advancing its cursor. Poll and order creation share a company advisory lock; `clock_timestamp()` provides a safe watermark, including during quiet periods. This prevents delayed Queue delivery from falling behind a client cursor.
+5. MCP Events advertises the poll mode only. `events/list` and `events/poll` are protocol requests; `subscribe_to_events` and `list_recent_events` are the fallback tools for clients without Events support. Push and webhook are not advertised.
 
 ## Validation and release gate
 
