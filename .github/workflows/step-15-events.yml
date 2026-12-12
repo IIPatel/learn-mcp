@@ -105,9 +105,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
           CLOUDFLARE_ACCOUNT_ID: "0fbeb03dd2ddaabc8f92d62ab83f781f"
+          STEP14_BETTER_AUTH_SECRET: ${{ secrets.STEP14_BETTER_AUTH_SECRET }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Repository secret CLOUDFLARE_API_TOKEN2 is not configured."
+            exit 1
+          fi
+          if [ -z "$STEP14_BETTER_AUTH_SECRET" ]; then
+            echo "::error::Add repository Actions secret STEP14_BETTER_AUTH_SECRET using the existing Step 14 BETTER_AUTH_SECRET. Step 15 shares Step 14 AUTH_DB and must use the same encryption secret."
             exit 1
           fi
           set -euo pipefail
@@ -115,16 +120,13 @@ jobs:
           scripts_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
           scripts_response="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$scripts_url")"
           echo "$scripts_response" | jq -e '.success == true' >/dev/null
-          FIRST_DEPLOY=true
-          if echo "$scripts_response" | jq -e '.result[]? | select(.id == "learn-mcp-step-15")' >/dev/null; then
-            FIRST_DEPLOY=false
-          fi
-          if [ "$FIRST_DEPLOY" = true ]; then
-            BETTER_AUTH_SECRET="$(openssl rand -base64 48)"
-            echo "::add-mask::$BETTER_AUTH_SECRET"
-            echo "BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET" >> "$GITHUB_ENV"
-            export BETTER_AUTH_SECRET
-          fi
+          # Step 15 shares Step 14 AUTH_DB. Its Better Auth encryption secret
+          # must match the Step 14 Worker or existing JWKS private keys cannot decrypt.
+          BETTER_AUTH_SECRET="$STEP14_BETTER_AUTH_SECRET"
+          echo "::add-mask::$BETTER_AUTH_SECRET"
+          payload="$(jq -n --arg name "BETTER_AUTH_SECRET" --arg text "$BETTER_AUTH_SECRET" '{name:$name,type:"secret_text",text:$text}')"
+          response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
+          echo "$response" | jq -e '.success == true' >/dev/null
           MIGRATION_SECRET="$(openssl rand -base64 48)"
           echo "::add-mask::$MIGRATION_SECRET"
           echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
@@ -134,15 +136,11 @@ jobs:
             response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
             echo "$response" | jq -e '.success == true' >/dev/null
           fi
-          if [ "$FIRST_DEPLOY" = true ]; then
-            secrets_file="$(mktemp)"
-            chmod 600 "$secrets_file"
-            trap 'rm -f "$secrets_file"' EXIT
-            printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" > "$secrets_file"
-            npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Verified Step 15 Events first release"
-          else
-            npx cf deploy --prebuilt --force --message "Verified Step 15 Events release"
-          fi
+          secrets_file="$(mktemp)"
+          chmod 600 "$secrets_file"
+          trap 'rm -f "$secrets_file"' EXIT
+          printf 'BETTER_AUTH_SECRET=%s\\nMIGRATION_SECRET=%s\\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" > "$secrets_file"
+          npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 15 release using shared Step 14 auth secret"
       - name: Verify live OAuth, MCP challenge and both Neon branches
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy == true }}
         env:
