@@ -1,9 +1,5 @@
 import * as ipaddr from "ipaddr.js";
 
-interface DnsAnswer { type?: number; data?: string }
-interface DnsJson { Status?: number; Answer?: DnsAnswer[] }
-
-const DNS_ENDPOINT = "https://cloudflare-dns.com/dns-query";
 // Do not forward If-None-Match or If-Modified-Since: CIMD clients require
 // a complete metadata document, while a 304 response contains no JSON body.
 const ALLOWED_REQUEST_HEADERS = new Set([
@@ -20,7 +16,7 @@ function isSpecialUseHostname(hostname: string): boolean {
     .some((suffix) => host === suffix.slice(1) || host.endsWith(suffix));
 }
 
-/** Only globally routable unicast addresses are acceptable egress targets. */
+/** Only globally routable unicast addresses are acceptable literal IP targets. */
 export function isPublicIp(address: string): boolean {
   try { return ipaddr.parse(address).range() === "unicast"; }
   catch { return false; }
@@ -32,70 +28,24 @@ export function assertNoRedirect(response: Response, source = "CIMD metadata hos
   }
 }
 
-async function resolveDns(hostname: string, type: "A" | "AAAA", signal: AbortSignal): Promise<DnsJson> {
-  const url = new URL(DNS_ENDPOINT);
-  url.searchParams.set("name", hostname);
-  url.searchParams.set("type", type);
-  const response = await fetch(url, {
-    method: "GET",
-    headers: { accept: "application/dns-json" },
-    redirect: "manual",
-    signal,
-  });
-  assertNoRedirect(response, "DNS-over-HTTPS resolver");
-  if (!response.ok) throw new Error("DNS-over-HTTPS resolver returned HTTP " + response.status + ".");
-  return await response.json() as DnsJson;
-}
-
-async function resolvePublicAddresses(hostname: string, signal: AbortSignal): Promise<string[]> {
-  const host = normalizedHostname(hostname);
-  if (isSpecialUseHostname(host)) throw new Error("CIMD metadata host uses a reserved local or special-use domain.");
-
-  if (ipaddr.isValid(host)) {
-    if (!isPublicIp(host)) throw new Error("CIMD metadata host is not a public unicast IP address.");
-    return [host];
-  }
-
-  const [a, aaaa] = await Promise.all([resolveDns(host, "A", signal), resolveDns(host, "AAAA", signal)]);
-  const answers = [...(a.Answer ?? []), ...(aaaa.Answer ?? [])];
-
-  for (const answer of answers) {
-    if (answer.type === 5 && answer.data && isSpecialUseHostname(answer.data)) {
-      throw new Error("CIMD metadata hostname aliases a reserved special-use domain.");
-    }
-  }
-
-  const addresses = [...new Set(answers
-    .filter((answer) => answer.type === 1 || answer.type === 28)
-    .map((answer) => answer.data ?? "")
-    .filter(Boolean))];
-
-  if (!addresses.length) throw new Error("CIMD metadata hostname did not resolve to an A or AAAA address.");
-  if ([a.Status, aaaa.Status].some((status) => status !== undefined && status !== 0 && status !== 3)) {
-    throw new Error("CIMD metadata DNS resolution failed.");
-  }
-  if (addresses.some((address) => !isPublicIp(address))) {
-    throw new Error("CIMD metadata hostname resolved to a non-public or special-use address.");
-  }
-  return addresses;
-}
-
 /**
- * Cloudflare Workers cannot use raw TLS sockets for ordinary public HTTPS
- * origins (and may reject sockets to Cloudflare anycast IPs). Use the
- * platform HTTPS Fetch proxy, which enforces public-Internet egress, after
- * pre-validating DNS answers. Manual redirect mode prevents a second,
- * unchecked destination from being followed.
+ * Fetch a public OAuth client-metadata document.
  *
- * The DNS check is defense in depth; the platform's outbound HTTP proxy is
- * the network boundary that rejects private/internal destinations. Workers
- * do not expose an API to pin fetch() to the validated IP while preserving
- * the original Host/SNI.
+ * Keep this path to one outbound HTTPS request. The previous implementation
+ * performed two additional DNS-over-HTTPS requests (A and AAAA) before every
+ * metadata fetch. That made the OAuth authorization request exceed clients'
+ * strict five-second CIMD deadline, particularly on a cold Worker isolate.
+ *
+ * Cloudflare's outbound Fetch proxy is the network security boundary: it
+ * validates the resolved destination and rejects private/internal egress.
+ * We additionally reject special-use hostnames and non-public literal IPs
+ * before making the request. Redirects are never followed, so a response
+ * cannot redirect the fetch to a second destination.
  */
 export async function fetchClientMetadataResource(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const request = new Request(input, { ...init, redirect: "manual" });
   const url = new URL(request.url);
-  const host = url.hostname;
+  const host = normalizedHostname(url.hostname);
   let stage = "request_validation";
   const startedAt = Date.now();
   const log = (outcome: "ok" | "error", details: Record<string, unknown> = {}) => {
@@ -110,10 +60,10 @@ export async function fetchClientMetadataResource(input: RequestInfo | URL, init
     if (url.port && url.port !== "443") throw new Error("CIMD metadata transport only permits HTTPS port 443.");
     if (request.method !== "GET" && request.method !== "HEAD") throw new Error("CIMD metadata transport permits only GET and HEAD.");
     if (request.signal.aborted) throw request.signal.reason ?? new Error("CIMD request aborted.");
-
-    stage = "dns_resolution";
-    const addresses = await resolvePublicAddresses(url.hostname, request.signal);
-    log("ok", { resolvedAddressCount: addresses.length });
+    if (isSpecialUseHostname(host)) throw new Error("CIMD metadata host uses a reserved local or special-use domain.");
+    if (ipaddr.isValid(host) && !isPublicIp(host)) {
+      throw new Error("CIMD metadata host is not a public unicast IP address.");
+    }
 
     stage = "outbound_https";
     const headers = new Headers();
