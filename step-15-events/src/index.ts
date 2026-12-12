@@ -1,13 +1,10 @@
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
-import { requireMcpAuth } from "@better-auth/mcp";
+import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
-import { auth } from "./auth";
-import { applyAuthMigrations } from "./migrate";
 import { resolveTenantContext, tenantKey, tenantObjectName, tenantEnvelope, requireTenantAdmin, type TenantContext } from "./tenant";
-import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, renderSignUp } from "./pages";
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, verifyDatabaseConnection, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
@@ -21,81 +18,11 @@ export { GenerateSalesReportWorkflow } from "./workflow";
 export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
-const baseURL = env.BETTER_AUTH_URL;
-const resource = `${baseURL}/mcp`;
-const organizationClaim = `${baseURL}/claims/organization_id`;
-
-/**
- * OAuth boundary telemetry: log only routing/validation facts. Never log
- * state, nonce, PKCE values, authorization codes, tokens, cookies, or full
- * client_id/redirect_uri values.
- */
-async function handleAuthRequestWithDiagnostics(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  const isAuthorize = url.pathname.endsWith("/oauth2/authorize") || url.pathname.endsWith("/oauth/authorize");
-  const clientId = url.searchParams.get("client_id");
-  const redirectUri = url.searchParams.get("redirect_uri");
-  const safeHost = (value: string | null): string | null => {
-    if (!value) return null;
-    try { return new URL(value).hostname.toLowerCase(); } catch { return "invalid"; }
-  };
-  const eventId = crypto.randomUUID();
-  const startedAt = Date.now();
-  const boundary = {
-    event: "oauth_boundary",
-    eventId,
-    route: url.pathname,
-    method: request.method,
-    phase: "request_received",
-    isAuthorize,
-    clientIdPresent: Boolean(clientId),
-    clientIdScheme: clientId ? (() => { try { return new URL(clientId).protocol; } catch { return "invalid"; } })() : null,
-    clientHost: safeHost(clientId),
-    redirectHost: safeHost(redirectUri),
-    responseType: url.searchParams.get("response_type"),
-    codeChallengeMethod: url.searchParams.get("code_challenge_method"),
-    scopeCount: (url.searchParams.get("scope") ?? "").split(/\\s+/).filter(Boolean).length,
-  };
-  console.log(JSON.stringify(boundary));
-
-  try {
-    const response = await auth.handler(request);
-    let oauthError: string | null = null;
-    let oauthDescription: string | null = null;
-    if (!response.ok && response.status >= 400) {
-      try {
-        const payload = await response.clone().json() as Record<string, unknown>;
-        oauthError = typeof payload.error === "string" ? payload.error : null;
-        oauthDescription = typeof payload.error_description === "string"
-          ? payload.error_description.slice(0, 180)
-          : null;
-      } catch {
-        oauthDescription = "non_json_error_response";
-      }
-    }
-    console.log(JSON.stringify({
-      event: "oauth_boundary",
-      eventId,
-      route: url.pathname,
-      phase: "response",
-      status: response.status,
-      oauthError,
-      oauthDescription,
-      elapsedMs: Date.now() - startedAt,
-    }));
-    return response;
-  } catch (error) {
-    console.log(JSON.stringify({
-      event: "oauth_boundary",
-      eventId,
-      route: url.pathname,
-      phase: "handler_exception",
-      errorName: error instanceof Error ? error.name : "UnknownError",
-      elapsedMs: Date.now() - startedAt,
-    }));
-    throw error;
-  }
-}
+const AUTH_ISSUER = "https://learn-mcp-step-14.yolkova.workers.dev";
+const AUTH_JWKS_URL = `${AUTH_ISSUER}/api/auth/jwks`;
+const resource = "https://learn-mcp-step-15.yolkova.workers.dev/mcp";
+// Step 14 signs the organization claim using its own issuer namespace.
+const organizationClaim = `${AUTH_ISSUER}/claims/organization_id`;
 
 async function constantTimeEqual(left: string, right: string): Promise<boolean> {
   const encoder = new TextEncoder();
@@ -789,8 +716,14 @@ async function handleRevokedTaskRequest(request: Request, claims: Record<string,
   } finally { await tasks.close(); }
 }
 
-const protectedMcp = requireMcpAuth(
-  auth,
+const protectedMcp = createMcpProtectedRequestHandler(
+  {
+    issuer: AUTH_ISSUER,
+    audience: resource,
+    jwksUrl: AUTH_JWKS_URL,
+    requiredScopes: ["mcp:tools"],
+    jwtVerifyOptions: { typ: "at+jwt", requiredClaims: ["azp"] },
+  },
   async (request, claims) => {
     const tenant = await resolveTenantContext(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
     if (!tenant) {
@@ -820,21 +753,7 @@ const protectedMcp = requireMcpAuth(
     const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "stateless" });
     return handler.fetch(request, { authInfo });
   },
-  { resource, requiredScopes: ["mcp:tools"] },
 );
-
-let authMigrationPromise: Promise<void> | null = null;
-
-/** Apply the D1 auth schema once per Worker isolate before serving discovery or auth traffic. */
-async function ensureAuthSchema(): Promise<void> {
-  if (!authMigrationPromise) {
-    authMigrationPromise = applyAuthMigrations().then(() => undefined).catch((error) => {
-      authMigrationPromise = null;
-      throw error;
-    });
-  }
-  await authMigrationPromise;
-}
 
 export default {
   async scheduled(controller: ScheduledController, runtimeEnv: Env, context: ExecutionContext): Promise<void> {
@@ -944,7 +863,6 @@ export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
-    if (url.pathname !== "/__internal/migrate") await ensureAuthSchema();
     if (url.pathname === "/__internal/cimd-diagnostic") {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
       const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
@@ -993,21 +911,6 @@ export default {
         headers: { "cache-control": "no-store" },
       });
     }
-    if (url.pathname === "/__internal/migrate") {
-      if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
-      const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
-      const expected = migrationEnv.MIGRATION_SECRET;
-      const authorization = request.headers.get("authorization") ?? "";
-      const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-      if (!expected || !supplied || !(await constantTimeEqual(supplied, expected))) {
-        return new Response("Unauthorized", {
-          status: 401,
-          headers: { "cache-control": "no-store", "www-authenticate": "Bearer" },
-        });
-      }
-      const result = await applyAuthMigrations();
-      return Response.json({ ok: true, ...result }, { headers: { "cache-control": "no-store" } });
-    }
     if (url.pathname === "/__internal/db-health") {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
       const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
@@ -1030,15 +933,16 @@ export default {
       ]);
       return Response.json({ ok: true, databases: { shared, enterprise } }, { headers: { "cache-control": "no-store" } });
     }
-    if (url.pathname === "/mcp") return protectedMcp(request);
-    if (url.pathname === "/sign-in") return renderSignIn(request);
-    if (url.pathname === "/sign-up") return renderSignUp(request);
-    if (url.pathname === "/sign-out") return renderSignOut();
-    if (url.pathname === "/consent") return renderConsent(request);
-    if (url.pathname === "/select-organization") return renderOrganizationPicker(request);
-    if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/oauth2/") || url.pathname.startsWith("/.well-known/")) {
-      return handleAuthRequestWithDiagnostics(request);
+    if (url.pathname === "/.well-known/oauth-protected-resource" ||
+        url.pathname === "/.well-known/oauth-protected-resource/mcp") {
+      return Response.json({
+        resource,
+        authorization_servers: [AUTH_ISSUER],
+        scopes_supported: ["mcp:tools"],
+        bearer_methods_supported: ["header"],
+      }, { headers: { "cache-control": "public, max-age=300" } });
     }
+    if (url.pathname === "/mcp") return protectedMcp(request);
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
