@@ -745,7 +745,57 @@ async function ensureAuthSchema(): Promise<void> {
 }
 
 export default {
+  async scheduled(controller: ScheduledController, runtimeEnv: Env, context: ExecutionContext): Promise<void> {
+    const task = (async () => {
+      const tenants = await runtimeEnv.AUTH_DB.prepare(
+        "SELECT DISTINCT organizationId FROM member ORDER BY organizationId",
+      ).all<{organizationId:string}>();
+      const bindings = runtimeEnv as typeof runtimeEnv & {
+        HYPERDRIVE_SHARED?: { connectionString: string };
+        HYPERDRIVE_ENTERPRISE?: { connectionString: string };
+        BUSINESS_EVENTS?: { send(message: BusinessEvent): Promise<void> };
+      };
+      if (!bindings.BUSINESS_EVENTS) throw new Error("Business-events Queue binding is missing.");
+      for (const row of tenants.results ?? []) {
+        const config = await runtimeEnv.AUTH_DB.prepare(
+          "SELECT databaseBinding FROM tenant_config WHERE organizationId=? LIMIT 1",
+        ).bind(row.organizationId).first<{databaseBinding:string}>();
+        const connection = config?.databaseBinding === "HYPERDRIVE_ENTERPRISE"
+          ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
+        if (!connection?.connectionString) continue;
+        await publishTenantOutbox(connection.connectionString, row.organizationId, bindings.BUSINESS_EVENTS, 50);
+      }
+    })();
+    context.waitUntil(task);
+  },
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
+    if (batch.queue === "learn-mcp-step-15-business-events") {
+      for (const message of batch.messages) {
+        try {
+          const event = message.body as BusinessEvent;
+          if (!event || typeof event.orgId !== "string" || typeof event.userId !== "string" ||
+              typeof event.requestId !== "string" || typeof event.eventId !== "string" ||
+              !EVENT_NAMES.includes(event.name) || !event.data || typeof event.data !== "object") {
+            throw new Error("Invalid business-event queue message.");
+          }
+          const members = await runtimeEnv.AUTH_DB.prepare(
+            "SELECT userId FROM member WHERE organizationId=? ORDER BY userId",
+          ).bind(event.orgId).all<{userId:string}>();
+          for (const member of members.results ?? []) {
+            const active = await resolveTenantContext(runtimeEnv.AUTH_DB,
+              { sub: member.userId, [organizationClaim]: event.orgId }, organizationClaim);
+            if (!active) continue;
+            const state = exports.UserState.getByName(tenantObjectName(active));
+            await state.deliverEvent(event);
+          }
+          message.ack();
+        } catch (error) {
+          console.error(JSON.stringify({ event: "business_event_delivery_retry", errorName: error instanceof Error ? error.name : "UnknownError" }));
+          message.retry({ delaySeconds: 30 });
+        }
+      }
+      return;
+    }
     const deadLetter = batch.queue === "learn-mcp-step-14-order-imports-dlq";
     for (const message of batch.messages) {
       try {
