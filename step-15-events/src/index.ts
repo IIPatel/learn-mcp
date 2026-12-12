@@ -610,25 +610,26 @@ async function handleTaskProtocolRequest(
     const cursor = typeof params.cursor === "string" ? params.cursor : null;
     if (cursor === null) {
       const start = Date.now();
-      return rpcResult(id, { resultType: "complete", events: [], cursor: btoa("v1:" + start), truncated: false, hasMore: false, nextPollMs: 5000 });
+      return rpcResult(id, { resultType: "complete", events: [], cursor: btoa("v1:" + start + "|"), truncated: false, hasMore: false, nextPollMs: 5000 });
     }
     let after = 0;
     try {
       const decoded = atob(cursor);
       if (!decoded.startsWith("v1:")) throw new Error("bad cursor");
-      after = Number(decoded.slice(3));
-      if (!Number.isSafeInteger(after) || after < 0) throw new Error("bad cursor");
+      const cursorParts = decoded.slice(3).split("|");
+      after = Number(cursorParts[0]);
+      if (!Number.isSafeInteger(after) || after < 0 || cursorParts.length > 2) throw new Error("bad cursor");
     } catch { return rpcError(id, -32602, "Invalid event cursor."); }
     const all = state.listRecentEvents(100).filter(event => event.name === name &&
-      Date.parse(event.timestamp) > after &&
+      (Date.parse(event.timestamp) > after || (Date.parse(event.timestamp) === after && event.eventId > (typeof params.cursor === "string" && atob(params.cursor).split("|")[1] || ""))) &&
       (typeof args.orderId !== "string" || event.data.orderId === args.orderId) &&
       (typeof args.month !== "string" || event.data.month === args.month))
       .sort((a,b) => Date.parse(a.timestamp)-Date.parse(b.timestamp) || a.eventId.localeCompare(b.eventId));
     const selected = all.slice(0,maxEvents);
-    const nextCursor = selected.length ? btoa("v1:" + Date.parse(selected[selected.length-1].timestamp)) : cursor;
+    const nextCursor = selected.length ? btoa("v1:" + Date.parse(selected[selected.length-1].timestamp) + "|" + selected[selected.length-1].eventId) : cursor;
     return rpcResult(id, {
       resultType: "complete",
-      events: selected.map(event => ({ eventId:event.eventId,name:event.name,timestamp:event.timestamp,data:event.data,cursor:btoa("v1:"+Date.parse(event.timestamp)) })),
+      events: selected.map(event => ({ eventId:event.eventId,name:event.name,timestamp:event.timestamp,data:event.data,cursor:btoa("v1:"+Date.parse(event.timestamp)+"|"+event.eventId) })),
       cursor: nextCursor, truncated: false, hasMore: all.length > selected.length, nextPollMs: 5000,
     });
   }

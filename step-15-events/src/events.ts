@@ -1,4 +1,4 @@
-import type postgres from "postgres";
+import postgres from "postgres";
 
 export const EVENT_NAMES = ["order.created", "sales.threshold_reached"] as const;
 export type BusinessEventName = typeof EVENT_NAMES[number];
@@ -81,7 +81,7 @@ export async function publishTenantOutbox(
   queue: { send(message: BusinessEvent): Promise<void> },
   maxEvents = 50,
 ): Promise<number> {
-  const db = (await import("postgres")).default(connectionString, { max: 1, prepare: false, connect_timeout: 10 });
+  const db = postgres(connectionString, { max: 1, prepare: false, connect_timeout: 10 });
   try {
     return await db.begin(async (tx) => {
       await tx`SELECT set_config('app.tenant_id', ${orgId}, true)`;
