@@ -15,7 +15,13 @@ if (created) {
 try {
   const result = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", ["test"], { stdio: "inherit" });
   if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
+  if (result.status === 0) {
+    const security = spawnSync(process.execPath, ["scripts/test-security-wiring.mjs"], { stdio: "inherit" });
+    if (security.error) throw security.error;
+    process.exitCode = security.status ?? 1;
+  } else {
+    process.exitCode = result.status ?? 1;
+  }
 } finally {
   if (created) await rm(path, { force: true });
 }
