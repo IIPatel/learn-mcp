@@ -18,11 +18,12 @@ export { GenerateSalesReportWorkflow } from "./workflow";
 export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
-const AUTH_ISSUER = "https://learn-mcp-step-14.yolkova.workers.dev";
-const AUTH_JWKS_URL = `${AUTH_ISSUER}/api/auth/jwks`;
+const AUTH_ORIGIN = "https://learn-mcp-step-14.yolkova.workers.dev";
+const AUTH_ISSUER = `${AUTH_ORIGIN}/api/auth`;
+const AUTH_JWKS_URL = `${AUTH_ISSUER}/jwks`;
 const resource = "https://learn-mcp-step-15.yolkova.workers.dev/mcp";
-// Step 14 signs the organization claim using its own issuer namespace.
-const organizationClaim = `${AUTH_ISSUER}/claims/organization_id`;
+// Step 14 signs the organization claim using its origin-level claim namespace.
+const organizationClaim = `${AUTH_ORIGIN}/claims/organization_id`;
 
 async function constantTimeEqual(left: string, right: string): Promise<boolean> {
   const encoder = new TextEncoder();
