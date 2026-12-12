@@ -1,0 +1,76 @@
+name: Step 15 — Events validation (no deployment)
+
+on:
+  push:
+    branches: ["bootcamp/step-15-events"]
+    paths:
+      - "step-15-events/**"
+      - ".github/workflows/step-15-events.yml"
+  pull_request:
+    branches: ["bootcamp/step-15-events"]
+    paths:
+      - "step-15-events/**"
+      - ".github/workflows/step-15-events.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: learn-mcp-step-15-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-15-events
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: events_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d events_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Validate migration invariants
+        run: npm run check:migration:events
+      - name: Apply migration to ephemeral PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -c "CREATE ROLE mcp_connector;"
+          psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -f db/migrations/012_event_outbox.sql
+          psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid='public.event_outbox'::regclass;" | grep -E "t[[:space:]]+t"
+          psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation';" | grep -E "[[:space:]]1"
+      - name: Typecheck and run unit tests
+        run: npm run typecheck
+      - name: Build Cloudflare output
+        run: |
+          npm run build:ui
+          npm run embed:widgets
+          npx cf build
+      - name: Verify build output
+        run: |
+          test -s .cloudflare/output/v1/config.json
+          find .cloudflare/output/v1 -maxdepth 3 -type f -printf '%P %s bytes\\n' | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step-15-cloudflare-build-output
+          path: step-15-events/.cloudflare/output/v1/
+          if-no-files-found: error
+          retention-days: 3

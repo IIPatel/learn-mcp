@@ -1,5 +1,5 @@
 {
-  "name": "learn-mcp-step-14",
+  "name": "learn-mcp-step-15",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -21,7 +21,8 @@
     "test:unit": "node scripts/test-with-vars.mjs",
     "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && cf workers types && tsc --noEmit",
     "build": "cf build",
-    "db:migrate:d1": "cf d1 migrations apply 2f382fec-c37f-4253-af5b-e8a688331fba --dir migrations"
+    "db:migrate:d1": "cf d1 migrations apply 2f382fec-c37f-4253-af5b-e8a688331fba --dir migrations",
+    "check:migration:events": "node scripts/check-event-migration.mjs"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
