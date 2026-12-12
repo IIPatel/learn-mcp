@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import type { Identity } from "./types";
+import { insertOutboxEvent } from "./events";
 
 export const BUSINESS_QUESTIONS = [
   "monthly_revenue", "top_products", "best_customers", "revenue_by_category",
@@ -186,9 +187,15 @@ export function createSalesRepository(connectionString: string, identity: Identi
     async createOrder(input: NewOrder) {
       if (input.items.length < 1 || input.items.length > 25) throw new Error("An order must contain between 1 and 25 items");
       return forTenant(async (tx) => {
-        const customer = await tx`SELECT customer_id FROM customers WHERE org_id=${identity.organizationId} AND customer_id=${input.customerId} LIMIT 1`;
+        const customer = await tx`SELECT customer_id,full_name FROM customers WHERE org_id=${identity.organizationId} AND customer_id=${input.customerId} LIMIT 1`;
         if (!customer.length) throw new Error("Customer not found");
         const orderId = input.orderId ?? crypto.randomUUID();
+        // Serialize monthly threshold evaluation for this company so concurrent
+        // orders cannot both announce the same threshold crossing.
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${identity.organizationId}), hashtext(to_char(CURRENT_DATE,'YYYY-MM')))`;
+        const thresholdRows = await tx`SELECT sales_threshold::text AS threshold, currency FROM company_settings WHERE org_id=${identity.organizationId} LIMIT 1`;
+        const threshold = Number((thresholdRows[0] as {threshold?:string}|undefined)?.threshold ?? "1000.00");
+        const currency = String((thresholdRows[0] as {currency?:string}|undefined)?.currency ?? "USD");
         if (input.orderId) {
           const existing = await tx`SELECT customer_id FROM orders WHERE org_id=${identity.organizationId} AND order_id=${orderId} LIMIT 1`;
           if (existing.length) {
@@ -208,6 +215,25 @@ export function createSalesRepository(connectionString: string, identity: Identi
           const unitPrice = String((product[0] as { price: string }).price);
           await tx`INSERT INTO order_items (org_id,order_id,line_no,product_id,quantity,unit_price) VALUES (${identity.organizationId},${orderId},${index + 1},${item.productId},${item.quantity},${unitPrice})`;
           lines.push({ productId: item.productId, quantity: item.quantity, unitPrice });
+        }
+        const orderTotal = lines.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0);
+        const customerName = String((customer[0] as {full_name?:string}).full_name ?? "Customer");
+        await insertOutboxEvent(tx, identity.organizationId, "order.created", {
+          orderId, total: orderTotal.toFixed(2), currency, customerName,
+        });
+        const monthlyRows = await tx`SELECT date_trunc('month',CURRENT_DATE)::date::text AS month,
+          COALESCE(sum(i.quantity*i.unit_price),0)::numeric(14,2)::text AS total
+          FROM orders o JOIN order_items i USING(org_id,order_id)
+          WHERE o.org_id=${identity.organizationId}
+            AND o.order_date >= date_trunc('month',CURRENT_DATE)::date
+            AND o.order_date < (date_trunc('month',CURRENT_DATE) + interval '1 month')::date`;
+        const monthTotal = Number((monthlyRows[0] as {total:string}).total);
+        const priorTotal = monthTotal - orderTotal;
+        if (threshold > 0 && priorTotal < threshold && monthTotal >= threshold) {
+          await insertOutboxEvent(tx, identity.organizationId, "sales.threshold_reached", {
+            month: String((monthlyRows[0] as {month:string}).month).slice(0,7),
+            total: monthTotal.toFixed(2), threshold: threshold.toFixed(2), currency,
+          });
         }
         return { orderId, customerId: input.customerId, items: lines, status: "created" as const };
       });
