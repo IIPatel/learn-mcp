@@ -50,8 +50,8 @@ describe("MCP Tasks extension",()=>{
 });
 
 describe("Step 14 task security wiring", () => {
-  const indexSource = readFileSync(new URL("../src/index.ts", import.meta.url), "utf8");
-  const workflowSource = readFileSync(new URL("../src/workflow.ts", import.meta.url), "utf8");
+  const indexSource = readFileSync("src/index.ts", "utf8");
+  const workflowSource = readFileSync("src/workflow.ts", "utf8");
 
   it("rejects another company's task before either tasks/get or tasks/cancel can act on it", () => {
     const start = indexSource.indexOf("async function handleTaskProtocolRequest(");
