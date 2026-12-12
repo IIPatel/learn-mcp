@@ -6,7 +6,7 @@ beforeAll(async () => {
   await applyAuthMigrations();
 }, 30_000);
 
-describe("learn-mcp-step-14 OAuth boundary", () => {
+describe("learn-mcp-step-15 OAuth boundary", () => {
   it("creates the Better Auth and organization schema in D1", async () => {
     const result = await env.AUTH_DB.prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table'",
@@ -18,7 +18,7 @@ describe("learn-mcp-step-14 OAuth boundary", () => {
   });
 
   it("rejects an unauthenticated MCP request with a protected-resource challenge", async () => {
-    const response = await SELF.fetch("https://learn-mcp-step-14.test/mcp", {
+    const response = await SELF.fetch("https://learn-mcp-step-15.test/mcp", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -42,7 +42,7 @@ describe("learn-mcp-step-14 OAuth boundary", () => {
   });
 
   it("publishes RFC 8414 authorization-server metadata at the path-insertion URL", async () => {
-    const response = await SELF.fetch("https://learn-mcp-step-14.test/.well-known/oauth-authorization-server/api/auth");
+    const response = await SELF.fetch("https://learn-mcp-step-15.test/.well-known/oauth-authorization-server/api/auth");
     expect(response.status).toBe(200);
     const metadata = await response.json() as {
       issuer?: string;
@@ -51,7 +51,7 @@ describe("learn-mcp-step-14 OAuth boundary", () => {
       jwks_uri?: string;
       client_id_metadata_document_supported?: boolean;
     };
-    expect(metadata.issuer).toBe("https://learn-mcp-step-14.yolkova.workers.dev/api/auth");
+    expect(metadata.issuer).toBe("https://learn-mcp-step-15.yolkova.workers.dev/api/auth");
     expect(metadata.authorization_endpoint).toContain("/api/auth/oauth2/authorize");
     expect(metadata.token_endpoint).toContain("/api/auth/oauth2/token");
     expect(metadata.jwks_uri).toContain("/api/auth/jwks");
@@ -59,10 +59,10 @@ describe("learn-mcp-step-14 OAuth boundary", () => {
   });
 
   it("publishes protected-resource discovery metadata", async () => {
-    const response = await SELF.fetch("https://learn-mcp-step-14.test/.well-known/oauth-protected-resource");
+    const response = await SELF.fetch("https://learn-mcp-step-15.test/.well-known/oauth-protected-resource");
     expect(response.status).toBe(200);
     const metadata = await response.json() as { resource?: string; authorization_servers?: string[] };
-    expect(metadata.resource).toBe("https://learn-mcp-step-14.yolkova.workers.dev/mcp");
+    expect(metadata.resource).toBe("https://learn-mcp-step-15.yolkova.workers.dev/mcp");
     expect(metadata.authorization_servers?.length).toBeGreaterThan(0);
   });
 });
