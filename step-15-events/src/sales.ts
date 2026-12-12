@@ -218,25 +218,6 @@ export function createSalesRepository(connectionString: string, identity: Identi
         }
         const orderTotal = lines.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0);
         const customerName = String((customer[0] as {full_name?:string}).full_name ?? "Customer");
-        await insertOutboxEvent(tx, identity.organizationId, "order.created", {
-          orderId, total: orderTotal.toFixed(2), currency, customerName,
-        });
-        const monthlyRows = await tx`SELECT date_trunc('month',CURRENT_DATE)::date::text AS month,
-          COALESCE(sum(i.quantity*i.unit_price),0)::numeric(14,2)::text AS total
-          FROM orders o JOIN order_items i USING(org_id,order_id)
-          WHERE o.org_id=${identity.organizationId}
-            AND o.order_date >= date_trunc('month',CURRENT_DATE)::date
-            AND o.order_date < (date_trunc('month',CURRENT_DATE) + interval '1 month')::date`;
-        const monthTotal = Number((monthlyRows[0] as {total:string}).total);
-        const priorTotal = monthTotal - orderTotal;
-        if (threshold > 0 && priorTotal < threshold && monthTotal >= threshold) {
-          await insertOutboxEvent(tx, identity.organizationId, "sales.threshold_reached", {
-            month: String((monthlyRows[0] as {month:string}).month).slice(0,7),
-            total: monthTotal.toFixed(2), threshold: threshold.toFixed(2), currency,
-          });
-        }
-        const orderTotal = lines.reduce((sum, line) => sum + Number(line.unitPrice) * line.quantity, 0);
-        const customerName = String((customer[0] as {full_name?:string}).full_name ?? "Customer");
         // The outbox write shares this transaction: a rollback removes both the
         // order and its event, while an event can never precede the order commit.
         await insertOutboxEvent(tx, identity.organizationId, "order.created", {
