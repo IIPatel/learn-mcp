@@ -1,38 +1,37 @@
-# Step 14 deployment
+# Step 15 deployment
 
-Worker: `learn-mcp-step-14`  
-Endpoint: `https://learn-mcp-step-14.yolkova.workers.dev/mcp`  
-Git branch: `bootcamp/step-14-tasks`
+Worker: `learn-mcp-step-15`  
+MCP endpoint: `https://learn-mcp-step-15.yolkova.workers.dev/mcp`  
+Git branch: `bootcamp/step-15-events`
 
-## Isolated Cloudflare resources (second account)
+## Resources
 
-- D1: `learn-mcp-step-14-auth` — `2f382fec-c37f-4253-af5b-e8a688331fba`
-- KV: `learn-mcp-step-14-company-settings` — `a889c95a74464e7f8fe61184e6291477`
-- Queue: `learn-mcp-step-14-order-imports`
-- Dead-letter queue: `learn-mcp-step-14-order-imports-dlq`
-- Workflow: `generate-sales-report-step-14`
-- Durable Object: `UserState`
-- Shared Hyperdrive: `learn-mcp-step-14-shared` — `a5cf42d6bb29487882ca8d50f6ebea22`
-- Enterprise Hyperdrive: `learn-mcp-step-14-enterprise` — `090f77f01e004a4c976e7c2cd30dd050`
+- D1 authentication database: shared with verified Step 14 — `learn-mcp-step-14-auth` (`2f382fec-c37f-4253-af5b-e8a688331fba`).
+- Company settings KV: shared with verified Step 14 — `learn-mcp-step-14-company-settings` (`a889c95a74464e7f8fe61184e6291477`).
+- Queues: `learn-mcp-step-15-order-imports`, `learn-mcp-step-15-order-imports-dlq`, `learn-mcp-step-15-business-events`, `learn-mcp-step-15-business-events-dlq`.
+- Workflow: `generate-sales-report-step-15`.
+- Durable Object: `UserState` (SQLite storage; namespace created from the Worker export/migration).
+- Shared Hyperdrive: `learn-mcp-step-15-shared` — `d5c7a2832fbb465dbe63947bda1ffda9`.
+- Enterprise Hyperdrive: `learn-mcp-step-15-enterprise` — `5a9ec2212e7147359f4064dc29b4c2c7`.
 
-## Isolated Neon resources
+## Neon
 
-- Project: `learn-mcp-step-14` — `gentle-firefly-09639264`
-- Shared branch: `step-14-shared` — `br-lucky-hall-biz2zjud`
-- Enterprise branch: `step-14-enterprise` — `br-silent-moon-bic36c23`
-- Baseline branch: `step-14` — `br-super-brook-biopyae8`
-- Both Hyperdrive configurations use the dedicated `mcp_step14` role, PostgreSQL on port 5432, database `neondb`, caching disabled, and a 20-connection limit.
+Project `learn-mcp-step-14` (`gentle-firefly-09639264`) is reused with isolated copy-on-write branches:
 
-Migrations 001–011, including the durable task schema, are applied to both shared and enterprise branches. The deployed Worker has the D1 authentication schema, both Hyperdrive bindings, both secret bindings, the Workflow, Durable Object, primary queue producer/consumer, and dead-letter queue consumer.
+- Shared: `step-15-shared` — `br-late-heart-bigpzmqs`, parent `step-14-shared`.
+- Enterprise: `step-15-enterprise` — `br-solitary-field-bixx6b44`, parent `step-14-enterprise`.
 
-## Deployment verification
+Migration `db/migrations/012_event_outbox.sql` is applied to both branches. Verification confirms forced RLS, the tenant-isolation policy, and `mcp_step14` SELECT/INSERT/UPDATE privileges without TRUNCATE. The copied Step 14 tenant fixtures are already present; do not reseed.
 
-The GitHub Actions workflow for this branch runs dependency installation, typechecking, widget checks, all unit tests, and the Cloudflare build before deployment. It then verifies protected-resource discovery, the unauthenticated `/mcp` challenge, and a secret-protected runtime database check through both Hyperdrive bindings. The database check confirms that both branches are reachable by the Worker and that the `orders`, `mcp_tasks`, and `report_jobs` tables exist.
+## Event pipeline
 
-The initial Worker secrets are generated during first deployment and supplied through a temporary, permission-restricted secrets file. The migration diagnostic secret is rotated during subsequent deployments and masked in CI logs. Secret values are never committed.
+1. `create_order` inserts `order.created` and, on a monthly threshold crossing, `sales.threshold_reached` into `event_outbox` in the same Neon transaction as the order.
+2. The one-minute scheduled Worker selects each active tenant's shared/enterprise Hyperdrive, publishes pending outbox rows to `learn-mcp-step-15-business-events`, and marks rows published only after Queue acceptance.
+3. The Queue consumer rechecks active D1 membership and fans out to each member's company-scoped `UserState` DO. DO storage deduplicates event IDs and stores subscriptions, recent deliveries and last monthly threshold delivered.
+4. MCP Events advertises the poll mode only. `events/list` and `events/poll` are protocol requests; `subscribe_to_events` and `list_recent_events` are the fallback tools for clients without Events support. Push and webhook are not advertised.
 
-## Company data bootstrap
+## Validation and release gate
 
-The fixture data initially belongs to the reserved `demo-stockroom` source tenant. After the first Step 14 user signs in and creates a company, obtain that exact organization UUID from the Step 14 D1 `organization` table. Run `npm run db:seed-company` once against each Neon tier branch with `DATABASE_URL` set to that branch's database-owner connection string and `TARGET_ORG_ID` set to the new company UUID. The seed script refuses to merge into a company that already has sales rows. Do not use `demo-stockroom` as the target.
+The branch CI workflow is validation-only: PostgreSQL 17 migration/RLS tests, TypeScript, unit tests, and `cf build`. It does not deploy or modify production resources.
 
-The initial Step 14 tenant fixture has now been created and seeded on both the shared and enterprise branches. Verification confirmed 5 customers, 4 categories, 4 products, 53 orders, 61 order_items, 53 staging.flat_sales rows and 61 staging.sales_1nf rows for the target tenant on each branch. The reserved demo-stockroom source rows were left unchanged. Do not rerun the seed against this tenant: the seed script intentionally refuses to merge into a company that already has sales rows. No task or report rows were created by the seed.
+After a successful CI run, deploy with `npm run deploy` from this directory, with `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` supplied as Cloudflare secrets. Then run `npm run test:remote` with `MCP_URL=https://learn-mcp-step-15.yolkova.workers.dev/mcp`. The unauthenticated checks verify OAuth discovery and the MCP 401 challenge. For the authenticated phase, set a short-lived `MCP_ACCESS_TOKEN` locally; it verifies the tool list, `events/list`, and an initial `events/poll`. Never commit or print secrets or access tokens.
