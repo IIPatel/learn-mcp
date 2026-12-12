@@ -45,20 +45,23 @@ jobs:
           psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -c "CREATE ROLE mcp_connector;"
           psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -f db/migrations/012_event_outbox.sql
           flags="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT relrowsecurity::text || '|' || relforcerowsecurity::text FROM pg_class WHERE oid='public.event_outbox'::regclass;")"
-          test "$flags" = "true|true"
+          echo "RLS flags=$flags"
+          case "$flags" in "true|true"|"t|t") ;; *) echo "RLS not enabled and forced"; exit 1;; esac
           policies="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_policies WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation';")"
+          echo "Tenant policies=$policies"
           test "$policies" = "1"
           psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 <<'SQL'
           SET ROLE mcp_connector;
           SELECT set_config('app.tenant_id','company-a',false);
-          INSERT INTO event_outbox(org_id,event_id,event_name,payload) VALUES ('company-a','evt_a','order.created','{"orderId":"a"}');
+          INSERT INTO event_outbox(org_id,actor_user_id,request_id,event_id,event_name,payload)
+          VALUES ('company-a','user-a','req-a','evt_a','order.created','{"orderId":"a"}');
           DO $$
           BEGIN
             BEGIN
-              INSERT INTO event_outbox(org_id,event_id,event_name,payload) VALUES ('company-b','evt_b','order.created','{"orderId":"b"}');
+              INSERT INTO event_outbox(org_id,actor_user_id,request_id,event_id,event_name,payload)
+              VALUES ('company-b','user-b','req-b','evt_b','order.created','{"orderId":"b"}');
               RAISE EXCEPTION 'cross-tenant insert unexpectedly succeeded';
-            EXCEPTION WHEN insufficient_privilege THEN
-              NULL;
+            EXCEPTION WHEN insufficient_privilege THEN NULL;
             END;
           END $$;
           DO $$
@@ -68,7 +71,8 @@ jobs:
             IF visible_rows <> 1 THEN RAISE EXCEPTION 'tenant A should see exactly one event, saw %', visible_rows; END IF;
           END $$;
           SQL
-          psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM event_outbox WHERE org_id='company-b';" | grep -qx '0'
+          count_b="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM event_outbox WHERE org_id='company-b';")"
+          test "$count_b" = "0"
       - name: Typecheck and run unit tests
         run: npm run typecheck
       - name: Build Cloudflare output
