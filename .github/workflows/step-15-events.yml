@@ -124,7 +124,7 @@ jobs:
           chmod 600 "$secrets_file"
           trap 'rm -f "$secrets_file"' EXIT
           printf 'MIGRATION_SECRET=%s\\n' "$MIGRATION_SECRET" > "$secrets_file"
-          npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 15 release using shared Step 14 auth secret"
+          npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 15 remote OAuth resource-server release"
       - name: Verify live OAuth, MCP challenge and both Neon branches
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 15 release') }}
         env:
