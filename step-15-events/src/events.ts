@@ -5,6 +5,8 @@ export type BusinessEventName = typeof EVENT_NAMES[number];
 
 export type BusinessEvent = {
   orgId: string;
+  userId: string;
+  requestId: string;
   eventId: string;
   name: BusinessEventName;
   timestamp: string;
@@ -18,21 +20,20 @@ export type EventSubscription = {
   arguments: Record<string, unknown>;
 };
 
-/** Call inside the same PostgreSQL transaction as the domain write. */
 export async function insertOutboxEvent(
   tx: postgres.TransactionSql,
-  orgId: string,
+  tenant: { orgId: string; userId: string; requestId: string },
   name: BusinessEventName,
   data: Record<string, string | number>,
 ): Promise<string> {
   const eventId = "evt_" + crypto.randomUUID().replace(/-/g, "");
-  await tx`INSERT INTO event_outbox (org_id,event_id,event_name,occurred_at,payload)
-    VALUES (${orgId},${eventId},${name},now(),${JSON.stringify(data)}::jsonb)`;
+  await tx`INSERT INTO event_outbox (org_id,actor_user_id,request_id,event_id,event_name,occurred_at,payload)
+    VALUES (${tenant.orgId},${tenant.userId},${tenant.requestId},${eventId},${name},now(),${JSON.stringify(data)}::jsonb)`;
   return eventId;
 }
 
 export function canDeliverEvent(event: BusinessEvent, subscription: EventSubscription): boolean {
-  if (!event.orgId || event.orgId !== subscription.orgId) return false;
+  if (!event.orgId || event.orgId !== subscription.orgId || event.userId !== subscription.userId) return false;
   if (event.name !== subscription.name) return false;
   const filters = subscription.arguments;
   if (typeof filters.orderId === "string" && event.data.orderId !== filters.orderId) return false;
@@ -40,7 +41,6 @@ export function canDeliverEvent(event: BusinessEvent, subscription: EventSubscri
   return true;
 }
 
-/** Event IDs are stable across queue retries; consumers must persist this decision. */
 export function isDuplicateEvent(eventId: string, processed: ReadonlySet<string>): boolean {
   return processed.has(eventId);
 }
@@ -53,20 +53,15 @@ export function validateWebhookTarget(value: string): URL {
   }
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-      host.endsWith(".internal") || host.endsWith(".test") || host.endsWith(".invalid")) {
-    throw new Error("Webhook URL must use a publicly routable hostname.");
-  }
-  // Reject IP literals rather than risk private, loopback, link-local or mapped addresses.
-  if (/^[0-9.]+$/.test(host) || host.includes(":")) {
-    throw new Error("Webhook URL must use a public DNS hostname, not an IP literal.");
+      host.endsWith(".internal") || host.endsWith(".test") || host.endsWith(".invalid") ||
+      /^[0-9.]+$/.test(host) || host.includes(":")) {
+    throw new Error("Webhook URL must use a publicly routable DNS hostname, not a local or IP-literal address.");
   }
   url.hash = "";
   return url;
 }
 
-export async function standardWebhookSignature(
-  secret: string, eventId: string, timestamp: string, body: string,
-): Promise<string> {
+export async function standardWebhookSignature(secret: string, eventId: string, timestamp: string, body: string): Promise<string> {
   if (!/^whsec_[A-Za-z0-9+/]+=*$/.test(secret)) throw new Error("Invalid Standard Webhooks secret.");
   const raw = atob(secret.slice(6));
   if (raw.length < 24 || raw.length > 64) throw new Error("Webhook secret must decode to 24–64 bytes.");

@@ -220,7 +220,7 @@ export function createSalesRepository(connectionString: string, identity: Identi
         const customerName = String((customer[0] as {full_name?:string}).full_name ?? "Customer");
         // The outbox write shares this transaction: a rollback removes both the
         // order and its event, while an event can never precede the order commit.
-        await insertOutboxEvent(tx, identity.organizationId, "order.created", {
+        await insertOutboxEvent(tx, { orgId: identity.organizationId, userId: identity.userId, requestId: crypto.randomUUID() }, "order.created", {
           orderId, total: orderTotal.toFixed(2), currency, customerName,
         });
         const monthlyRows = await tx`SELECT date_trunc('month',CURRENT_DATE)::date::text AS month,
@@ -232,7 +232,7 @@ export function createSalesRepository(connectionString: string, identity: Identi
         const monthTotal = Number((monthlyRows[0] as {total:string}).total);
         const priorTotal = monthTotal - orderTotal;
         if (threshold > 0 && priorTotal < threshold && monthTotal >= threshold) {
-          await insertOutboxEvent(tx, identity.organizationId, "sales.threshold_reached", {
+          await insertOutboxEvent(tx, { orgId: identity.organizationId, userId: identity.userId, requestId: crypto.randomUUID() }, "sales.threshold_reached", {
             month: String((monthlyRows[0] as {month:string}).month).slice(0,7),
             total: monthTotal.toFixed(2), threshold: threshold.toFixed(2), currency,
           });

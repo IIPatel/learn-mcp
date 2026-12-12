@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import type { BusinessEvent, BusinessEventName, EventSubscription } from "./events";
+import { canDeliverEvent } from "./events";
 
 export type DraftItem = { productId: string; quantity: number };
 export type DraftOrder = { draftId: string; customerId: string; items: DraftItem[]; updatedAt: number };
@@ -10,106 +12,82 @@ export class UserState extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec(`
         CREATE TABLE IF NOT EXISTS draft_order (
-          id INTEGER PRIMARY KEY CHECK (id = 1),
-          draft_id TEXT NOT NULL,
-          customer_id TEXT NOT NULL,
-          items_json TEXT NOT NULL,
-          updated_at INTEGER NOT NULL
+          id INTEGER PRIMARY KEY CHECK (id = 1), draft_id TEXT NOT NULL,
+          customer_id TEXT NOT NULL, items_json TEXT NOT NULL, updated_at INTEGER NOT NULL
         );
-        CREATE TABLE IF NOT EXISTS write_window (
-          window_start INTEGER PRIMARY KEY,
-          calls INTEGER NOT NULL
+        CREATE TABLE IF NOT EXISTS write_window (window_start INTEGER PRIMARY KEY, calls INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS event_subscription (
+          event_name TEXT PRIMARY KEY, arguments_json TEXT NOT NULL, updated_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS received_event (
+          event_id TEXT PRIMARY KEY, event_name TEXT NOT NULL, event_json TEXT NOT NULL,
+          received_at INTEGER NOT NULL
         );
       `);
     });
   }
 
-  /** Exact fixed-window limit. Calls to one object are serialized by Durable Objects. */
   consumeWriteCall(now = Date.now()): LimitResult {
     const windowStart = Math.floor(now / 60_000) * 60_000;
     const retryAt = windowStart + 60_000;
-    const current = this.ctx.storage.sql.exec<{ calls: number }>(
-      "SELECT calls FROM write_window WHERE window_start = ?", windowStart
-    ).toArray()[0];
+    const current = this.ctx.storage.sql.exec<{ calls: number }>("SELECT calls FROM write_window WHERE window_start = ?", windowStart).toArray()[0];
     const calls = current?.calls ?? 0;
     if (calls >= 20) return { allowed: false, remaining: 0, retryAt };
-    this.ctx.storage.sql.exec(
-      "INSERT INTO write_window (window_start, calls) VALUES (?, 1) ON CONFLICT(window_start) DO UPDATE SET calls = calls + 1",
-      windowStart
-    );
+    this.ctx.storage.sql.exec("INSERT INTO write_window (window_start, calls) VALUES (?, 1) ON CONFLICT(window_start) DO UPDATE SET calls = calls + 1", windowStart);
     this.ctx.storage.sql.exec("DELETE FROM write_window WHERE window_start < ?", windowStart - 60_000);
     return { allowed: true, remaining: 19 - calls, retryAt };
   }
-
   private enforceLimit(): void {
     const result = this.consumeWriteCall();
-    if (!result.allowed) {
-      throw new Error(`RATE_LIMITED: You have used 20 write calls in this minute. Try again at ${new Date(result.retryAt).toISOString()}; retrying before then will not work.`);
-    }
+    if (!result.allowed) throw new Error(`RATE_LIMITED: You have used 20 write calls in this minute. Try again at ${new Date(result.retryAt).toISOString()}; retrying before then will not work.`);
   }
-
   private readDraft(): DraftOrder | null {
-    const row = this.ctx.storage.sql.exec<{draft_id:string;customer_id:string;items_json:string;updated_at:number}>(
-      "SELECT draft_id, customer_id, items_json, updated_at FROM draft_order WHERE id = 1"
-    ).toArray()[0];
+    const row = this.ctx.storage.sql.exec<{draft_id:string;customer_id:string;items_json:string;updated_at:number}>("SELECT draft_id, customer_id, items_json, updated_at FROM draft_order WHERE id = 1").toArray()[0];
     if (!row) return null;
     return { draftId: row.draft_id, customerId: row.customer_id, items: JSON.parse(row.items_json) as DraftItem[], updatedAt: row.updated_at };
   }
-
   async addToDraft(customerId: string, productId: string, quantity: number): Promise<DraftOrder> {
     this.enforceLimit();
-    if (!customerId.trim() || !productId.trim() || !Number.isInteger(quantity) || quantity < 1 || quantity > 10_000) {
-      throw new Error("Provide a customer ID, product ID and a whole-number quantity from 1 to 10,000.");
-    }
+    if (!customerId.trim() || !productId.trim() || !Number.isInteger(quantity) || quantity < 1 || quantity > 10_000) throw new Error("Provide a customer ID, product ID and a whole-number quantity from 1 to 10,000.");
     const existing = this.readDraft();
     if (existing && existing.customerId !== customerId) throw new Error("This draft already belongs to another customer. Submit or clear it before changing customers.");
     const items = existing ? [...existing.items] : [];
     const match = items.find(item => item.productId === productId);
-    if (match) match.quantity += quantity;
-    else items.push({ productId, quantity });
-    const updatedAt = Date.now();
-    const draftId = existing?.draftId ?? crypto.randomUUID();
-    this.ctx.storage.sql.exec(
-      "INSERT INTO draft_order (id, draft_id, customer_id, items_json, updated_at) VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET items_json=excluded.items_json, updated_at=excluded.updated_at",
-      draftId, customerId, JSON.stringify(items), updatedAt
-    );
+    if (match) match.quantity += quantity; else items.push({ productId, quantity });
+    const updatedAt = Date.now(); const draftId = existing?.draftId ?? crypto.randomUUID();
+    this.ctx.storage.sql.exec("INSERT INTO draft_order (id, draft_id, customer_id, items_json, updated_at) VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET items_json=excluded.items_json, updated_at=excluded.updated_at", draftId, customerId, JSON.stringify(items), updatedAt);
     await this.ctx.storage.setAlarm(updatedAt + 24 * 60 * 60 * 1000);
     return { draftId, customerId, items, updatedAt };
   }
-
   viewDraft(): DraftOrder | null { return this.readDraft(); }
+  async clearDraft(): Promise<{ cleared: boolean }> { this.enforceLimit(); const existed=this.readDraft()!==null; this.ctx.storage.sql.exec("DELETE FROM draft_order WHERE id=1"); await this.ctx.storage.deleteAlarm(); return {cleared:existed}; }
+  async prepareSubmit(): Promise<DraftOrder> { this.enforceLimit(); const draft=this.readDraft(); if(!draft)throw new Error("There is no draft order to submit. Add an item first."); if(!draft.customerId||draft.items.length===0)throw new Error("The draft is incomplete and cannot be submitted."); return draft; }
+  async finishSubmit(draftId: string): Promise<void> { const current=this.readDraft(); if(current?.draftId!==draftId)return; this.ctx.storage.sql.exec("DELETE FROM draft_order WHERE id=1"); await this.ctx.storage.deleteAlarm(); }
+  async alarm(): Promise<void> { const draft=this.readDraft(); if(!draft)return; const expiresAt=draft.updatedAt+24*60*60*1000; if(Date.now()>=expiresAt){this.ctx.storage.sql.exec("DELETE FROM draft_order WHERE id=1");return;} await this.ctx.storage.setAlarm(expiresAt); }
 
-  async clearDraft(): Promise<{ cleared: boolean }> {
+  async subscribeEvent(orgId: string, userId: string, name: BusinessEventName, args: Record<string, unknown>): Promise<void> {
+    if (!orgId || !userId || !["order.created","sales.threshold_reached"].includes(name)) throw new Error("Invalid event subscription.");
     this.enforceLimit();
-    const existed = this.readDraft() !== null;
-    this.ctx.storage.sql.exec("DELETE FROM draft_order WHERE id = 1");
-    await this.ctx.storage.deleteAlarm();
-    return { cleared: existed };
+    this.ctx.storage.sql.exec("INSERT INTO event_subscription(event_name,arguments_json,updated_at) VALUES(?,?,?) ON CONFLICT(event_name) DO UPDATE SET arguments_json=excluded.arguments_json,updated_at=excluded.updated_at", name, JSON.stringify(args), Date.now());
   }
-
-  async prepareSubmit(): Promise<DraftOrder> {
-    this.enforceLimit();
-    const draft = this.readDraft();
-    if (!draft) throw new Error("There is no draft order to submit. Add an item first.");
-    if (!draft.customerId || draft.items.length === 0) throw new Error("The draft is incomplete and cannot be submitted.");
-    return draft;
+  listEventSubscriptions(): Array<{name: BusinessEventName; arguments: Record<string, unknown>}> {
+    return this.ctx.storage.sql.exec<{event_name:BusinessEventName;arguments_json:string}>("SELECT event_name,arguments_json FROM event_subscription ORDER BY event_name").toArray().map(row=>({name:row.event_name,arguments:JSON.parse(row.arguments_json)}));
   }
-
-  async finishSubmit(draftId: string): Promise<void> {
-    const current = this.readDraft();
-    if (current?.draftId !== draftId) return;
-    this.ctx.storage.sql.exec("DELETE FROM draft_order WHERE id = 1");
-    await this.ctx.storage.deleteAlarm();
+  async deliverEvent(event: BusinessEvent): Promise<{delivered:boolean;duplicate:boolean}> {
+    if (!event.orgId || !event.userId || !event.requestId || !event.eventId) throw new Error("Invalid event envelope.");
+    const subscriptions=this.listEventSubscriptions();
+    const subscription=subscriptions.find(s=>s.name===event.name);
+    if (!subscription) return {delivered:false,duplicate:false};
+    const context: EventSubscription={orgId:event.orgId,userId:event.userId,name:subscription.name,arguments:subscription.arguments};
+    if (!canDeliverEvent(event,context)) return {delivered:false,duplicate:false};
+    const exists=this.ctx.storage.sql.exec("SELECT 1 AS found FROM received_event WHERE event_id=?",event.eventId).toArray().length>0;
+    if(exists)return {delivered:false,duplicate:true};
+    this.ctx.storage.sql.exec("INSERT INTO received_event(event_id,event_name,event_json,received_at) VALUES(?,?,?,?)",event.eventId,event.name,JSON.stringify(event),Date.now());
+    this.ctx.storage.sql.exec("DELETE FROM received_event WHERE received_at < ?",Date.now()-7*24*60*60*1000);
+    return {delivered:true,duplicate:false};
   }
-
-  async alarm(): Promise<void> {
-    const draft = this.readDraft();
-    if (!draft) return;
-    const expiresAt = draft.updatedAt + 24 * 60 * 60 * 1000;
-    if (Date.now() >= expiresAt) {
-      this.ctx.storage.sql.exec("DELETE FROM draft_order WHERE id = 1");
-      return;
-    }
-    await this.ctx.storage.setAlarm(expiresAt);
+  listRecentEvents(limit=20): BusinessEvent[] {
+    const safe=Math.min(Math.max(Math.trunc(limit),1),100);
+    return this.ctx.storage.sql.exec<{event_json:string}>("SELECT event_json FROM received_event ORDER BY received_at DESC LIMIT ?",safe).toArray().map(row=>JSON.parse(row.event_json) as BusinessEvent);
   }
 }
