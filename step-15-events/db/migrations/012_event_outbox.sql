@@ -18,7 +18,7 @@ CREATE INDEX IF NOT EXISTS event_outbox_recent_idx
   ON public.event_outbox (org_id,occurred_at DESC);
 ALTER TABLE public.event_outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_outbox FORCE ROW LEVEL SECURITY;
-DO $
+DO $policy$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
@@ -28,8 +28,8 @@ BEGIN
       USING (org_id = current_setting('app.tenant_id', true))
       WITH CHECK (org_id = current_setting('app.tenant_id', true));
   END IF;
-END $;
-DO $$
+END $policy$;
+DO $
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector') THEN
     EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.event_outbox TO mcp_connector';
