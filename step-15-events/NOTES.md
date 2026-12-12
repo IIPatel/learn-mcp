@@ -50,8 +50,21 @@ What was hard and how I got past it: The difficult part was keeping event delive
 
 What I will learn next: I will learn how to add secure webhook delivery, including callback verification and destination-address validation, so the server can interoperate with clients that support webhook Events.
 
-## Claude MCP connection incident — 2026-12-12
+## Remote OAuth boundary repair — 2026-12-12
 
-Cloudflare Worker telemetry captured repeated Claude-originated POST requests to `/api/auth/oauth2/token` returning HTTP 500. The Better Auth log gives the exact cause: `Failed to decrypt private key`, because the private key stored in the shared Step 14 D1 `jwks` table was encrypted using a different `BETTER_AUTH_SECRET` from the one configured on Step 15. Step 15's first-deploy workflow generated a fresh random secret even though it reuses Step 14's `AUTH_DB`. This was a deployment-workflow defect, not a Claude MCP URL or tool-discovery problem.
+The Step 15 Worker no longer creates a second Better Auth authorization server against the shared Step 14 D1 database. It is now a remote OAuth resource server: `createMcpProtectedRequestHandler` verifies access-token signatures against Step 14's public JWKS at `https://learn-mcp-step-14.yolkova.workers.dev/api/auth/jwks`.
 
-The deployment workflow has been corrected to require the repository Actions secret `STEP14_BETTER_AUTH_SECRET`, sourced from the existing Step 14 Worker's `BETTER_AUTH_SECRET`. It will apply that secret only to Step 15, then deploy the already-validated artifact. It does not rotate Step 14's secret, clear shared JWKS, or change Step 14. Do not dispatch a deployment until the repository secret has been added. After the secret is available, manually dispatch the Step 15 workflow with `deploy=true`, then retry Claude and inspect for a successful token exchange. The error reference supplied by the user is `ofid_bd1222e33ae952a1`.
+The verifier pins:
+- Issuer: `https://learn-mcp-step-14.yolkova.workers.dev/api/auth`.
+- Audience: `https://learn-mcp-step-15.yolkova.workers.dev/mcp`.
+- Access-token type: `at+jwt`, with the `azp` claim required.
+- Required scope: `mcp:tools`.
+- Expiration and signature: verified by the remote-JWKS JWT verifier.
+
+Step 14's organization claim is read from its existing origin-level `/claims/organization_id` namespace. Step 15 still queries the shared Step 14 D1 `member` table for the user's current membership and role on every MCP request. The existing revoked-task handling and delivery-time membership rechecks remain in place. No Step 14 application source, secret, Worker, or deployment was changed.
+
+A read-only inspection of the live Step 14 D1 OAuth registry confirmed that the Step 15 resource already exists and both registered CIMD clients (Claude and ChatGPT) are linked to it. No new client-resource links were needed.
+
+The Step 15 deployment workflow no longer asks for or injects `STEP14_BETTER_AUTH_SECRET`; Step 15 only needs Step 14's public JWKS. Pushes run validation and Cloudflare build checks only. Deployment remains a separate manual `workflow_dispatch` with `deploy=true`.
+
+Automated coverage now includes valid Step 14-signed tokens, invalid signatures, wrong issuers, wrong audiences, expired tokens, missing required scope, active tenant membership, and cross-tenant/non-member denial. CI run #63 exposed test-fixture and stale test expectations and correctly stopped before build/deployment. A subsequent validation run is pending; do not describe this repair as deployed until that run and the post-deploy live checks pass.
