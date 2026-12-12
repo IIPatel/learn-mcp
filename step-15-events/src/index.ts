@@ -602,35 +602,59 @@ async function handleTaskProtocolRequest(
     if (!EVENT_NAMES.includes(name as BusinessEventName)) return rpcError(id, -32023, "Unknown event type.");
     const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments)
       ? params.arguments as Record<string, unknown> : {};
+    const allowedKeys = name === "order.created" ? ["orderId"] : ["month"];
+    if (Object.keys(args).some(key => !allowedKeys.includes(key))) return rpcError(id, -32602, "Unsupported subscription argument.");
     if (name === "order.created" && args.orderId !== undefined && typeof args.orderId !== "string") return rpcError(id, -32602, "orderId must be a string.");
     if (name === "sales.threshold_reached" && args.month !== undefined && (typeof args.month !== "string" || !/^\\d{4}-\\d{2}$/.test(args.month))) return rpcError(id, -32602, "month must use YYYY-MM.");
+    const maxEvents = params.maxEvents === undefined ? 50 : params.maxEvents;
+    if (typeof maxEvents !== "number" || !Number.isInteger(maxEvents) || maxEvents < 1 || maxEvents > 100) return rpcError(id, -32602, "maxEvents must be an integer from 1 to 100.");
+    const maxAgeMs = params.maxAgeMs;
+    if (maxAgeMs !== undefined && (typeof maxAgeMs !== "number" || !Number.isSafeInteger(maxAgeMs) || maxAgeMs < 0 || maxAgeMs > 30*24*60*60*1000)) return rpcError(id, -32602, "maxAgeMs must be an integer from 0 to 30 days.");
     const state = exports.UserState.getByName(tenantObjectName(tenant));
     await state.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args);
-    const maxEvents = typeof params.maxEvents === "number" && Number.isInteger(params.maxEvents) ? Math.min(Math.max(params.maxEvents,1),100) : 50;
     const cursor = typeof params.cursor === "string" ? params.cursor : null;
+    if (params.cursor !== undefined && params.cursor !== null && typeof params.cursor !== "string") return rpcError(id, -32602, "cursor must be a string or null.");
     if (cursor === null) {
       const start = Date.now();
       return rpcResult(id, { resultType: "complete", events: [], cursor: btoa("v1:" + start + "|"), truncated: false, hasMore: false, nextPollMs: 5000 });
     }
     let after = 0;
+    let afterId = "";
     try {
       const decoded = atob(cursor);
       if (!decoded.startsWith("v1:")) throw new Error("bad cursor");
-      const cursorParts = decoded.slice(3).split("|");
-      after = Number(cursorParts[0]);
-      if (!Number.isSafeInteger(after) || after < 0 || cursorParts.length > 2) throw new Error("bad cursor");
+      const parts = decoded.slice(3).split("|");
+      after = Number(parts[0]);
+      afterId = parts[1] ?? "";
+      if (!Number.isSafeInteger(after) || after < 0 || parts.length > 2) throw new Error("bad cursor");
     } catch { return rpcError(id, -32602, "Invalid event cursor."); }
-    const all = (await state.listRecentEvents(1000)).filter(event => event.name === name &&
-      (Date.parse(event.timestamp) > after || (Date.parse(event.timestamp) === after && event.eventId > (typeof params.cursor === "string" && atob(params.cursor).split("|")[1] || ""))) &&
+    const history = await state.listRecentEvents(1000);
+    let truncated = false;
+    const retentionFloor = Date.now() - 7*24*60*60*1000;
+    if (after < retentionFloor) { after = retentionFloor; afterId = ""; truncated = true; }
+    const oldest = history[history.length-1];
+    if (history.length === 1000 && oldest && after < Date.parse(oldest.timestamp)) {
+      after = Date.parse(oldest.timestamp) - 1;
+      afterId = "";
+      truncated = true;
+    }
+    if (maxAgeMs !== undefined && maxAgeMs > 0) {
+      const ageFloor = Date.now() - maxAgeMs;
+      if (ageFloor > after) { after = ageFloor; afterId = ""; truncated = true; }
+    }
+    const all = history.filter(event => event.name === name &&
+      (Date.parse(event.timestamp) > after || (Date.parse(event.timestamp) === after && event.eventId > afterId)) &&
       (typeof args.orderId !== "string" || event.data.orderId === args.orderId) &&
       (typeof args.month !== "string" || event.data.month === args.month))
       .sort((a,b) => Date.parse(a.timestamp)-Date.parse(b.timestamp) || a.eventId.localeCompare(b.eventId));
     const selected = all.slice(0,maxEvents);
-    const nextCursor = selected.length ? btoa("v1:" + Date.parse(selected[selected.length-1].timestamp) + "|" + selected[selected.length-1].eventId) : cursor;
+    const nextCursor = selected.length
+      ? btoa("v1:" + Date.parse(selected[selected.length-1].timestamp) + "|" + selected[selected.length-1].eventId)
+      : (truncated ? btoa("v1:" + after + "|" + afterId) : cursor);
     return rpcResult(id, {
       resultType: "complete",
-      events: selected.map(event => ({ eventId:event.eventId,name:event.name,timestamp:event.timestamp,data:event.data,cursor:btoa("v1:"+Date.parse(event.timestamp)+"|"+event.eventId) })),
-      cursor: nextCursor, truncated: false, hasMore: all.length > selected.length, nextPollMs: 5000,
+      events: selected.map(event => ({ eventId:event.eventId,name:event.name,timestamp:event.timestamp,data:event.data })),
+      cursor: nextCursor, truncated, hasMore: all.length > selected.length, nextPollMs: 5000,
     });
   }
   if (rpc.method === "events/stream" || rpc.method === "events/subscribe" || rpc.method === "events/unsubscribe") {
