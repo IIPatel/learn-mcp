@@ -46,4 +46,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
           accountId: 0fbeb03dd2ddaabc8f92d62ab83f781f
-          command: deploy jwks-worker/index.js --name learn-mcp-jwks --compatibility-date 2026-12-11 --d1 AUTH_DB=2f382fec-c37f-4253-af5b-e8a688331fba
+          command: deploy --config jwks-worker/wrangler.toml
