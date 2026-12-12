@@ -2,6 +2,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
 import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
+import { readPublicJwks } from "./jwks";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 import { resolveTenantContext, tenantKey, tenantObjectName, tenantEnvelope, requireTenantAdmin, type TenantContext } from "./tenant";
@@ -20,7 +21,7 @@ export { UserState } from "./user-state";
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
 const AUTH_ORIGIN = "https://learn-mcp-step-14.yolkova.workers.dev";
 const AUTH_ISSUER = `${AUTH_ORIGIN}/api/auth`;
-const AUTH_JWKS_URL = `${AUTH_ISSUER}/jwks`;
+const AUTH_JWKS_URL = "https://learn-mcp-step-15.yolkova.workers.dev/.well-known/jwks.json";
 const resource = "https://learn-mcp-step-15.yolkova.workers.dev/mcp";
 // Step 14 signs the organization claim using its origin-level claim namespace.
 const organizationClaim = `${AUTH_ORIGIN}/claims/organization_id`;
@@ -933,6 +934,27 @@ export default {
         verifyDatabaseConnection(bindings.HYPERDRIVE_ENTERPRISE.connectionString),
       ]);
       return Response.json({ ok: true, databases: { shared, enterprise } }, { headers: { "cache-control": "no-store" } });
+    }
+    if (url.pathname === "/.well-known/jwks.json") {
+      try {
+        const jwks = await readPublicJwks(env.AUTH_DB);
+        return Response.json(jwks, {
+          headers: {
+            "cache-control": "public, max-age=300",
+            "content-type": "application/jwk-set+json",
+            "x-content-type-options": "nosniff",
+          },
+        });
+      } catch (error) {
+        console.error(JSON.stringify({
+          event: "public_jwks_read_failed",
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        }));
+        return Response.json({ error: "jwks_unavailable" }, {
+          status: 503,
+          headers: { "cache-control": "no-store" },
+        });
+      }
     }
     if (url.pathname === "/.well-known/oauth-protected-resource" ||
         url.pathname === "/.well-known/oauth-protected-resource/mcp") {

@@ -160,6 +160,15 @@ jobs:
               if (typeof authorizationServer[field] !== "string" || !authorizationServer[field].startsWith(authOrigin + "/api/auth/")) throw new Error("OAuth metadata has missing or off-origin " + field + ".");
             }
             if (authorizationServer.client_id_metadata_document_supported !== true || typeof authorizationServer.registration_endpoint !== "string") throw new Error("OAuth CIMD/registration metadata missing.");
+            const localJwks = await getJson(base + "/.well-known/jwks.json", "Step 15 public JWKS endpoint");
+            if (!Array.isArray(localJwks.keys) || localJwks.keys.length < 1) throw new Error("Step 15 public JWKS endpoint returned no signing keys.");
+            for (const key of localJwks.keys) {
+              if (typeof key.kid !== "string" || typeof key.alg !== "string" || key.use !== "sig" ||
+                  Object.keys(key).some(name => ["d","p","q","dp","dq","qi","oth","k"].includes(name))) {
+                throw new Error("Step 15 public JWKS contains invalid or private key material.");
+              }
+            }
+            console.log(JSON.stringify({ step15PublicJwks: "passed", keyCount: localJwks.keys.length }));
             const signIn = await fetch(authOrigin + "/sign-in", { redirect:"error" });
             if (signIn.status !== 200) throw new Error("Step 14 sign-in page returned HTTP " + signIn.status);
             // Exercise the actual Better Auth authorization route with Claude's published CIMD client ID.
