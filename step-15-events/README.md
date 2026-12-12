@@ -4,7 +4,7 @@ Let the server tell the client when something happens, such as a new order or a 
 
 > 🏬 **Stockroom's ask:** Managers want to hear when something happens (a new order, a monthly target crossed) instead of asking every hour. Stockroom wants events that the AI apps its customers use can react to.
 
-> **Note:** Events (`io.modelcontextprotocol/events`) is a Beta extension with three ways to deliver an event: the client polls, the server pushes, or the server calls a webhook. MCP's maintainers say they don't yet know which will win, so plan for all three. As of November 2026 the [client support matrix](https://modelcontextprotocol.io/extensions/client-matrix) lists no Events support in Claude yet and webhook-only support in ChatGPT. Check it before you test, and keep the `list_recent_events` fallback.
+> **Note:** Events (`io.modelcontextprotocol/events`) is a Beta extension with three delivery modes: client polling, server push, and webhooks. Client support is uneven. [OpenAI's current MCP Events documentation](https://developers.openai.com/plugins/build/mcp-events) says ChatGPT supports webhook delivery only in Work chats; polling and streaming are not supported by that integration. Claude Events support is not listed in the [MCP client support matrix](https://modelcontextprotocol.io/extensions/client-matrix). This implementation advertises **poll only**, so its event receipt is not currently compatible with ChatGPT Work's webhook-only mode, and native Claude event receipt is not demonstrated. Keep the `list_recent_events` tool fallback and do not claim client event delivery without a real end-to-end test.
 
 ## Learn first
 
