@@ -11,7 +11,7 @@ import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, r
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, verifyDatabaseConnection, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
-import { EVENT_NAMES, type BusinessEvent, type BusinessEventName, publishTenantOutbox, readTenantEvents, encodeEventCursor, decodeEventCursor } from "./events";
+import { EVENT_NAMES, type BusinessEvent, type BusinessEventName, publishTenantOutbox, readTenantEvents, encodeEventCursor, decodeEventCursor, type EventCursor } from "./events";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
 import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
@@ -619,7 +619,7 @@ async function handleTaskProtocolRequest(
       await state.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args);
       return rpcResult(id, { resultType: "complete", events: [], cursor: encodeEventCursor({timestamp:batch.watermark,eventId:""}), truncated: false, hasMore: false, nextPollMs: 5000 });
     }
-    let after;
+    let after: EventCursor;
     try { after = decodeEventCursor(params.cursor); }
     catch { return rpcError(id, -32602, "Invalid event cursor."); }
     let truncated = false;
@@ -633,8 +633,12 @@ async function handleTaskProtocolRequest(
     await state.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args);
     const batch = await readTenantEvents(connectionString, tenant.orgId, after, 1000);
     for (const event of batch.events) await state.deliverEvent(event);
+    const processedWatermark = batch.complete
+      ? batch.watermark
+      : Date.parse(batch.events[batch.events.length-1].timestamp);
     const history = await state.listRecentEvents(1000);
     const matching = history.filter(event => event.name === name &&
+      Date.parse(event.timestamp) <= processedWatermark &&
       (Date.parse(event.timestamp) > after.timestamp || (Date.parse(event.timestamp) === after.timestamp && event.eventId > after.eventId)) &&
       (typeof args.orderId !== "string" || event.data.orderId === args.orderId) &&
       (typeof args.month !== "string" || event.data.month === args.month))

@@ -28,7 +28,7 @@ export async function insertOutboxEvent(
 ): Promise<string> {
   const eventId = "evt_" + crypto.randomUUID().replace(/-/g, "");
   await tx`INSERT INTO event_outbox (org_id,actor_user_id,request_id,event_id,event_name,occurred_at,payload)
-    VALUES (${tenant.orgId},${tenant.userId},${tenant.requestId},${eventId},${name},now(),${JSON.stringify(data)}::jsonb)`;
+    VALUES (${tenant.orgId},${tenant.userId},${tenant.requestId},${eventId},${name},clock_timestamp(),${JSON.stringify(data)}::jsonb)`;
   return eventId;
 }
 
