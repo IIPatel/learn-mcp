@@ -128,14 +128,14 @@ jobs:
             response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
             echo "$response" | jq -e '.success == true' >/dev/null
           fi
-          npx cf deploy --prebuilt --force --message "Verified Step 15 Events release"
           if [ "$FIRST_DEPLOY" = true ]; then
-            for name in BETTER_AUTH_SECRET MIGRATION_SECRET; do
-              value="${!name}"
-              payload="$(jq -n --arg name "$name" --arg text "$value" '{name:$name,type:"secret_text",text:$text}')"
-              response="$(curl -sS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" "$worker_url/secrets")"
-              echo "$response" | jq -e '.success == true' >/dev/null
-            done
+            secrets_file="$(mktemp)"
+            chmod 600 "$secrets_file"
+            trap 'rm -f "$secrets_file"' EXIT
+            printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" > "$secrets_file"
+            npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Verified Step 15 Events first release"
+          else
+            npx cf deploy --prebuilt --force --message "Verified Step 15 Events release"
           fi
       - name: Verify live OAuth, MCP challenge and both Neon branches
         if: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip-deploy]') }}
