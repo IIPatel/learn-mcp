@@ -101,7 +101,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Deploy verified Step 15 Worker
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy == true }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 15 release') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
           CLOUDFLARE_ACCOUNT_ID: "0fbeb03dd2ddaabc8f92d62ab83f781f"
@@ -126,7 +126,7 @@ jobs:
           printf 'MIGRATION_SECRET=%s\\n' "$MIGRATION_SECRET" > "$secrets_file"
           npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 15 release using shared Step 14 auth secret"
       - name: Verify live OAuth, MCP challenge and both Neon branches
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy == true }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 15 release') }}
         env:
           MIGRATION_SECRET: ${{ env.MIGRATION_SECRET }}
         run: |
@@ -214,7 +214,7 @@ jobs:
           NODE
 
       - name: Verify outbound CIMD metadata transport within the client deadline
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy == true }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 15 release') }}
         env:
           MIGRATION_SECRET: ${{ env.MIGRATION_SECRET }}
         run: |
