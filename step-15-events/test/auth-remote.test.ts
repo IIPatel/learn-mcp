@@ -1,9 +1,10 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 
-const issuer = "https://learn-mcp-step-14.yolkova.workers.dev";
+const authOrigin = "https://learn-mcp-step-14.yolkova.workers.dev";
+const issuer = `${authOrigin}/api/auth`;
 const audience = "https://learn-mcp-step-15.yolkova.workers.dev/mcp";
-const jwksUrl = `${issuer}/api/auth/jwks`;
+const jwksUrl = `${issuer}/jwks`;
 const encoder = new TextEncoder();
 
 function base64url(value: Uint8Array | ArrayBuffer): string {
@@ -29,7 +30,7 @@ async function signToken(privateKey: CryptoKey, overrides: Record<string, unknow
   const payload = base64url(encoder.encode(JSON.stringify({
     iss: issuer, aud: audience, sub: "user-a", azp: "test-client",
     scope: "openid mcp:tools", iat: now, exp: now + 300,
-    "https://learn-mcp-step-14.yolkova.workers.dev/claims/organization_id": "org-a",
+    [`${authOrigin}/claims/organization_id`]: "org-a",
     ...overrides,
   })));
   const input = `${header}.${payload}`;
@@ -68,6 +69,16 @@ describe("Step 14-issued access tokens at the Step 15 resource boundary", () => 
     const attacker = await makeKeyPair();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [trusted.jwk] })));
     const token = await signToken(attacker.privateKey);
+    const response = await makeHandler()(new Request(audience, {
+      method: "POST", headers: { authorization: `Bearer ${token}` },
+    }));
+    expect(response.status).toBe(401);
+  });
+
+  it("rejects a token from a different issuer", async () => {
+    const keys = await makeKeyPair();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ keys: [keys.jwk] })));
+    const token = await signToken(keys.privateKey, { iss: "https://attacker.example/api/auth" });
     const response = await makeHandler()(new Request(audience, {
       method: "POST", headers: { authorization: `Bearer ${token}` },
     }));
