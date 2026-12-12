@@ -1,43 +1,28 @@
-https://learn-mcp-step-14.yolkova.workers.dev/mcp
+# Step 15 — Events implementation notes
 
-# Step 14 — Long-Running Work with MCP Tasks
+## Delivery design
 
-## What I built
+- Neon is the source of truth. `event_outbox` is inserted in the same transaction as `orders` / `order_items`; a rollback therefore removes both the business write and its event.
+- The outbox carries the Step 7 tenant envelope fields (`org_id`, `actor_user_id`, `request_id`) and stable `event_id`.
+- A one-minute Cloudflare scheduled invocation visits active tenant IDs from D1, selects each tenant's database binding, sets `app.tenant_id` inside a Neon transaction, and publishes pending rows to the dedicated business-events Queue. The outbox row is marked published only after Queue accepts it. A crash between Queue acceptance and the database commit can redeliver; that is expected and handled idempotently.
+- The Queue consumer rechecks current D1 membership before delivery and fans out to each active member's Step 11 `UserState` Durable Object. The DO key is company + user, so identical user IDs in different companies cannot share subscriptions or event history.
+- The DO persists subscriptions, received events and deduplication IDs. A duplicate queue message is acknowledged without adding a second event.
+- `list_recent_events` is the tool fallback for clients without the Events extension. The protocol advertises only `poll` for both event types; push and webhook are deliberately not advertised because they are not implemented and must not be claimed.
 
-Step 14 extends the Step 13 sales-report Workflow with the MCP Tasks extension. A Tasks-capable client can receive a durable task handle, poll `tasks/get`, answer a long-report elicitation through `tasks/update`, and cancel the backing Workflow through `tasks/cancel`. The task record is stored in Neon and is scoped to the initiating company and user.
+## Event contracts
 
-The Step 13 `start_sales_report` and `get_report_status` tools remain available as the compatibility path for clients that do not advertise Tasks.
+- `order.created`: `orderId`, `total`, `currency`, `customerName`. No email, address, or full customer record.
+- `sales.threshold_reached`: `month`, `total`, `threshold`, `currency`. The monthly crossing is serialized with a transaction-scoped advisory lock and uses the company's existing `sales_threshold` setting.
 
-## Important implementation choices
+## Build and verification path
 
-- The task ID is the Cloudflare Workflow instance ID. The Neon `mcp_tasks` row is committed before the handle is returned, so the first `tasks/get` can resolve it.
-- The server only returns `resultType: "task"` when the current `tools/call` request advertises `io.modelcontextprotocol/tasks` in its per-request client capabilities.
-- Task state is durable in Neon, not in a Worker isolate. Every read, update and cancellation is checked against the authenticated company and initiating user.
-- Cancellation terminates the Cloudflare Workflow instance; it is not just a UI status change.
-- Reports longer than 12 months pause at `input_required`. The Workflow rechecks the starter's membership and binds the confirmation event to the original company and user before continuing.
-- If the starter is removed while the task waits, the next task poll cancels the Workflow and records the reason.
-- The TaskStatus MCP App renders task state and the completed report result.
-- The shared and enterprise databases are separate Step 14 Neon branches with the Step 13 schema migrations plus migration 011 for `mcp_tasks`.
+- `npm run typecheck` runs the UI build, widget checks, generated Cloudflare Worker types, TypeScript, and unit tests.
+- `npm run check:migration:events` verifies additive migration invariants.
+- The GitHub Actions workflow applies migration 012 to a disposable PostgreSQL 17 service, verifies forced RLS, proves tenant A cannot insert or see tenant B's event, then runs typecheck/tests and `cf build`.
+- CI is validation-only. It does not provision resources, run Neon migrations, or deploy a Worker.
 
-## Client support status
+## Operational trade-offs and remaining mode boundary
 
-- **Claude Free:** Tasks is not included in the plan eligibility described by the step README. The documented GA plans are Pro, Max and Ultra; Team and Enterprise were described as rolling out.
-- **ChatGPT:** The MCP client support matrix does not currently list Tasks as a supported extension. Do not assume Tasks support from MCP Apps support.
-- **No Step 14 client workflow was verified:** the current ChatGPT session exposes the Step 13 (`M_13`) sales-report actions, not Step 14 (`M_14`) actions. A report run through `M_13` must not be counted as evidence for this Step 14 endpoint. The Step 14 endpoint, OAuth discovery, deployment, both database connections, and automated tests are verified independently, but a live Step 14 tool call, report run/status retrieval, and client-side Tasks negotiation remain unverified. Do not claim that the compatibility fallback was exercised through Step 14 until `M_14` tools are actually exposed and used.
-- The Step 14 client screenshots should therefore show the Step 13 fallback report tools working in each client and make the native Tasks support limitation clear. If a client advertises Tasks at test time, show the task lifecycle instead.
+The bootcamp asks us to consider per-user UserState versus one DO per company. This implementation retains per-user UserState from Step 11 to reuse existing durable storage and preserve user-level subscription privacy. Company-wide events fan out by reading active memberships from D1, then calling each member's DO. This costs one DO call per active member, but avoids a company-wide object containing every member's private subscription data.
 
-## How to run
-
-For a client that supports Tasks, call `generate_sales_report` for a period longer than 12 months, inspect the task with `tasks/get`, answer the `confirm_report` input request with `tasks/update`, and retrieve the completed result with `tasks/get`. Use `tasks/cancel` to terminate a running report.
-
-For clients without Tasks, call `start_sales_report`, poll with `get_report_status`, and use the manager approval flow from Step 13.
-
-## Practice
-
-Practice: not attempted yet.
-
-## Reflections
-
-- **What I learned:** I learned how the Tasks extension separates client-visible task state from the durable Workflow that performs the work, and how per-request capability negotiation preserves compatibility.
-- **What was hard and how I got past it:** The hardest part was keeping task state durable across Worker instances while enforcing company and user ownership at every task operation. I stored task state in Neon, mapped task IDs directly to Workflow IDs, and rechecked membership before resuming after elicitation.
-- **What I will learn next:** I will learn how to add task notifications and improve observability without weakening the stateless, authenticated task model.
+Cloudflare Workers can serve the poll contract without a long-lived response. Push requires a supported streaming transport and webhook requires callback DNS/IP verification, signed delivery, TTL refresh and unsubscribe handling. Neither mode is advertised until those security and transport requirements are implemented and tested.

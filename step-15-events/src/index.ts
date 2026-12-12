@@ -834,7 +834,7 @@ export default {
     context.waitUntil(task);
   },
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
-    if (batch.queue === "learn-mcp-step-15-business-events") {
+    if (batch.queue === "learn-mcp-step-15-business-events" || batch.queue === "learn-mcp-step-15-business-events-dlq") {
       for (const message of batch.messages) {
         try {
           const event = message.body as BusinessEvent;
