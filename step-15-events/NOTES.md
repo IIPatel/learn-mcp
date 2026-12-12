@@ -41,7 +41,7 @@ Live MCP endpoint: https://learn-mcp-step-15.yolkova.workers.dev/mcp
 - Genuine Step 15 client screenshots: not yet captured. Do not reuse Step 14 screenshots.
 - Five-minute project-defence video/link: not yet recorded or supplied.
 - Main-branch promotion: completed through [PR #12](https://github.com/IIPatel/learn-mcp/pull/12), merge commit `3430d3306bb7b8ef99dec756261aa18c334bd71b`.
-- `step-15-done` Git tag: not yet created; the available GitHub connection can create commits/branches but does not expose a Git-tag/ref creation action.
+- `step-15-done` annotated Git tag: created successfully by [tag workflow run #4](https://github.com/IIPatel/learn-mcp/actions/runs/48946785335). It points to the Step 15 merge commit `3430d3306bb7b8ef99dec756261aa18c334bd71b` (tag object `0fc9f54117009b17f2b5da5f47dba959de6bea46`).
 - Update the existing submission response only after the remaining evidence and promotion steps are actually complete.
 
 ## Reflection draft — personalize before submission
