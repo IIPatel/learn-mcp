@@ -32,6 +32,6 @@ Migration `db/migrations/012_event_outbox.sql` is applied to both branches. Veri
 
 ## Validation and release gate
 
-The branch CI workflow is validation-only: PostgreSQL 17 migration/RLS tests, TypeScript, unit tests, and `cf build`. It does not deploy or modify production resources.
+The branch workflow first runs PostgreSQL 17 migration/RLS/idempotency tests, TypeScript, unit tests and `cf build`. Only after all gates pass does the same job deploy the prebuilt Worker. The first release supplies `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` through a temporary mode-0600 secrets file; later releases rotate only `MIGRATION_SECRET` through the Cloudflare secret API. The workflow then verifies both OAuth discovery paths, the sign-in page, the unauthenticated MCP 401 challenge, and both Neon Hyperdrive bindings including `event_outbox`.
 
-After a successful CI run, deploy with `npm run deploy` from this directory, with `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` supplied as Cloudflare secrets. Then run `npm run test:remote` with `MCP_URL=https://learn-mcp-step-15.yolkova.workers.dev/mcp`. The unauthenticated checks verify OAuth discovery and the MCP 401 challenge. For the authenticated phase, set a short-lived `MCP_ACCESS_TOKEN` locally; it verifies the tool list, `events/list`, and an initial `events/poll`. Never commit or print secrets or access tokens.
+For authenticated protocol verification, set a short-lived `MCP_ACCESS_TOKEN` locally and run `npm run test:remote` with `MCP_URL=https://learn-mcp-step-15.yolkova.workers.dev/mcp`. This checks the tool list, `events/list`, and an initial `events/poll`. Never commit or print secrets or access tokens.
