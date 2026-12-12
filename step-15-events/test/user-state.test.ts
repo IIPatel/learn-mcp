@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exports } from "cloudflare:workers";
 import { tenantObjectName } from "../src/tenant";
+import type { BusinessEvent } from "../src/events";
 
 describe("UserState Durable Object", () => {
   it("isolates the same user ID across companies", () => {
@@ -26,6 +27,30 @@ describe("UserState Durable Object", () => {
     const result = await object.consumeWriteCall();
     expect(result.allowed).toBe(false);
     expect(result.retryAt).toBeGreaterThan(Date.now());
+  });
+
+  it("stores member subscriptions and deduplicates queue redelivery", async () => {
+    const object = exports.UserState.getByName("org:company-a:user:member-1");
+    await object.subscribeEvent("company-a","member-1","order.created",{});
+    const event: BusinessEvent = {
+      orgId:"company-a", userId:"actor-2", requestId:"req-1", eventId:"evt-dedupe-1",
+      name:"order.created", timestamp:new Date().toISOString(),
+      data:{orderId:"order-1",total:"10.00",currency:"USD",customerName:"Customer"},
+    };
+    expect(await object.deliverEvent(event)).toEqual({delivered:true,duplicate:false});
+    expect(await object.deliverEvent(event)).toEqual({delivered:false,duplicate:true});
+    expect(object.listRecentEvents(10)).toHaveLength(1);
+  });
+  it("does not deliver an event from another company into this member's state", async () => {
+    const object = exports.UserState.getByName("org:company-a:user:member-2");
+    await object.subscribeEvent("company-a","member-2","order.created",{});
+    const event: BusinessEvent = {
+      orgId:"company-b", userId:"actor-b", requestId:"req-b", eventId:"evt-other-company",
+      name:"order.created", timestamp:new Date().toISOString(),
+      data:{orderId:"order-2",total:"20.00",currency:"USD",customerName:"Customer"},
+    };
+    expect(await object.deliverEvent(event)).toEqual({delivered:false,duplicate:false});
+    expect(object.listRecentEvents(10)).toHaveLength(0);
   });
   it("clears a draft on explicit clear", async () => {
     const object = exports.UserState.getByName("test:clear:" + crypto.randomUUID());
