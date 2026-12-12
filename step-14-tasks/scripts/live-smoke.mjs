@@ -82,6 +82,10 @@ assert(authorizationServerMetadata.client_id_metadata_document_supported === tru
 
 const advertisedScopes = authorizationServerMetadata.scopes_supported ?? null;
 const advertisedGrants = authorizationServerMetadata.grant_types_supported ?? null;
+assert(Array.isArray(advertisedScopes) && advertisedScopes.includes("offline_access") && advertisedScopes.includes("mcp:tools"),
+  `OAuth metadata must advertise both offline_access and mcp:tools. Advertised scopes: ${JSON.stringify(advertisedScopes)}`);
+assert(Array.isArray(advertisedGrants) && advertisedGrants.includes("authorization_code") && advertisedGrants.includes("refresh_token"),
+  `OAuth metadata must advertise authorization_code and refresh_token. Advertised grants: ${JSON.stringify(advertisedGrants)}`);
 const signInResponse = await fetch(origin + "/sign-in", { redirect: "manual" });
 assert(signInResponse.status === 200,
   `Sign-in page returned HTTP ${signInResponse.status}, expected 200.`);
