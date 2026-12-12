@@ -254,3 +254,33 @@ jobs:
             console.log(JSON.stringify({ cimdTransport: "passed", clients: report.results.map(x => ({ client: x.client, elapsedMs: x.pinnedTransport.elapsedMs, status: x.pinnedTransport.status, jsonValid: x.pinnedTransport.jsonValid })) }));
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
+
+  tag-step-15:
+    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[tag-step-15]') }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Create immutable Step 15 completion tag on the main merge commit
+        env:
+          TARGET_SHA: "3430d3306bb7b8ef99dec756261aa18c334bd71b"
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags
+          git cat-file -e "${TARGET_SHA}^{commit}"
+          if git show-ref --verify --quiet refs/tags/step-15-done; then
+            existing="$(git rev-list -n 1 step-15-done)"
+            test "$existing" = "$TARGET_SHA" || {
+              echo "step-15-done already points to a different commit: $existing"
+              exit 1
+            }
+            echo "step-15-done already points to the verified Step 15 merge commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a step-15-done "$TARGET_SHA" -m "Step 15 Events verified release"
+          git push origin refs/tags/step-15-done
