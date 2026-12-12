@@ -46,11 +46,9 @@ async function rpcResult(response, label) {
   return JSON.parse(body);
 }
 
-assert(MCP_URL === DEFAULT_MCP_URL,
-  `Refusing to test an unexpected MCP_URL. Expected exactly ${DEFAULT_MCP_URL}, received ${MCP_URL}. This prevents accidentally testing another bootcamp step.`);
 const parsedUrl = new URL(MCP_URL);
-assert(parsedUrl.hostname === EXPECTED_HOST && parsedUrl.pathname === "/mcp" && !parsedUrl.search && !parsedUrl.hash,
-  "MCP_URL must be the Step 14 workers.dev /mcp endpoint with no query or fragment.");
+assert(parsedUrl.protocol === "https:" && parsedUrl.hostname === EXPECTED_HOST && parsedUrl.pathname === "/mcp" && !parsedUrl.search && !parsedUrl.hash,
+  `MCP_URL must be the Step 14 workers.dev /mcp endpoint with no query or fragment. Received: ${MCP_URL}`);
 const origin = parsedUrl.origin;
 
 // Phase 1: public OAuth discovery and sign-in page.
