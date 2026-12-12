@@ -5,11 +5,11 @@ Live MCP endpoint: https://learn-mcp-step-15.yolkova.workers.dev/mcp
 ## Release and verification record
 
 - Release source branch: `bootcamp/step-15-events`.
-- Verified release commit: `4b00299a2578ef5cdf427cfd50e8d63ea0a8d53a`.
-- GitHub Actions run: [Step 15 validation and release run #43](https://github.com/IIPatel/learn-mcp/actions/runs/48942910967) — completed successfully.
-- The run passed migration invariants, a disposable PostgreSQL 17 migration/RLS test, typechecking, unit tests, Cloudflare build-output checks, Worker deployment, OAuth discovery, sign-in, unauthenticated MCP challenge, both Neon database checks, live Claude CIMD authorization, and outbound CIMD metadata transport checks.
-- The Cloudflare build artifact was uploaded as `step-15-cloudflare-build-output` (2.16 MB; retained until 15 December 2026).
-- The deployed Worker is `learn-mcp-step-15` in the 2nd Cloudflare account. Its current deployed version is serving 100% of traffic. Its bindings and queue/scheduled triggers were independently inspected after deployment.
+- Verified repair/release commit: `58cb0db3337a9d3c592990757d26b535785017e7`.
+- GitHub Actions run: [Step 15 validation and verified release run #68](https://github.com/IIPatel/learn-mcp/actions/runs/48983259682) — completed successfully.
+- The run passed migration invariants, disposable PostgreSQL 17 migration/RLS checks, typechecking, all unit tests, Cloudflare build-output checks, Worker deployment, Step 14 OAuth metadata and CIMD authorization-start checks, the Step 15 unauthenticated MCP challenge, both Neon database checks, and outbound CIMD metadata transport checks.
+- Build artifact: `step-15-cloudflare-build-output`, 1,051,554 bytes, SHA-256 `571f211eb03d86580a1981b7651732ab114cbec05147845d445991748ab5dcd0` (retained until 15 December 2026).
+- The deployed Worker is `learn-mcp-step-15` in the 2nd Cloudflare account. Deployment ID `41b936cd-0620-4b0b-b3af-f92468785a28`; version `169e0a3c-3e61-43c2-baf3-7e00617201be` serves 100% of traffic. Its bindings and queue/scheduled triggers were independently inspected after deployment.
 - Both Neon Step 15 branches (`step-15-shared` and `step-15-enterprise`) were independently checked read-only: `event_outbox` exists; RLS is enabled and forced; exactly one `tenant_isolation` policy exists; `mcp_step14` has SELECT/INSERT/UPDATE but not TRUNCATE.
 
 ## Delivery design
@@ -30,9 +30,8 @@ Live MCP endpoint: https://learn-mcp-step-15.yolkova.workers.dev/mcp
 
 ## Release workflow
 
-- Pushes to this branch run validation only: migration invariants, disposable PostgreSQL 17 migration/RLS checks, typecheck/unit tests, and Cloudflare build validation.
-- Deployment now requires a separate manual `workflow_dispatch` with `deploy=true`; documentation-only commits cannot silently redeploy the Worker.
-- The successful release run above predates this workflow hardening and did deploy only after its validation gates passed.
+- Ordinary pushes to this branch run validation only: migration invariants, disposable PostgreSQL 17 migration/RLS checks, typecheck/unit tests, and Cloudflare build validation.
+- The verified release was triggered by the exact commit message `Deploy verified Step 15 release`; deployment runs only after all validation/build gates pass. Manual `workflow_dispatch` with `deploy=true` remains available. Documentation-only commits do not deploy.
 - Authenticated protocol-level verification of `events/list` and `events/poll` still requires a short-lived MCP access token and the documented `npm run test:remote` path. The CI run did not execute that authenticated smoke test.
 
 ## Remaining submission evidence
@@ -65,6 +64,6 @@ Step 14's organization claim is read from its existing origin-level `/claims/org
 
 A read-only inspection of the live Step 14 D1 OAuth registry confirmed that the Step 15 resource already exists and both registered CIMD clients (Claude and ChatGPT) are linked to it. No new client-resource links were needed.
 
-The Step 15 deployment workflow no longer asks for or injects `STEP14_BETTER_AUTH_SECRET`; Step 15 only needs Step 14's public JWKS. Pushes run validation and Cloudflare build checks only. Deployment remains a separate manual `workflow_dispatch` with `deploy=true`.
+The Step 15 deployment workflow no longer asks for or injects `STEP14_BETTER_AUTH_SECRET`; Step 15 only needs Step 14's public JWKS. The verified release completed after all validation/build gates passed, followed by live OAuth discovery, CIMD authorization-start, MCP challenge, Neon connectivity, and CIMD transport checks.
 
-Automated coverage now includes valid Step 14-signed tokens, invalid signatures, wrong issuers, wrong audiences, expired tokens, missing required scope, active tenant membership, and cross-tenant/non-member denial. CI run #63 exposed test-fixture and stale test expectations and correctly stopped before build/deployment. A subsequent validation run is pending; do not describe this repair as deployed until that run and the post-deploy live checks pass.
+Automated coverage now includes valid Step 14-signed tokens, invalid signatures, wrong issuers, wrong audiences, expired tokens, missing required scope, active tenant membership, and cross-tenant/non-member denial. CI run #63 exposed test-fixture and stale test expectations and correctly stopped before build/deployment. The repair is deployed and the post-deploy checks passed. Authenticated `events/list` and `events/poll` using a real user access token still require a client-side login/connection test; the CI token-verifier tests use synthetic signed tokens.
