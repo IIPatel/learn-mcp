@@ -173,6 +173,34 @@ jobs:
             if (authorizationServer.client_id_metadata_document_supported !== true || typeof authorizationServer.registration_endpoint !== "string") throw new Error("OAuth CIMD/registration metadata missing.");
             const signIn = await fetch(base + "/sign-in", { redirect:"error" });
             if (signIn.status !== 200) throw new Error("Sign-in page returned HTTP " + signIn.status);
+            // Exercise the actual Better Auth authorization route with Claude's published CIMD client ID.
+            // This verifies the plugin path, not merely an isolated outbound fetch.
+            const verifier = "step15-cimd-live-probe-verifier-2026";
+            const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+            const challengeValue = Buffer.from(digest).toString("base64url");
+            const authorizeUrl = new URL(authorizationServer.authorization_endpoint);
+            authorizeUrl.search = new URLSearchParams({
+              client_id: "https://claude.ai/oauth/mcp-oauth-client-metadata",
+              redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+              response_type: "code",
+              scope: "openid profile email offline_access mcp:tools",
+              state: "step15-cimd-live-probe",
+              code_challenge: challengeValue,
+              code_challenge_method: "S256",
+              resource: mcpUrl
+            }).toString();
+            const authorizeStarted = Date.now();
+            const authorizeProbe = await fetch(authorizeUrl, { redirect:"manual", signal:AbortSignal.timeout(5000) });
+            const authorizeBody = await authorizeProbe.text();
+            if (![200, 302, 303].includes(authorizeProbe.status) ||
+                /invalid_client|metadata document fetch timed out/i.test(authorizeBody)) {
+              throw new Error("Live CIMD authorization probe failed: HTTP " + authorizeProbe.status + " after " +
+                (Date.now() - authorizeStarted) + "ms; body=" + authorizeBody.slice(0, 500));
+            }
+            const authorizeLocation = authorizeProbe.headers.get("location");
+            console.log(JSON.stringify({ liveCimdAuthorization:"passed", status:authorizeProbe.status,
+              elapsedMs:Date.now()-authorizeStarted,
+              redirectPath:authorizeLocation ? new URL(authorizeLocation, base).pathname : null }));
             const mcp = await fetch(mcpUrl, {
               method:"POST",
               headers:{"content-type":"application/json",accept:"application/json, text/event-stream","MCP-Protocol-Version":"2026-07-28"},
