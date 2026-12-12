@@ -9,11 +9,11 @@ export default defineConfig({
     workersDev: true,
     env: {
       BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-15.yolkova.workers.dev"),
-      AUTH_DB: bindings.d1({ name: "learn-mcp-step-15-auth", id: "00000000-0000-0000-0000-000000000015" }),
-      COMPANY_SETTINGS: bindings.kv({ id: "00000000000000000000000000000015" }),
-      // Dedicated Step 14 Neon branches; isolated from all earlier steps.
-      HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "00000000000000000000000000000015", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
-      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "00000000000000000000000000000016", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
+      AUTH_DB: bindings.d1({ name: "learn-mcp-step-14-auth", id: "2f382fec-c37f-4253-af5b-e8a688331fba" }),
+      COMPANY_SETTINGS: bindings.kv({ id: "a889c95a74464e7f8fe61184e6291477" }),
+      // Step 15 Neon branches are copy-on-write children of the verified Step 14 tenant datasets.
+      HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "d5c7a2832fbb465dbe63947bda1ffda9", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
+      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "5a9ec2212e7147359f4064dc29b4c2c7", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
       AI: bindings.ai(),
       GenerateSalesReportWorkflow: bindings.workflow({ name: "generate-sales-report-step-15", worker: "learn-mcp-step-15", exportName: "GenerateSalesReportWorkflow" }),
       ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-15-order-imports" }),
