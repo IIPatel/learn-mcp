@@ -252,7 +252,8 @@ export async function verifyDatabaseConnection(connectionString: string) {
              current_user AS role,
              to_regclass('public.orders') IS NOT NULL AS has_orders_table,
              to_regclass('public.mcp_tasks') IS NOT NULL AS has_tasks_table,
-             to_regclass('public.report_jobs') IS NOT NULL AS has_report_jobs_table
+             to_regclass('public.report_jobs') IS NOT NULL AS has_report_jobs_table,
+             to_regclass('public.event_outbox') IS NOT NULL AS has_event_outbox_table
     `;
     return rows[0];
   } finally {
