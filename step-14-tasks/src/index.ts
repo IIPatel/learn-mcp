@@ -551,7 +551,25 @@ async function handleTaskProtocolRequest(
   const id = rpc.id;
   const params = rpc.params ?? {};
   if (rpc.method === "server/discover") {
-    return rpcResult(id, { capabilities: { extensions: { "io.modelcontextprotocol/tasks": {} } } });
+    // Keep the SDK's standard 2026-07-28 discovery contract intact while
+    // advertising the Tasks extension handled by this Worker below.
+    return rpcResult(id, {
+      resultType: "complete",
+      supportedVersions: ["2026-07-28"],
+      capabilities: {
+        tools: {},
+        resources: {},
+        extensions: { "io.modelcontextprotocol/tasks": {} },
+      },
+      _meta: {
+        "io.modelcontextprotocol/serverInfo": {
+          name: "learn-mcp-step-14",
+          version: "1.0.0",
+        },
+      },
+      ttlMs: 0,
+      cacheScope: "private",
+    });
   }
   if (rpc.method === "tools/call" && params.name === "generate_sales_report" &&
       clientSupportsTasks(params._meta)) {
