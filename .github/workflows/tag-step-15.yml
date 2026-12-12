@@ -3,8 +3,6 @@ name: Tag verified Step 15 release
 on:
   push:
     branches: ["main"]
-    paths:
-      - ".github/workflows/tag-step-15.yml"
 
 permissions:
   contents: write
