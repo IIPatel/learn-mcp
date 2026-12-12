@@ -38,3 +38,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a step-15-done "$TARGET_SHA" -m "Step 15 Events verified release"
           git push origin refs/tags/step-15-done
+
+# Re-triggered after the workflow was registered on the default branch.
