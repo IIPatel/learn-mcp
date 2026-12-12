@@ -212,11 +212,11 @@ jobs:
             if (response.status !== 200 || report.ok !== true) throw new Error("CIMD diagnostic endpoint failed: " + JSON.stringify(report));
             for (const result of report.results ?? []) {
               const pinned = result.pinnedTransport;
-              if (!pinned || pinned.status !== 200 || pinned.jsonValid !== true || pinned.elapsedMs >= 4500) {
+              if (!pinned || pinned.status !== 200 || pinned.jsonValid !== true || typeof pinned.elapsedMs !== "number" || pinned.elapsedMs >= 4500) {
                 throw new Error(result.client + " CIMD transport failed or exceeded the 4.5s safety budget: " + JSON.stringify(result));
               }
             }
             if ((report.results ?? []).length !== 2) throw new Error("Expected Claude and ChatGPT CIMD diagnostic results.");
-            console.log(JSON.stringify({ cimdTransport: "passed", clients: report.results.map(x => ({ client: x.client, elapsedMs: x.pinnedTransport.elapsedMs, status: x.pinnedTransport.status })) }));
+            console.log(JSON.stringify({ cimdTransport: "passed", clients: report.results.map(x => ({ client: x.client, elapsedMs: x.pinnedTransport.elapsedMs, status: x.pinnedTransport.status, jsonValid: x.pinnedTransport.jsonValid })) }));
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
