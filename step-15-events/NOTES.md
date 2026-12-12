@@ -76,3 +76,19 @@ Claude completed the OAuth authorization flow but failed during MCP initializati
 The repair is confined to Step 15. Step 15 now serves a standards-compliant public JWKS from its own `/.well-known/jwks.json` route using the already configured D1 binding. It selects only public key columns, attaches the persisted key ID as `kid`, the stored algorithm as `alg`, and signing/verification metadata. The unit tests verify the Ed25519 projection, empty-set behavior, malformed key rejection, and explicit rejection of private JWK parameters. The release smoke test checks that the live endpoint returns at least one valid public key and contains no private key parameters.
 
 The repair PR passed the full Step 15 validation pipeline before merge: PostgreSQL migration/RLS checks, typecheck, unit tests, and Cloudflare build output. The merge itself does not deploy; the following release commit runs the same validation gates again before deployment.
+
+
+## Dedicated shared JWKS service — 2026-12-12
+
+The earlier same-Worker JWKS endpoint was replaced with a separately deployed, minimal Worker:
+
+- Worker: `learn-mcp-jwks`.
+- Public URL: `https://learn-mcp-jwks.yolkova.workers.dev/.well-known/jwks.json`.
+- Step 15's verifier now fetches keys from that dedicated origin; it does not call Step 15 itself.
+- The service binds the existing Step 14 D1 database (`learn-mcp-step-14-auth`, database ID `2f382fec-c37f-4253-af5b-e8a688331fba`) and executes only `SELECT id, alg, publicKey FROM jwks ORDER BY createdAt DESC`.
+- It does not select `privateKey`, perform D1 writes, run migrations, issue tokens, or expose OAuth/MCP routes. Unsupported or malformed key material fails closed; private JWK parameters are explicitly rejected.
+- The service accepts only GET/HEAD at `/.well-known/jwks.json`; all other paths return 404 and other methods return 405.
+- Its independent source/configuration is in `jwks-worker/`. The dedicated workflow validates the source, deploys it independently, then checks the live endpoint for nonempty signing keys and absence of private JWK parameters.
+- The Step 15 release workflow now smoke-tests the dedicated JWKS URL as a prerequisite to release verification.
+
+This preserves the Step 14 issuer, key material, shared identity and membership authority while removing the same-Worker endpoint dependency. Step 14's Worker, source, secrets and database schema/data are not modified.
