@@ -25,7 +25,7 @@ describe("Step 15 remote OAuth resource boundary", () => {
     expect(response.status).toBe(401);
     const challenge = response.headers.get("www-authenticate") ?? "";
     expect(challenge).toContain("resource_metadata");
-    expect(challenge).toContain("learn-mcp-step-15.test");
+    expect(challenge).toContain("learn-mcp-step-15.yolkova.workers.dev");
   });
 
   it("publishes protected-resource metadata pointing to Step 14 as the authorization server", async () => {
