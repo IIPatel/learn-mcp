@@ -18,15 +18,13 @@ ALTER TABLE public.event_outbox FORCE ROW LEVEL SECURITY;
 DO $policy$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='event_outbox' AND policyname='tenant_isolation') THEN
-    CREATE POLICY tenant_isolation ON public.event_outbox
-      USING (org_id = current_setting('app.tenant_id', true))
-      WITH CHECK (org_id = current_setting('app.tenant_id', true));
+    EXECUTE 'CREATE POLICY tenant_isolation ON public.event_outbox USING (org_id = current_setting(''app.tenant_id'', true)) WITH CHECK (org_id = current_setting(''app.tenant_id'', true))';
   END IF;
 END $policy$;
 DO $grant$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector') THEN
-    GRANT SELECT, INSERT, UPDATE ON public.event_outbox TO mcp_connector;
-    REVOKE TRUNCATE ON public.event_outbox FROM mcp_connector;
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.event_outbox TO mcp_connector';
+    EXECUTE 'REVOKE TRUNCATE ON public.event_outbox FROM mcp_connector';
   END IF;
 END $grant$;
