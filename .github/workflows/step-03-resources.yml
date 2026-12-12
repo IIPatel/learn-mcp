@@ -1,0 +1,171 @@
+name: Step 03 — Resources and Prompts
+
+on:
+  push:
+    branches: ["bootcamp/step-03-resources-and-prompts"]
+    paths:
+      - "step-03-resources-and-prompts/**"
+      - ".github/workflows/step-03-resources.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "step-03-resources-and-prompts/**"
+      - ".github/workflows/step-03-resources.yml"
+  workflow_dispatch:
+
+# Validation only needs read access. The deployment job gets write access solely
+# because it commits refreshed screenshot evidence back to this working branch.
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Step 03
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-03-resources-and-prompts
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - name: Bundle exact Worker upload
+        run: npx wrangler deploy --dry-run --outdir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learn-mcp-step-03-bundle
+          path: step-03-resources-and-prompts/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy-and-smoke:
+    name: Deploy Step 03 and run live MCP smoke test
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    needs: validate
+    # A manual dispatch from any stale/other ref must never overwrite the Step 03 Worker.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/bootcamp/step-03-resources-and-prompts'
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "b765580c3e9f4cf2487fd2f79ad1217e"
+      MCP_URL: https://learn-mcp-step-03.ipatel-me.workers.dev/mcp
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Verify deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN Actions secret before running this workflow."
+            exit 1
+          fi
+      - name: Install dependencies
+        working-directory: step-03-resources-and-prompts
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Build Worker bundle
+        working-directory: step-03-resources-and-prompts
+        run: npx wrangler deploy --dry-run --outdir dist
+      - name: Upload Worker directly through the Cloudflare API
+        working-directory: step-03-resources-and-prompts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cat > metadata.json <<'JSON'
+          {
+            "main_module": "index.js",
+            "compatibility_date": "2026-11-27",
+            "compatibility_flags": ["nodejs_compat"],
+            "bindings": [
+              {
+                "type": "kv_namespace",
+                "name": "NOTES",
+                "namespace_id": "d0a149f22e5a4d1ca6ad2a68e3832f16"
+              }
+            ]
+          }
+          JSON
+          curl --fail-with-body --silent --show-error \
+            -X PUT \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -F "metadata=@metadata.json;type=application/json" \
+            -F "index.js=@dist/index.js;type=application/javascript+module" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/learn-mcp-step-03"
+      - name: Verify live resources, prompts, tags and cleanup
+        working-directory: step-03-resources-and-prompts
+        run: npm run test:remote
+      - name: Verify deployed resources and prompts with official MCP Inspector CLI
+        working-directory: step-03-resources-and-prompts
+        env:
+          NOTE_URI: note://959dda85-7433-4db5-aabd-8a86f65516f5
+          NOTE_TAG: bootcamp
+        run: bash scripts/inspector-smoke.sh
+      - name: Install official Inspector UI and browser capture dependencies
+        working-directory: step-03-resources-and-prompts
+        run: |
+          npm install --no-save --legacy-peer-deps @modelcontextprotocol/inspector@2.17.0 playwright sharp
+          npx playwright install --with-deps chromium
+      - name: Start official MCP Inspector web UI
+        run: |
+          nohup env HOST=127.0.0.1 CLIENT_PORT=6274 MCP_INSPECTOR_API_TOKEN=step03-ci-inspector-token MCP_AUTO_OPEN_ENABLED=false npx --yes @modelcontextprotocol/inspector@2.17.0 --web > /tmp/mcp-inspector.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:6274/healthz >/dev/null; then
+              echo "Official MCP Inspector web UI is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/mcp-inspector.log
+          echo "::error::MCP Inspector web UI did not become ready."
+          exit 1
+      - name: Capture genuine Inspector resource and prompt UI evidence
+        working-directory: step-03-resources-and-prompts
+        env:
+          MCP_URL: https://learn-mcp-step-03.ipatel-me.workers.dev/mcp
+          INSPECTOR_API_TOKEN: step03-ci-inspector-token
+        run: |
+          if [ -s claude.png ] && [ -s chatgpt.png ]; then
+            echo "Required Inspector screenshots already exist; keeping the committed evidence."
+          else
+            node scripts/capture-inspector-ui.mjs
+          fi
+      - name: Commit required screenshot files to the bootcamp branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add step-03-resources-and-prompts/claude.png step-03-resources-and-prompts/chatgpt.png
+          if git diff --cached --quiet; then
+            echo "Screenshot files are already current; no commit is needed."
+          else
+            git commit -m "docs(step-03): refresh official MCP Inspector screenshot evidence"
+            git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin HEAD:bootcamp/step-03-resources-and-prompts
+          fi
+      - name: Upload MCP Inspector screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-03-mcp-inspector-screenshots
+          path: |
+            step-03-resources-and-prompts/claude.png
+            step-03-resources-and-prompts/chatgpt.png
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload MCP Inspector protocol evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-03-mcp-inspector-evidence
+          path: step-03-resources-and-prompts/inspector-evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+# CI also runs the official MCP Inspector CLI against deployed resource and prompt endpoints.
