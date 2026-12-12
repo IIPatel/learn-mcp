@@ -33,7 +33,7 @@ export async function insertOutboxEvent(
 }
 
 export function canDeliverEvent(event: BusinessEvent, subscription: EventSubscription): boolean {
-  if (!event.orgId || event.orgId !== subscription.orgId || event.userId !== subscription.userId) return false;
+  if (!event.orgId || event.orgId !== subscription.orgId) return false;
   if (event.name !== subscription.name) return false;
   const filters = subscription.arguments;
   if (typeof filters.orderId === "string" && event.data.orderId !== filters.orderId) return false;
@@ -72,4 +72,33 @@ export async function standardWebhookSignature(secret: string, eventId: string, 
   let binary = "";
   for (const byte of signature) binary += String.fromCharCode(byte);
   return "v1," + btoa(binary);
+}
+
+/** Relay committed outbox rows. A send/update crash can redeliver; consumers deduplicate by eventId. */
+export async function publishTenantOutbox(
+  connectionString: string,
+  orgId: string,
+  queue: { send(message: BusinessEvent): Promise<void> },
+  maxEvents = 50,
+): Promise<number> {
+  const db = (await import("postgres")).default(connectionString, { max: 1, prepare: false, connect_timeout: 10 });
+  try {
+    return await db.begin(async (tx) => {
+      await tx`SELECT set_config('app.tenant_id', ${orgId}, true)`;
+      const rows = await tx`SELECT org_id,actor_user_id,request_id,event_id,event_name,occurred_at,payload
+        FROM event_outbox WHERE published_at IS NULL ORDER BY created_at,event_id
+        LIMIT ${Math.min(Math.max(maxEvents,1),100)} FOR UPDATE SKIP LOCKED`;
+      for (const row of rows as Array<Record<string, unknown>>) {
+        const event: BusinessEvent = {
+          orgId: String(row.org_id), userId: String(row.actor_user_id), requestId: String(row.request_id),
+          eventId: String(row.event_id), name: row.event_name as BusinessEventName,
+          timestamp: new Date(String(row.occurred_at)).toISOString(),
+          data: row.payload as Record<string, string | number>,
+        };
+        await queue.send(event);
+        await tx`UPDATE event_outbox SET published_at=now() WHERE org_id=${orgId} AND event_id=${event.eventId}`;
+      }
+      return rows.length;
+    }) as number;
+  } finally { await db.end({ timeout: 2 }); }
 }

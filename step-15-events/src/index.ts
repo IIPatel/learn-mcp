@@ -11,6 +11,7 @@ import { renderConsent, renderOrganizationPicker, renderSignIn, renderSignOut, r
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, verifyDatabaseConnection, type BusinessQuestion } from "./sales";
 import type { Identity } from "./types";
+import { EVENT_NAMES, type BusinessEvent, type BusinessEventName, publishTenantOutbox } from "./events";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
 import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
@@ -124,7 +125,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   const userState = exports.UserState.getByName(tenantObjectName(tenant));
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-14", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-15", version: "1.0.0" });
   registerWidgetResources(server);
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
@@ -514,6 +515,25 @@ Composite tenant keys prevent cross-company references." }] };
     await instance.sendEvent({ type: "report_approval", payload: { approverUserId: tenant.userId, approvedAt: new Date().toISOString() } });
     return { structuredContent: { runId, approvalSent: true }, content: [{ type: "text" as const, text: "Approval sent. The Workflow will revalidate current membership and role before publishing." }] };
   });
+  const eventState = exports.UserState.getByName(tenantObjectName(tenant));
+  server.registerTool("subscribe_to_events", {
+    description: "Subscribe this signed-in company member to order.created or sales.threshold_reached. Subscriptions are private to this member and company.",
+    inputSchema: { name: z.enum(EVENT_NAMES), arguments: z.record(z.string(), z.unknown()).optional() },
+    annotations: { readOnlyHint: false, idempotentHint: true },
+  }, async ({ name, arguments: args }) => {
+    await eventState.subscribeEvent(tenant.orgId, tenant.userId, name as BusinessEventName, args ?? {});
+    return { structuredContent: { subscribed: true, name, arguments: args ?? {} },
+      content: [{ type: "text" as const, text: "Subscription saved. Events will be queued and delivered to this company's member state." }] };
+  });
+  server.registerTool("list_recent_events", {
+    description: "Fallback for MCP clients without Events extension support. Returns recent events delivered to this signed-in member, with event IDs for deduplication.",
+    inputSchema: { limit: z.number().int().min(1).max(100).optional() },
+    annotations: { readOnlyHint: true },
+  }, async ({ limit }) => {
+    const rows = eventState.listRecentEvents(limit ?? 20);
+    return { structuredContent: { events: rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data })) },
+      content: [{ type: "text" as const, text: JSON.stringify(rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data }))) }] };
+  });
   attachStep10Skills(server, sales, tenant);
   return server;
 }
@@ -559,11 +579,11 @@ async function handleTaskProtocolRequest(
       capabilities: {
         tools: {},
         resources: {},
-        extensions: { "io.modelcontextprotocol/tasks": {} },
+        extensions: { "io.modelcontextprotocol/tasks": {}, "io.modelcontextprotocol/events": {} },
       },
       _meta: {
         "io.modelcontextprotocol/serverInfo": {
-          name: "learn-mcp-step-14",
+          name: "learn-mcp-step-15",
           version: "1.0.0",
         },
       },

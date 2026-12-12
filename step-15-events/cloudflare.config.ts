@@ -25,6 +25,7 @@ export default defineConfig({
       triggers.queue({ name: "learn-mcp-step-15-order-imports", deadLetterQueue: "learn-mcp-step-15-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3, retryDelay: 10 }),
       triggers.queue({ name: "learn-mcp-step-15-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3 }),
       triggers.queue({ name: "learn-mcp-step-15-business-events", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 10, retryDelay: 30 }),
+      triggers.cron("*/1 * * * *"),
     ],
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
