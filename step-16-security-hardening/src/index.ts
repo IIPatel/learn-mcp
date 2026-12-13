@@ -788,7 +788,7 @@ async function handleTaskProtocolRequest(
     if (!(await confirmationMatches(state, { toolName: "tasks/update", orgId: tenant.orgId, userId: tenant.userId, args: { taskId } }))) {
       return rpcError(id, -32602, "The report confirmation does not match this task, user or company.");
     }
-    if (!(await userState.consumeConfirmationNonce(state.nonce, state.expiresAt)) return rpcError(id, -32602, "This report confirmation has already been used.");
+    if (!(await userState.consumeConfirmationNonce(state.nonce, state.expiresAt))) return rpcError(id, -32602, "This report confirmation has already been used.");
     await (await workflow.get(taskId)).sendEvent({ type: "task_confirmation", payload: { confirmed: true, userId: tenant.userId, orgId: tenant.orgId } });
     await tasks.setStatus(taskId, "working", "Confirmation received. Generating the sales report.");
     await tenantAudit.record(tenant.orgId, tenant.userId, "tasks_update", "success");
