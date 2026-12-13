@@ -21,6 +21,11 @@ const index = await readFile("src/index.ts", "utf8");
 for (const required of ['requireMcpAuth', 'issuer: AUTH_ISSUER', 'resource,', 'requiredScopes: ["mcp:tools"]', "scopeChallenge: scopeChallengeForTool(name)", "markUntrustedToolResult", "ALLOWED_ORIGINS"]) {
   if (!index.includes(required)) throw new Error("Missing security boundary: " + required);
 }
+const bearerParser = 'replace(/^Bearer\\s+/i';
+const doubleEscapedBearerParser = 'replace(/^Bearer\\\\s+/i';
+if (!index.includes(bearerParser) || index.includes(doubleEscapedBearerParser)) {
+  throw new Error("MCP bearer token parser must strip the Bearer scheme using a whitespace matcher.");
+}
 const auth = await readFile("src/auth.ts", "utf8");
 for (const scope of ["stockroom:read", "stockroom:write", "stockroom:admin", "stockroom:destructive"]) {
   if (!auth.includes(scope)) throw new Error("OAuth issuer does not publish " + scope);
