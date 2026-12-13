@@ -190,7 +190,7 @@ Composite tenant keys prevent cross-company references." }] };
     requireTenantAdmin(tenant);
     const rows = parseOrderCsv(csv);
     const imports = createImportRepository(connectionString, identity);
-    const reservation = await imports.createOrGet(crypto.randomUUID(), rows.length, idempotencyKey);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv));\n    const requestHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");\n    const reservation = await imports.createOrGet(crypto.randomUUID(), rows.length, idempotencyKey, requestHash);
     if (!reservation.created) {
       const status = await imports.status(reservation.importId);
       return {
