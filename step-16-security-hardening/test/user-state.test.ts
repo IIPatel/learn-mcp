@@ -75,9 +75,9 @@ describe("UserState Durable Object", () => {
   });
   it("records an audit trail without storing tool arguments or secrets", async () => {
     const object = exports.UserState.getByName("test:audit:" + crypto.randomUUID());
-    object.recordAudit("company-a", "user-a", "create_order", "success");
-    object.recordAudit("company-a", "user-a", "remove_member", "error");
-    const events = object.listAudit(10);
+    await object.recordAudit("company-a", "user-a", "create_order", "success");
+    await object.recordAudit("company-a", "user-a", "remove_member", "error");
+    const events = await object.listAudit(10);
     expect(events).toHaveLength(2);
     expect(events[0]).toMatchObject({ toolName: "remove_member", outcome: "error" });
     expect(JSON.stringify(events)).not.toContain("password");
