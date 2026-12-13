@@ -74,10 +74,21 @@ export function createImportRepository(connectionString: string, identity: Ident
       WHERE org_id=${identity.organizationId} AND import_id=${importId}`;
   }
   return {
-    async create(importId: string, totalRows: number) {
-      await scoped(async (tx) => {
-        await tx`INSERT INTO imports(org_id,import_id,user_id,status,total_rows,processed_rows,failed_rows,created_at,updated_at)
-          VALUES(${identity.organizationId},${importId},${identity.userId},'queued',${totalRows},0,0,now(),now())`;
+    async createOrGet(importId: string, totalRows: number, idempotencyKey: string) {
+      return scoped(async (tx) => {
+        const inserted = await tx`INSERT INTO imports(org_id,import_id,user_id,idempotency_key,status,total_rows,processed_rows,failed_rows,created_at,updated_at)
+          VALUES(${identity.organizationId},${importId},${identity.userId},${idempotencyKey},'queued',${totalRows},0,0,now(),now())
+          ON CONFLICT (org_id,user_id,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
+          RETURNING import_id`;
+        if (inserted.length) return { importId, created: true };
+        const existing = await tx`SELECT import_id AS "importId", total_rows AS "totalRows"
+          FROM imports WHERE org_id=${identity.organizationId} AND user_id=${identity.userId}
+          AND idempotency_key=${idempotencyKey} LIMIT 1`;
+        if (!existing.length) throw new Error("The idempotent import reservation could not be resolved.");
+        if (Number(existing[0].totalRows) !== totalRows) {
+          throw new Error("This idempotency key was already used with a different number of rows. Use a new key for a different import.");
+        }
+        return { importId: String(existing[0].importId), created: false };
       });
     },
     async status(importId: string) {

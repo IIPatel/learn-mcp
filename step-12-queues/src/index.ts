@@ -182,18 +182,28 @@ Composite tenant keys prevent cross-company references." }] };
 
   server.registerTool("bulk_import_orders", {
     title: "Start a background order import",
-    description: "Import up to 500 order rows from CSV in the background. CSV header must be customer_id,product_id,quantity,order_date. Resolve IDs within this company before preparing the CSV. Returns an import ID immediately; use get_import_status to inspect completed and failed rows.",
-    inputSchema: { csv: z.string().min(1).max(180000) },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  }, async ({ csv }) => {
+    description: "Import up to 500 order rows from CSV in the background. Supply a stable idempotencyKey and reuse it when retrying the same request; the same company and user receive the original import ID without enqueuing duplicate work. Use a new key for a distinct import.",
+    inputSchema: { csv: z.string().min(1).max(180000), idempotencyKey: z.string().trim().min(8).max(128) },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async ({ csv, idempotencyKey }) => {
     await enforceWriteLimit();
     requireTenantAdmin(tenant);
     const rows = parseOrderCsv(csv);
-    const importId = crypto.randomUUID();
     const imports = createImportRepository(connectionString, identity);
-    await imports.create(importId, rows.length);
+    const reservation = await imports.createOrGet(crypto.randomUUID(), rows.length, idempotencyKey);
+    if (!reservation.created) {
+      const status = await imports.status(reservation.importId);
+      return {
+        structuredContent: { importId: reservation.importId, totalRows: rows.length, status: status.status, deduplicated: true, batchesQueued: 0 },
+        content: [{ type: "text" as const, text: "This request was already accepted as import " + reservation.importId + ". No additional queue messages were sent." }],
+      };
+    }
+    const importId = reservation.importId;
     const queueBinding = (env as typeof env & { ORDER_IMPORTS?: Queue<ImportMessage> }).ORDER_IMPORTS;
-    if (!queueBinding) throw new Error("The order-import queue is not configured.");
+    if (!queueBinding) {
+      await imports.failRows(importId, rows, "The order-import queue is not configured.", "failed");
+      throw new Error("The order-import queue is not configured.");
+    }
     const messages = [];
     for (let offset = 0; offset < rows.length; offset += 50) {
       messages.push({ body: { importId, tenant: tenantEnvelope(tenant), rows: rows.slice(offset, offset + 50) } satisfies ImportMessage });
@@ -205,8 +215,8 @@ Composite tenant keys prevent cross-company references." }] };
       throw error;
     }
     return {
-      structuredContent: { importId, totalRows: rows.length, batchesQueued: messages.length, status: "queued" },
-      content: [{ type: "text" as const, text: "Order import " + importId + " was queued. It contains " + rows.length + " rows in " + messages.length + " batches. Use get_import_status to check progress and row-level errors." }],
+      structuredContent: { importId, totalRows: rows.length, batchesQueued: messages.length, status: "queued", deduplicated: false },
+      content: [{ type: "text" as const, text: "Order import " + importId + " was queued. It contains " + rows.length + " rows in " + messages.length + " batches. Reuse the same idempotencyKey if retrying this exact request; use get_import_status to check progress and row-level errors." }],
     };
   });
 
