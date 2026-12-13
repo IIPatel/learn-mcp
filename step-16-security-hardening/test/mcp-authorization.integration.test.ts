@@ -68,7 +68,7 @@ describe("authenticated MCP admin-role enforcement", () => {
     );
     const response = await protectedHandler(new Request(audience,{
       method:"POST",
-      headers:{authorization:`Bearer ${bearer}`,"content-type":"application/json",accept:"application/json, text/event-stream","MCP-Protocol-Version":"2026-07-28","Mcp-Method":"tools/call"},
+      headers:{authorization:`Bearer ${bearer}`,"content-type":"application/json",accept:"application/json, text/event-stream","MCP-Protocol-Version":"2026-07-28","Mcp-Method":"tools/call","Mcp-Name":"update_company_settings"},
       body:JSON.stringify({jsonrpc:"2.0",id:17,method:"tools/call",params:{name:"update_company_settings",arguments:{},_meta:{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}),
     }));
     const body = await response.text();
