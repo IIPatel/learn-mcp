@@ -6,7 +6,7 @@ type QueueMessage = {
   ack(): void;
   retry(options?: { delaySeconds?: number }): void;
 };
-type QueueBatch = { queue: string; messages: QueueMessage[] };
+type QueueBatch = { queue: string; messages: readonly QueueMessage[] };
 type QueueTenant = { role: string } | null;
 type ImportRepository = {
   belongsToUser(importId: string): Promise<boolean>;
