@@ -39,6 +39,17 @@ The four-row CSV import demonstration returned `completed_with_errors`:
 - `claude.png` contains the Claude evidence.
 - `chatgpt.png`, `chatgpt-2.png`, `chatgpt-3.png` and `chatgpt-4.png` retain the ChatGPT captures (request/queued response and subsequent status evidence).
 
+## Automated regression coverage (13 December 2026)
+
+The Step 12 CI workflow now separates the queue-consumer decision logic from Cloudflare bindings so its authorization and failure paths can be tested without touching production resources.
+
+- Queue-consumer tests cover a mid-import membership change (accept the first batch, revoke membership, then refuse the remaining batch), DLQ handling (record retry-exhausted rows as failed), transient repository errors (retry the message), malformed tenant envelopes (retry rather than trust them), and import-owner mismatch (do not write rows).
+- Redelivery is passed back through the repository boundary; the consumer test uses an idempotent test double to verify repeated delivery does not multiply the row-key effect. This is a unit contract test, not a live Neon duplicate-write test.
+- Repository tests cover first reservation, same-key/same-content replay returning the original import ID, same-key/different-content rejection, and key scoping by company and user. They use a deterministic fake Postgres adapter; they do not replace a real concurrent Postgres constraint test.
+- GitHub Actions run [49098261725](https://github.com/IIPatel/learn-mcp/actions/runs/49098261725) passed typecheck, migration checks, all 95 tests across 14 files, and the non-deploying Worker build.
+
+These are automated regression tests with isolated test dependencies. They do not claim to demonstrate Cloudflare's actual retry scheduler, real Queue-to-DLQ movement, or a live mid-import membership revocation against Neon.
+
 ## Remaining verification before tagging
 
 The following are implemented in the consumer but have not yet been demonstrated end-to-end against the live queue:

@@ -14,6 +14,7 @@ import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
 import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
+import { consumeImportQueueBatch } from "./queue-consumer";
 export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
@@ -182,18 +183,30 @@ Composite tenant keys prevent cross-company references." }] };
 
   server.registerTool("bulk_import_orders", {
     title: "Start a background order import",
-    description: "Import up to 500 order rows from CSV in the background. CSV header must be customer_id,product_id,quantity,order_date. Resolve IDs within this company before preparing the CSV. Returns an import ID immediately; use get_import_status to inspect completed and failed rows.",
-    inputSchema: { csv: z.string().min(1).max(180000) },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  }, async ({ csv }) => {
+    description: "Import up to 500 order rows from CSV in the background. Supply a stable idempotencyKey and reuse it when retrying the same request; the same company and user receive the original import ID without enqueuing duplicate work. Use a new key for a distinct import.",
+    inputSchema: { csv: z.string().min(1).max(180000), idempotencyKey: z.string().trim().min(8).max(128) },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async ({ csv, idempotencyKey }) => {
     await enforceWriteLimit();
     requireTenantAdmin(tenant);
     const rows = parseOrderCsv(csv);
-    const importId = crypto.randomUUID();
     const imports = createImportRepository(connectionString, identity);
-    await imports.create(importId, rows.length);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv));
+    const requestHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const reservation = await imports.createOrGet(crypto.randomUUID(), rows.length, idempotencyKey, requestHash);
+    if (!reservation.created) {
+      const status = await imports.status(reservation.importId);
+      return {
+        structuredContent: { importId: reservation.importId, totalRows: rows.length, status: String((status as unknown as { status?: string }).status ?? "existing"), deduplicated: true, batchesQueued: 0 },
+        content: [{ type: "text" as const, text: "This request was already accepted as import " + reservation.importId + ". No additional queue messages were sent." }],
+      };
+    }
+    const importId = reservation.importId;
     const queueBinding = (env as typeof env & { ORDER_IMPORTS?: Queue<ImportMessage> }).ORDER_IMPORTS;
-    if (!queueBinding) throw new Error("The order-import queue is not configured.");
+    if (!queueBinding) {
+      await imports.failRows(importId, rows, "The order-import queue is not configured.", "failed");
+      throw new Error("The order-import queue is not configured.");
+    }
     const messages = [];
     for (let offset = 0; offset < rows.length; offset += 50) {
       messages.push({ body: { importId, tenant: tenantEnvelope(tenant), rows: rows.slice(offset, offset + 50) } satisfies ImportMessage });
@@ -205,8 +218,8 @@ Composite tenant keys prevent cross-company references." }] };
       throw error;
     }
     return {
-      structuredContent: { importId, totalRows: rows.length, batchesQueued: messages.length, status: "queued" },
-      content: [{ type: "text" as const, text: "Order import " + importId + " was queued. It contains " + rows.length + " rows in " + messages.length + " batches. Use get_import_status to check progress and row-level errors." }],
+      structuredContent: { importId, totalRows: rows.length, batchesQueued: messages.length, status: "queued", deduplicated: false },
+      content: [{ type: "text" as const, text: "Order import " + importId + " was queued. It contains " + rows.length + " rows in " + messages.length + " batches. Reuse the same idempotencyKey if retrying this exact request; use get_import_status to check progress and row-level errors." }],
     };
   });
 
@@ -473,17 +486,8 @@ async function ensureAuthSchema(): Promise<void> {
 
 export default {
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
-    const deadLetter = batch.queue === "learn-mcp-step-12-order-imports-dlq";
-    for (const message of batch.messages) {
-      try {
-        const payload = message.body as ImportMessage;
-        if (!payload || typeof payload.importId !== "string" || !payload.tenant ||
-            typeof payload.tenant.orgId !== "string" || typeof payload.tenant.userId !== "string" ||
-            typeof payload.tenant.requestId !== "string" || !Array.isArray(payload.rows) || payload.rows.length < 1) {
-          throw new Error("Invalid order-import queue message.");
-        }
-        const orgId = payload.tenant.orgId;
-        const userId = payload.tenant.userId;
+    await consumeImportQueueBatch(batch, {
+      resolveContext: async (orgId, userId) => {
         const queueTenant = await resolveTenantContext(
           runtimeEnv.AUTH_DB,
           { sub: userId, [organizationClaim]: orgId },
@@ -501,30 +505,10 @@ export default {
         const connection = bindingName === "HYPERDRIVE_ENTERPRISE"
           ? runtimeBindings.HYPERDRIVE_ENTERPRISE : runtimeBindings.HYPERDRIVE_SHARED;
         if (!connection?.connectionString) throw new Error("Tenant database binding is unavailable.");
-        const identity: Identity = { userId, organizationId: orgId, role: queueTenant?.role ?? "revoked" };
-        const imports = createImportRepository(connection.connectionString, identity);
-        const belongsToUser = await imports.belongsToUser(payload.importId);
-        if (!belongsToUser) {
-          console.error(JSON.stringify({ event: "order_import_rejected", reason: "import_owner_mismatch" }));
-        } else if (deadLetter) {
-          await imports.failRows(payload.importId, payload.rows, "This batch exceeded the queue retry limit and was moved to the dead-letter queue.");
-        } else if (!queueTenant) {
-          await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user is no longer a member of this company.", "refused");
-        } else if (!["admin", "administrator", "owner"].includes(queueTenant.role)) {
-          await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user's current role no longer permits order imports.", "refused");
-        } else {
-          await imports.process(payload.rows, payload.importId);
-        }
-        message.ack();
-      } catch (error) {
-        console.error(JSON.stringify({
-          event: "order_import_batch_retry",
-          queue: deadLetter ? "dead-letter" : "primary",
-          errorName: error instanceof Error ? error.name : "UnknownError",
-        }));
-        message.retry({ delaySeconds: 10 });
-      }
-    }
+        return { tenant: queueTenant, connectionString: connection.connectionString };
+      },
+      createRepository: (connectionString, identity) => createImportRepository(connectionString, identity),
+    });
   },
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
