@@ -60,7 +60,7 @@ describe("authenticated MCP admin-role enforcement", () => {
         });
         return createMcpHandler(()=>server,{legacy:"stateless"}).fetch(request,{authInfo:{
           token:bearer, clientId:"step16-test-client",
-          scopes:typeof claims.scope==="string"?claims.scope.split(/\\s+/).filter(Boolean):[],
+          scopes:typeof claims.scope==="string"?claims.scope.split(/\s+/).filter(Boolean):[],
           expiresAt:typeof claims.exp==="number"?claims.exp:undefined,
           resource:new URL(audience), extra:claims,
         }} as never);
