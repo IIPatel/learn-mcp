@@ -3,9 +3,9 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
   worker: {
-    name: "learn-mcp-step-15",
+    name: "learn-mcp-step-16",
     entrypoint,
-    compatibilityDate: "2026-12-11",
+    compatibilityDate: "2026-12-13",
     workersDev: true,
     observability: {
       enabled: true,
@@ -15,29 +15,30 @@ export default defineConfig({
       traces: { enabled: true, headSamplingRate: 1, persist: true, destinations: ["cloudflare"] },
     },
     env: {
-      BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-15.yolkova.workers.dev"),
-      AUTH_DB: bindings.d1({ name: "learn-mcp-step-14-auth", id: "2f382fec-c37f-4253-af5b-e8a688331fba" }),
-      COMPANY_SETTINGS: bindings.kv({ id: "a889c95a74464e7f8fe61184e6291477" }),
-      // Step 15 Neon branches are copy-on-write children of the verified Step 14 tenant datasets.
-      HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "d5c7a2832fbb465dbe63947bda1ffda9", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
-      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "5a9ec2212e7147359f4064dc29b4c2c7", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
+      BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-16.yolkova.workers.dev"),
+      AUTH_DB: bindings.d1({ name: "learn-mcp-step-16-auth", id: "PENDING_STEP16_AUTH_D1_ID" }),
+      COMPANY_SETTINGS: bindings.kv({ id: "PENDING_STEP16_KV_ID" }),
+      // Step 16 uses fresh Neon branches forked from the verified Step 15 datasets.
+      HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "PENDING_STEP16_SHARED_HYPERDRIVE_ID", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
+      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "PENDING_STEP16_ENTERPRISE_HYPERDRIVE_ID", dev: { connectionString: "postgresql://mcp_connector:replace-me@localhost:5432/neondb" } }),
       AI: bindings.ai(),
-      GenerateSalesReportWorkflow: bindings.workflow({ name: "generate-sales-report-step-15", worker: "learn-mcp-step-15", exportName: "GenerateSalesReportWorkflow" }),
-      ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-15-order-imports" }),
-      BUSINESS_EVENTS: bindings.queue({ name: "learn-mcp-step-15-business-events" }),
+      GenerateSalesReportWorkflow: bindings.workflow({ name: "generate-sales-report-step-16", worker: "learn-mcp-step-16", exportName: "GenerateSalesReportWorkflow" }),
+      ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-16-order-imports" }),
+      BUSINESS_EVENTS: bindings.queue({ name: "learn-mcp-step-16-business-events" }),
       BETTER_AUTH_SECRET: bindings.secret(),
       MIGRATION_SECRET: bindings.secret(),
+      CONFIRMATION_HMAC_KEY: bindings.secret(),
     },
     triggers: [
-      triggers.queue({ name: "learn-mcp-step-15-order-imports", deadLetterQueue: "learn-mcp-step-15-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3, retryDelay: 10 }),
-      triggers.queue({ name: "learn-mcp-step-15-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3 }),
-      triggers.queue({ name: "learn-mcp-step-15-business-events", deadLetterQueue: "learn-mcp-step-15-business-events-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 10, retryDelay: 30 }),
-      triggers.queue({ name: "learn-mcp-step-15-business-events-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 20, retryDelay: 60 }),
+      triggers.queue({ name: "learn-mcp-step-16-order-imports", deadLetterQueue: "learn-mcp-step-16-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3, retryDelay: 10 }),
+      triggers.queue({ name: "learn-mcp-step-16-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3 }),
+      triggers.queue({ name: "learn-mcp-step-16-business-events", deadLetterQueue: "learn-mcp-step-16-business-events-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 10, retryDelay: 30 }),
+      triggers.queue({ name: "learn-mcp-step-16-business-events-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 20, retryDelay: 60 }),
       triggers.scheduled({ schedule: "*/1 * * * *" }),
     ],
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
-      GenerateSalesReportWorkflow: exports.workflow({ name: "generate-sales-report-step-15" }),
+      GenerateSalesReportWorkflow: exports.workflow({ name: "generate-sales-report-step-16" }),
     },
   },
 });
