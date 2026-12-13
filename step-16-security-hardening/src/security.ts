@@ -73,6 +73,8 @@ export function confirmationSummary(toolName: string, args: Record<string, unkno
     case "remove_member": return "Remove member " + (typeof args.email === "string" ? args.email : "selected member") + " from this company; their next request will be denied.";
     case "close_company": return "Close company " + (typeof args.confirmCompanyName === "string" ? args.confirmCompanyName : "represented by this token") + " and remove all memberships. Existing business records remain retained.";
     case "approve_report": return "Approve sales report " + (typeof args.runId === "string" ? args.runId : "selected report") + " for publication.";
+    case "tasks/cancel": return "Cancel background report task " + (typeof args.taskId === "string" ? args.taskId : "selected task") + " and stop its Workflow.";
+    case "tasks/update": return "Approve the larger sales report for background task " + (typeof args.taskId === "string" ? args.taskId : "selected task") + " to continue processing.";
     default: return "Approve the requested irreversible action: " + toolName + ".";
   }
 }
