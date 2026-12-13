@@ -118,38 +118,46 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
           CLOUDFLARE_ACCOUNT_ID: "0fbeb03dd2ddaabc8f92d62ab83f781f"
-          STEP16_BETTER_AUTH_SECRET: ${{ secrets.STEP16_BETTER_AUTH_SECRET }}
-          STEP16_MIGRATION_SECRET: ${{ secrets.STEP16_MIGRATION_SECRET }}
-          STEP16_CONFIRMATION_HMAC_KEY: ${{ secrets.STEP16_CONFIRMATION_HMAC_KEY }}
         run: |
+          set -euo pipefail
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Repository secret CLOUDFLARE_API_TOKEN2 is not configured."
             exit 1
           fi
-          set -euo pipefail
-          worker_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/learn-mcp-step-16"
-          scripts_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
-          scripts_response="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$scripts_url")"
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          scripts_response="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")"
           echo "$scripts_response" | jq -e '.success == true' >/dev/null
-          # Step 16 runs its own issuer, signing keys and MCP resource audience.
-          BETTER_AUTH_SECRET="$STEP16_BETTER_AUTH_SECRET"
-          MIGRATION_SECRET="$STEP16_MIGRATION_SECRET"
-          CONFIRMATION_HMAC_KEY="$STEP16_CONFIRMATION_HMAC_KEY"
-          test -n "$BETTER_AUTH_SECRET" || { echo "::error::Missing STEP16_BETTER_AUTH_SECRET"; exit 1; }
-          test -n "$MIGRATION_SECRET" || { echo "::error::Missing STEP16_MIGRATION_SECRET"; exit 1; }
-          test -n "$CONFIRMATION_HMAC_KEY" || { echo "::error::Missing STEP16_CONFIRMATION_HMAC_KEY"; exit 1; }
-          test "${#BETTER_AUTH_SECRET}" -ge 32 || { echo "::error::STEP16_BETTER_AUTH_SECRET must be at least 32 characters"; exit 1; }
-          test "${#MIGRATION_SECRET}" -ge 32 || { echo "::error::STEP16_MIGRATION_SECRET must be at least 32 characters"; exit 1; }
-          test "${#CONFIRMATION_HMAC_KEY}" -ge 32 || { echo "::error::STEP16_CONFIRMATION_HMAC_KEY must be at least 32 characters"; exit 1; }
-          echo "::add-mask::$BETTER_AUTH_SECRET"
+          worker_exists="$(echo "$scripts_response" | jq -r 'any(.result[]?; .id == "learn-mcp-step-16")')"
+
+          # Generate secrets only on the ephemeral GitHub runner. Values never enter
+          # source control, workflow inputs, artifacts, or chat. Keep issuer/HMAC keys
+          # stable on subsequent deployments; rotate only the short-lived CI migration
+          # credential, updating its Cloudflare secret binding after the code deploy.
+          MIGRATION_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$MIGRATION_SECRET"
-          echo "::add-mask::$CONFIRMATION_HMAC_KEY"
           echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
-          secrets_file="$(mktemp)"
-          chmod 600 "$secrets_file"
-          trap 'rm -f "$secrets_file"' EXIT
-          printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\nCONFIRMATION_HMAC_KEY=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY" > "$secrets_file"
-          npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 16 remote OAuth resource-server release"
+
+          if [ "$worker_exists" = "true" ]; then
+            npx cf deploy --prebuilt --force --message "Step 16 verified security-hardening release"
+            secret_response="$(curl --fail-with-body -sS -X PUT "$api/learn-mcp-step-16/secrets" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data "$(jq -n --arg text "$MIGRATION_SECRET" '{name:"MIGRATION_SECRET",text:$text,type:"secret_text"}')")"
+            echo "$secret_response" | jq -e '.success == true' >/dev/null
+          else
+            # First deployment: create independent, cryptographically random issuer
+            # and confirmation keys together with the migration credential.
+            BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+            CONFIRMATION_HMAC_KEY="$(openssl rand -hex 32)"
+            echo "::add-mask::$BETTER_AUTH_SECRET"
+            echo "::add-mask::$CONFIRMATION_HMAC_KEY"
+            secrets_file="$(mktemp)"
+            chmod 600 "$secrets_file"
+            trap 'rm -f "$secrets_file"' EXIT
+            printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\nCONFIRMATION_HMAC_KEY=%s\n' \
+              "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY" > "$secrets_file"
+            npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 16 initial isolated security release"
+          fi
       - name: Apply the independent Step 16 authentication schema
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 16 release') }}
         env:
