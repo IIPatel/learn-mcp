@@ -21,7 +21,7 @@
     "test:unit": "node scripts/test-with-vars.mjs",
     "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && cf workers types && tsc --noEmit",
     "build": "cf build",
-    "db:migrate:d1": "cf d1 migrations apply 2f382fec-c37f-4253-af5b-e8a688331fba --dir migrations",
+    "db:migrate:d1": "cf d1 migrations apply 4fa5f351-35de-49f4-b40d-9c7872e637d0 --dir migrations",
     "check:migration:events": "node scripts/check-event-migration.mjs",
     "check:security": "node scripts/check-security-hygiene.mjs",
     "check:security": "node scripts/check-security-hygiene.mjs"
