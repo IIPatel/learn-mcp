@@ -838,7 +838,7 @@ const protectedMcp = requireMcpAuth(
   async (request, claims) => {
     // requireMcpAuth verifies the signature, issuer, audience, expiry, azp and scope.
     // Retain the access-token media-type check after signature verification.
-    const bearer = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
+    const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
     const encodedHeader = bearer.split(".")[0] ?? "";
     try {
       const normalizedHeader = encodedHeader.replace(/-/g, "+").replace(/_/g, "/");
