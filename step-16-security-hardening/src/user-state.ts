@@ -28,8 +28,28 @@ export class UserState extends DurableObject<Env> {
           month TEXT PRIMARY KEY, threshold TEXT NOT NULL, total TEXT NOT NULL,
           event_id TEXT NOT NULL, delivered_at INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS consumed_confirmation (nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, consumed_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS security_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, org_id TEXT NOT NULL, user_id TEXT NOT NULL, tool_name TEXT NOT NULL, outcome TEXT NOT NULL, occurred_at INTEGER NOT NULL);
       `);
     });
+  }
+
+  consumeConfirmationNonce(nonce:string,expiresAt:number,now=Date.now()):boolean{
+    if(!/^[a-zA-Z0-9_-]{16,128}$/.test(nonce)||!Number.isSafeInteger(expiresAt)||expiresAt<=now||expiresAt>now+5*60_000)return false;
+    this.ctx.storage.sql.exec("DELETE FROM consumed_confirmation WHERE expires_at < ?",now);
+    this.ctx.storage.sql.exec("INSERT OR IGNORE INTO consumed_confirmation(nonce,expires_at,consumed_at) VALUES(?,?,?)",nonce,expiresAt,now);
+    const changed=this.ctx.storage.sql.exec<{changed:number}>("SELECT changes() AS changed").toArray()[0]?.changed??0;
+    return changed===1;
+  }
+  recordAudit(orgId:string,userId:string,toolName:string,outcome:string,now=Date.now()):void{
+    if(!orgId||!userId||!/^[a-z][a-z0-9_]{0,63}$/.test(toolName))throw new Error("Invalid audit event.");
+    const safeOutcome=outcome==="success"?"success":outcome==="confirmation_required"?"confirmation_required":outcome==="confirmation_declined"?"confirmation_declined":"error";
+    this.ctx.storage.sql.exec("INSERT INTO security_audit(org_id,user_id,tool_name,outcome,occurred_at) VALUES(?,?,?,?,?)",orgId,userId,toolName,safeOutcome,now);
+    this.ctx.storage.sql.exec("DELETE FROM security_audit WHERE occurred_at < ?",now-90*24*60*60*1000);
+  }
+  listAudit(limit=50):Array<{toolName:string;outcome:string;occurredAt:number}>{
+    const safe=Math.min(Math.max(Math.trunc(limit),1),100);
+    return this.ctx.storage.sql.exec<{tool_name:string;outcome:string;occurred_at:number}>("SELECT tool_name,outcome,occurred_at FROM security_audit ORDER BY occurred_at DESC LIMIT ?",safe).toArray().map(row=>({toolName:row.tool_name,outcome:row.outcome,occurredAt:row.occurred_at}));
   }
 
   consumeWriteCall(now = Date.now()): LimitResult {
