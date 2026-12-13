@@ -39,6 +39,7 @@ export default defineConfig({
     ],
     exports: {
       UserState: exports.durableObject({ storage: "sqlite" }),
+      TenantAudit: exports.durableObject({ storage: "sqlite" }),
       GenerateSalesReportWorkflow: exports.workflow({ name: "generate-sales-report-step-16" }),
     },
   },
