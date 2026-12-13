@@ -70,6 +70,8 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   registration.registerTool = (name,config,handler) => {
     const options:Record<string,unknown> = { ...config, scopeChallenge: scopeChallengeForTool(name) };
     if (isDestructiveTool(name)) {
+      const baseDescription = typeof options.description === "string" ? options.description : "";
+      options.description = baseDescription + "\n\nIf this client does not support MCP elicitation, call prepare_action_confirmation with this exact tool name and arguments, show the returned summary to the user, and only after the user approves pass the returned confirmationToken to this tool. Never execute before approval.";
       const schema=options.inputSchema;
       if(schema&&typeof schema==="object"&&!("parse" in schema)) options.inputSchema={...(schema as Record<string,unknown>),confirmationToken:z.string().max(4096).optional()};
     }
@@ -752,6 +754,7 @@ async function handleTaskProtocolRequest(
           expiresAt: Date.now() + 5 * 60_000, summary,
         };
         const confirmationToken = await confirmationCodec.mint(state, confirmationContext("tasks/cancel"));
+        await tenantAudit.record(tenant.orgId, tenant.userId, "tasks_cancel", "confirmation_required");
         return rpcError(id, -32002, "Confirmation required to cancel this background task.", { confirmationRequired: true, summary, confirmationToken, expiresInSeconds: 300 });
       }
       let state: ConfirmationState;
