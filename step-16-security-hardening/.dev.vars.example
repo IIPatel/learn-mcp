@@ -14,3 +14,5 @@ MIGRATION_DATABASE_URL_SHARED=postgresql://neondb_owner:replace-me@localhost:543
 MIGRATION_DATABASE_URL_ENTERPRISE=postgresql://neondb_owner:replace-me@localhost:5432/neondb
 ORG_SHARED_ID=replace-with-shared-organization-id
 ORG_ENTERPRISE_ID=replace-with-enterprise-organization-id
+
+CONFIRMATION_HMAC_KEY=replace-with-a-random-32-byte-or-longer-secret
