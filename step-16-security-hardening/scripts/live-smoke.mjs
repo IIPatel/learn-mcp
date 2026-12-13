@@ -1,6 +1,6 @@
-const DEFAULT_MCP_URL = "https://learn-mcp-step-15.yolkova.workers.dev/mcp";
+const DEFAULT_MCP_URL = "https://learn-mcp-step-16.yolkova.workers.dev/mcp";
 const MCP_URL = process.env.MCP_URL ?? DEFAULT_MCP_URL;
-const EXPECTED_HOST = "learn-mcp-step-15.yolkova.workers.dev";
+const EXPECTED_HOST = "learn-mcp-step-16.yolkova.workers.dev";
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -28,7 +28,7 @@ async function rpcResult(response, label) {
 }
 const parsedUrl = new URL(MCP_URL);
 assert(parsedUrl.protocol === "https:" && parsedUrl.hostname === EXPECTED_HOST && parsedUrl.pathname === "/mcp" && !parsedUrl.search && !parsedUrl.hash,
-  "MCP_URL must be the Step 15 workers.dev /mcp endpoint with no query or fragment. Received: " + MCP_URL);
+  "MCP_URL must be the Step 16 workers.dev /mcp endpoint with no query or fragment. Received: " + MCP_URL);
 const origin = parsedUrl.origin;
 
 // Public OAuth discovery and sign-in page.
@@ -76,7 +76,7 @@ if (process.env.MCP_ACCESS_TOKEN) {
   assert(initializeResult.jsonrpc==="2.0" && initializeResult.id===1 && initializeResult.result?.serverInfo,"Authenticated initialize returned an unexpected JSON-RPC response.");
   const toolsResult = await rpcResult(await fetch(MCP_URL,{method:"POST",headers,body:JSON.stringify({jsonrpc:"2.0",id:2,method:"tools/list",params:{}}),redirect:"manual"}),"Authenticated tools/list");
   const toolNames=(toolsResult.result?.tools??[]).map(tool=>tool.name);
-  for (const required of ["subscribe_to_events","list_recent_events","start_sales_report","get_report_status"]) assert(toolNames.includes(required),"Missing Step 15 tool: "+required);
+  for (const required of ["subscribe_to_events","list_recent_events","start_sales_report","get_report_status"]) assert(toolNames.includes(required),"Missing Step 16 tool: "+required);
   const eventList = await rpcResult(await fetch(MCP_URL,{method:"POST",headers,body:JSON.stringify({jsonrpc:"2.0",id:3,method:"events/list",params:{}}),redirect:"manual"}),"Events list");
   const eventNames=(eventList.result?.events??[]).map(event=>event.name);
   assert(eventNames.includes("order.created") && eventNames.includes("sales.threshold_reached"),"Events list omitted a supported event type.");
