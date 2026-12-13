@@ -832,6 +832,7 @@ async function handleRevokedTaskRequest(request: Request, claims: Record<string,
 // fetching /api/auth/jwks over the Worker hostname (Cloudflare self-fetch can 404).
 // requireMcpAuth reads the signing keys directly from this auth instance.
 // This avoids a same-Worker HTTP subrequest to the public JWKS route.
+// The helper keeps Better Auth's signing-key adapter inside the Worker process.
 const protectedMcp = requireMcpAuth(
   auth,
   async (request, claims) => {
