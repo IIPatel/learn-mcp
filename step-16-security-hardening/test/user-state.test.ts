@@ -66,6 +66,22 @@ describe("UserState Durable Object", () => {
       month:"2026-12",threshold:"1000.00",total:"1250.00",eventId:"evt-threshold",
     });
   });
+  it("consumes each confirmation nonce only once and refuses expired confirmations", async () => {
+    const object = exports.UserState.getByName("test:confirmation:" + crypto.randomUUID());
+    const nonce = crypto.randomUUID();
+    expect(await object.consumeConfirmationNonce(nonce, Date.now() + 60_000)).toBe(true);
+    expect(await object.consumeConfirmationNonce(nonce, Date.now() + 60_000)).toBe(false);
+    expect(await object.consumeConfirmationNonce(crypto.randomUUID(), Date.now() - 1)).toBe(false);
+  });
+  it("records an audit trail without storing tool arguments or secrets", async () => {
+    const object = exports.UserState.getByName("test:audit:" + crypto.randomUUID());
+    object.recordAudit("company-a", "user-a", "create_order", "success");
+    object.recordAudit("company-a", "user-a", "remove_member", "error");
+    const events = object.listAudit(10);
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({ toolName: "remove_member", outcome: "error" });
+    expect(JSON.stringify(events)).not.toContain("password");
+  });
   it("clears a draft on explicit clear", async () => {
     const object = exports.UserState.getByName("test:clear:" + crypto.randomUUID());
     await object.addToDraft("customer-1","product-1",1);
