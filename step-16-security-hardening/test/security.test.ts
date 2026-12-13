@@ -10,7 +10,7 @@ describe("Step 16 security controls", () => {
     expect(requiredScopesForTool("list_orders")).toEqual(["mcp:tools", "stockroom:read"]);
     expect(requiredScopesForTool("create_order")).toEqual(["mcp:tools", "stockroom:write", "stockroom:destructive"]);
     expect(requiredScopesForTool("remove_member")).toEqual(["mcp:tools", "stockroom:write", "stockroom:admin", "stockroom:destructive"]);
-    expect(isDestructiveTool("approve_report")).toBe(true);
+    expect(isDestructiveTool("approve_report")).toBe(true);\n    expect(isDestructiveTool("bulk_import_orders")).toBe(true);\n    expect(isDestructiveTool("invite_member")).toBe(true);
   });
   it("returns a 403 scope challenge before a read-only token can call a write tool", () => {
     const challenge = scopeChallengeForTool("create_order");
@@ -58,6 +58,6 @@ describe("Step 16 security controls", () => {
   });
   it("shows the target of destructive actions in the confirmation summary", () => {
     expect(confirmationSummary("remove_member", { email: "private@example.com" })).toContain("private@example.com");
-    expect(confirmationSummary("approve_report", { runId: "report-123" })).toContain("report-123");
+    expect(confirmationSummary("approve_report", { runId: "report-123" })).toContain("report-123");\n    expect(confirmationSummary("invite_member", { email: "new@example.com", role: "admin" })).toContain("new@example.com");\n    expect(confirmationSummary("bulk_import_orders", { csv: "customer_id,product_id,quantity,order_date\\nc1,p1,2,2026-12-01" })).toContain("1 new orders");
   });
 });
