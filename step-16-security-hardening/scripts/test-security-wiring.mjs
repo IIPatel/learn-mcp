@@ -48,3 +48,7 @@ assert.ok(indexSource.includes("state.argsHash"), "confirmation must bind exact 
 assert.ok(userStateSource.includes("consumeConfirmationNonce"), "confirmation nonce must be consumed once");
 assert.ok(userStateSource.includes("security_audit"), "security audit storage must exist");
 assert.ok(securitySource.includes("createRequestStateCodec"), "use the MCP SDK HMAC request-state codec");
+
+assert.ok(indexSource.includes('cacheScope: "private"'), "server discovery must never be shared-cacheable");
+assert.ok(indexSource.includes('"cache-control": "no-store"'), "sensitive operational endpoints must be non-cacheable");
+assert.ok(indexSource.includes("ALLOWED_ORIGINS"), "browser Origin allowlist must be enforced");
