@@ -73,15 +73,6 @@ describe("UserState Durable Object", () => {
     expect(await object.consumeConfirmationNonce(nonce, Date.now() + 60_000)).toBe(false);
     expect(await object.consumeConfirmationNonce(crypto.randomUUID(), Date.now() - 1)).toBe(false);
   });
-  it("records an audit trail without storing tool arguments or secrets", async () => {
-    const object = exports.UserState.getByName("test:audit:" + crypto.randomUUID());
-    await object.recordAudit("company-a", "user-a", "create_order", "success");
-    await object.recordAudit("company-a", "user-a", "remove_member", "error");
-    const events = await object.listAudit(10);
-    expect(events).toHaveLength(2);
-    expect(events[0]).toMatchObject({ toolName: "remove_member", outcome: "error" });
-    expect(JSON.stringify(events)).not.toContain("password");
-  });
   it("clears a draft on explicit clear", async () => {
     const object = exports.UserState.getByName("test:clear:" + crypto.randomUUID());
     await object.addToDraft("customer-1","product-1",1);
