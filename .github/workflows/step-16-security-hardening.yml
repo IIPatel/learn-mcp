@@ -20,6 +20,7 @@ permissions:
 
 concurrency:
   # Serialize validation and deployment so a release cannot race itself.
+  # Step 16 validation runs on the isolated hardening branch; deployment remains gated.
   group: learn-mcp-step-16-release
   cancel-in-progress: false
 
