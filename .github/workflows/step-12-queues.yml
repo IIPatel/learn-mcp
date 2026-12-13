@@ -25,10 +25,11 @@ jobs:
       - run: npm install --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run check:migration
-      - name: Provide local-only Better Auth test secret
+      - name: Provide local-only test secrets
         run: |
           printf 'BETTER_AUTH_SECRET=%s\n' 'ci-only-not-a-production-secret-0123456789abcdef' > .dev.vars
           printf 'BETTER_AUTH_URL=%s\n' 'http://localhost:8787' >> .dev.vars
+          printf 'MIGRATION_SECRET=%s\n' 'ci-only-migration-secret-0123456789abcdef' >> .dev.vars
       - run: npm test
-      - name: Bundle Worker without deploying
-        run: npx wrangler deploy --dry-run --outdir dist
+      - name: Build Worker without deploying
+        run: npm run build
