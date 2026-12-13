@@ -139,12 +139,14 @@ jobs:
           echo "migration_secret=$MIGRATION_SECRET" >> "$GITHUB_OUTPUT"
 
           if [ "$worker_exists" = "true" ]; then
-            npx cf deploy --prebuilt --force --message "Step 16 verified security-hardening release"
+            # Update the script-level secret before creating the new Worker version;
+            # the deployment then captures the same value exported to later steps.
             secret_response="$(curl --fail-with-body -sS -X PUT "$api/learn-mcp-step-16/secrets" \
               -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               -H "Content-Type: application/json" \
               --data "$(jq -n --arg text "$MIGRATION_SECRET" '{name:"MIGRATION_SECRET",text:$text,type:"secret_text"}')")"
             echo "$secret_response" | jq -e '.success == true' >/dev/null
+            npx cf deploy --prebuilt --force --message "Step 16 verified security-hardening release"
           else
             # First deployment: create independent, cryptographically random issuer
             # and confirmation keys together with the migration credential.
