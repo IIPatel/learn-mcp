@@ -27,7 +27,7 @@ export const auth = betterAuth({
   baseURL,
   secret: authSecret,
   database: runtimeEnv.AUTH_DB,
-  trustedOrigins: [baseURL],
+  trustedOrigins: [baseURL, "https://claude.ai", "https://chatgpt.com", "https://www.chatgpt.com", "https://chat.openai.com"],
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
