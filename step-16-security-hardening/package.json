@@ -11,7 +11,7 @@
     "test:remote": "node scripts/live-smoke.mjs",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed-company": "tsx scripts/seed-company.ts",
-    "test:security": "node scripts/query-security-check.mjs",
+    "test:security": "node scripts/query-security-check.mjs && vitest run test/security.test.ts",
     "embed": "tsx scripts/embed.ts",
     "eval:retrieval": "tsx scripts/eval-retrieval.ts",
     "eval:products": "tsx scripts/eval-product-codes.ts",
@@ -23,6 +23,7 @@
     "build": "cf build",
     "db:migrate:d1": "cf d1 migrations apply 2f382fec-c37f-4253-af5b-e8a688331fba --dir migrations",
     "check:migration:events": "node scripts/check-event-migration.mjs",
+    "check:security": "node scripts/check-security-hygiene.mjs",
     "check:security": "node scripts/check-security-hygiene.mjs"
   },
   "dependencies": {
