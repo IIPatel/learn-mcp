@@ -45,7 +45,8 @@ assert.ok(indexSource.includes("requestState: { verify: confirmationCodec.verify
 assert.ok(indexSource.includes("scopeChallenge: scopeChallengeForTool(name)"), "all tools must receive per-tool scope challenges");
 assert.ok(indexSource.includes("confirmationCodec.mint"), "destructive actions must mint sealed confirmations");
 assert.ok(indexSource.includes("confirmationCodec.verify"), "fallback confirmations must be verified");
-assert.ok(indexSource.includes("state.argsHash"), "confirmation must bind exact arguments");
+assert.ok(indexSource.includes("confirmationMatches(state"), "confirmation must validate the signed state against exact arguments");
+assert.ok(securitySource.includes("state.argsHash"), "the signed confirmation payload must include the canonical argument digest");
 assert.ok(userStateSource.includes("consumeConfirmationNonce"), "confirmation nonce must be consumed once");
 assert.ok(auditSource.includes("security_audit"), "company security audit storage must exist");
 assert.ok(indexSource.includes("exports.TenantAudit"), "all users in a company must share the same audit namespace");
