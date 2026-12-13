@@ -106,6 +106,13 @@ jobs:
           path: step-16-security-hardening/.cloudflare/output/v1/
           if-no-files-found: error
           retention-days: 3
+      - name: Refuse deployment with placeholder Hyperdrive IDs
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 16 release') }}
+        run: |
+          if grep -Eq 'id: "(00000000000000000000000000000000|11111111111111111111111111111111)"' cloudflare.config.ts; then
+            echo "::error::Create both Step 16 Hyperdrive configurations and replace the placeholder IDs before deployment."
+            exit 1
+          fi
       - name: Deploy verified Step 16 Worker
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 16 release') }}
         env:
@@ -131,6 +138,9 @@ jobs:
           test -n "$BETTER_AUTH_SECRET" || { echo "::error::Missing STEP16_BETTER_AUTH_SECRET"; exit 1; }
           test -n "$MIGRATION_SECRET" || { echo "::error::Missing STEP16_MIGRATION_SECRET"; exit 1; }
           test -n "$CONFIRMATION_HMAC_KEY" || { echo "::error::Missing STEP16_CONFIRMATION_HMAC_KEY"; exit 1; }
+          test "${#BETTER_AUTH_SECRET}" -ge 32 || { echo "::error::STEP16_BETTER_AUTH_SECRET must be at least 32 characters"; exit 1; }
+          test "${#MIGRATION_SECRET}" -ge 32 || { echo "::error::STEP16_MIGRATION_SECRET must be at least 32 characters"; exit 1; }
+          test "${#CONFIRMATION_HMAC_KEY}" -ge 32 || { echo "::error::STEP16_CONFIRMATION_HMAC_KEY must be at least 32 characters"; exit 1; }
           echo "::add-mask::$BETTER_AUTH_SECRET"
           echo "::add-mask::$MIGRATION_SECRET"
           echo "::add-mask::$CONFIRMATION_HMAC_KEY"
