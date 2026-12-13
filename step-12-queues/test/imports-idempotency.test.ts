@@ -3,7 +3,8 @@ import type { Identity } from "../src/types";
 
 const fakeState = vi.hoisted(() => {
   const reservations = new Map<string, { importId: string; totalRows: number; requestHash: string }>();
-  type FakeTx = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Array<Record<string, unknown>>>;\n  const tx: FakeTx = async (strings: TemplateStringsArray, ...values: unknown[]) => {
+  type FakeTx = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Array<Record<string, unknown>>>;
+  const tx: FakeTx = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const sql = strings.join(" ");
     if (sql.includes("set_config")) return [];
     if (sql.includes("INSERT INTO imports")) {
