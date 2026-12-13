@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { confirmationMatches, confirmationSummary, createConfirmationCodec, hashArguments, isDestructiveTool, markUntrustedToolResult, requiredScopesForTool, scopeChallengeForTool, untrustedDataText, validateBoundedText, type ConfirmationState } from "../src/security";
 const organizationClaim = "https://step16.example/claims/organization_id";
 const secret = "test-only-confirmation-secret-with-more-than-32-bytes";
-function context(userId: string, orgId: string) {
-  return { http: { authInfo: { extra: { sub: userId, [organizationClaim]: orgId } } }, mcpReq: { method: "tools/call" } } as never;
+function context(userId: string, orgId: string, method = "tools/call") {
+  return { http: { authInfo: { extra: { sub: userId, [organizationClaim]: orgId } } }, mcpReq: { method } } as never;
 }
 describe("Step 16 security controls", () => {
   it("requires the baseline MCP scope plus exact per-tool scopes", () => {
@@ -31,6 +31,9 @@ describe("Step 16 security controls", () => {
     await expect(codec.verify(token, context("user-b", "org-a"))).rejects.toThrow();
     await expect(codec.verify(token, context("user-a", "org-b"))).rejects.toThrow();
     await expect(codec.verify(token + "tampered", context("user-a", "org-a"))).rejects.toThrow();
+    const taskToken = await codec.mint({ ...payload, toolName: "tasks/cancel" }, context("user-a", "org-a", "tasks/cancel"));
+    await expect(codec.verify(taskToken, context("user-a", "org-a", "tasks/cancel"))).resolves.toMatchObject({ toolName: "tasks/cancel" });
+    await expect(codec.verify(taskToken, context("user-a", "org-a", "tasks/update"))).rejects.toThrow();
   });
   it("rejects changed arguments, tools, users, companies and expired state", async () => {
     const state: ConfirmationState = { toolName: "remove_member", orgId: "org-a", userId: "user-a", argsHash: await hashArguments({ email: "member@example.com" }), nonce: "nonce-1", expiresAt: Date.now() + 300000, summary: "Remove member." };
