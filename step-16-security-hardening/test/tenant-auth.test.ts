@@ -22,9 +22,9 @@ function fakeD1(activeUserId: string, activeOrgId: string): D1Database {
   } as unknown as D1Database;
 }
 
-const claim = "https://learn-mcp-step-14.yolkova.workers.dev/claims/organization_id";
+const claim = "https://learn-mcp-step-16.yolkova.workers.dev/claims/organization_id";
 
-describe("Step 15 tenant authorization", () => {
+describe("Step 16 tenant authorization", () => {
   it("resolves an active user/company membership", async () => {
     const tenant = await resolveTenantContext(fakeD1("user-a", "org-a"), {
       sub: "user-a", [claim]: "org-a",
