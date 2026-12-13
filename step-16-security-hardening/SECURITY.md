@@ -9,7 +9,7 @@ Step 16 is a separate Cloudflare Worker and OAuth issuer. It owns its own authen
 1. Access and refresh tokens, signing keys, OAuth client registrations and sessions.
 2. Company membership, roles, customer/order data, settings, playbooks and reports.
 3. Tenant database credentials, D1/KV bindings, HMAC confirmation secret and migration secret.
-4. Draft orders, confirmation state and audit records in the UserState Durable Object.
+4. Draft orders and one-use confirmation nonces in per-user UserState Durable Objects; minimal company-wide audit records in a separate TenantAudit Durable Object.
 5. Queue messages, Workflow/task state and business events.
 
 ## Attackers and entry points
@@ -25,11 +25,12 @@ Entry points include /mcp, /api/auth/*, protected-resource metadata, public JWKS
 | 1 | Wrong issuer, audience, expiry or token type accepted | Verify issuer, exact Step 16 audience, expiry, access-token type and azp; require baseline mcp:tools | test/auth-remote.test.ts |
 | 2 | Cross-company reads/writes through guessed IDs or injected company names | Resolve company only from signed claim; re-read membership and role; transaction-local tenant context; forced RLS; fixed Hyperdrive bindings | test/tenancy/*, test/tenant-auth.test.ts, SQL RLS matrix |
 | 3 | Excessive tool permissions | Per-tool requireScopes challenge plus current database role checks; admin tools require both admin scope and admin role | test/security.test.ts and authorization tests |
-| 4 | Destructive action without approval or confirmation replay | Form elicitation; SDK HMAC request-state codec with five-minute TTL; identity binding; signed tool/argument digest; one-use Durable Object nonce; two-call token fallback | test/security.test.ts and test/user-state.test.ts |
+| 4 | Destructive action without approval or confirmation replay | Form elicitation; SDK HMAC request-state codec with five-minute TTL; identity binding; signed tool/argument digest; one-use Durable Object nonce; two-call token fallback | test/security.test.ts, test/user-state.test.ts and test/audit.test.ts |
 | 5 | Prompt injection in outsider-authored text | Mark customer/playbook/event text as untrusted business data; render UI values as React text nodes; enforce authorization and confirmation server-side | test/security.test.ts and widget safety checks |
 | 6 | Malformed or oversized inputs | Zod bounds, CSV byte/row limits and server-side validation before side effects | test/imports.test.ts and tool schema tests |
-| 7 | Secrets leak through results or logs | Audit only actor, tool, time and outcome; never store arguments, tokens, cookies or confirmation tokens; source hygiene scan | test/user-state.test.ts and scripts/check-security-hygiene.mjs |
+| 7 | Secrets leak through results or logs | Audit only company, actor, tool, time and outcome; never store arguments, tokens, cookies or confirmation tokens; source hygiene scan | test/audit.test.ts and scripts/check-security-hygiene.mjs |
 | 8 | Stale authority in queued/background work | Re-resolve current membership and role immediately before consequential work; never forward a user's token downstream | test/workflow-authorization.test.ts and queue/event tests |
+| 9 | Browser-based cross-origin abuse | Exact Origin allowlist for Step 16, Claude and ChatGPT; no-Origin native clients remain supported | test/index.test.ts origin regression cases |
 
 ## Confirmation binding
 
