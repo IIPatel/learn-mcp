@@ -1,0 +1,9 @@
+name = "learn-mcp-jwks"
+main = "index.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[[d1_databases]]
+binding = "AUTH_DB"
+database_name = "learn-mcp-step-14-auth"
+database_id = "2f382fec-c37f-4253-af5b-e8a688331fba"
