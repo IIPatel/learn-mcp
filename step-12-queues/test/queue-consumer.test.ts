@@ -34,6 +34,43 @@ describe("Step 12 queue consumer contract", () => {
     expect(msg.retry).not.toHaveBeenCalled();
   });
 
+  it("refuses later batches when membership is revoked after an earlier batch was accepted", async () => {
+    let membershipActive = true;
+    const failRows = vi.fn(async (_id: string, _rows: ImportRow[], _reason: string, _status?: "refused" | "failed") => {});
+    const process = vi.fn(async (_rows: ImportRow[], _id: string) => {});
+    const dependencies = {
+      resolveContext: async () => ({
+        tenant: membershipActive ? { role: "admin" } : null,
+        connectionString: "postgres://isolated-test",
+      }),
+      createRepository: () => ({
+        belongsToUser: async () => true,
+        failRows,
+        process,
+      }),
+    };
+    const firstBatch = message();
+    await consumeImportQueueBatch({ queue: "learn-mcp-step-12-order-imports", messages: [firstBatch] }, dependencies);
+    expect(process).toHaveBeenCalledOnce();
+    expect(firstBatch.ack).toHaveBeenCalledOnce();
+
+    membershipActive = false;
+    const remainingBatch = message({
+      ...payload,
+      rows: [{ ...payload.rows[0], rowNumber: 3 }],
+    });
+    await consumeImportQueueBatch({ queue: "learn-mcp-step-12-order-imports", messages: [remainingBatch] }, dependencies);
+
+    expect(process).toHaveBeenCalledOnce();
+    expect(failRows).toHaveBeenCalledWith(
+      payload.importId,
+      [{ ...payload.rows[0], rowNumber: 3 }],
+      expect.stringMatching(/no longer a member/),
+      "refused",
+    );
+    expect(remainingBatch.ack).toHaveBeenCalledOnce();
+  });
+
   it("routes retry-exhausted messages to row-level failure records through the DLQ consumer", async () => {
     const h = harness("admin");
     const msg = message();
