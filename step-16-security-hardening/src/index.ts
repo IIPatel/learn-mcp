@@ -1,7 +1,7 @@
 import { McpServer, createMcpHandler, acceptedContent, inputRequired } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
-import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
+import { requireMcpAuth } from "@better-auth/mcp";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
@@ -26,7 +26,6 @@ export { TenantAudit } from "./audit";
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
 const AUTH_ORIGIN = "https://learn-mcp-step-16.yolkova.workers.dev";
 const AUTH_ISSUER = `${AUTH_ORIGIN}/api/auth`;
-const AUTH_JWKS_URL = `${AUTH_ISSUER}/jwks`;
 const resource = "https://learn-mcp-step-16.yolkova.workers.dev/mcp";
 // Step 16 signs its own organization claim using its issuer origin.
 const organizationClaim = `${AUTH_ORIGIN}/claims/organization_id`;
@@ -829,15 +828,26 @@ async function handleRevokedTaskRequest(request: Request, claims: Record<string,
   } finally { await tasks.close(); }
 }
 
-const protectedMcp = createMcpProtectedRequestHandler(
-  {
-    issuer: AUTH_ISSUER,
-    audience: resource,
-    jwksUrl: AUTH_JWKS_URL,
-    requiredScopes: ["mcp:tools"],
-    jwtVerifyOptions: { typ: "at+jwt", requiredClaims: ["azp"] },
-  },
+// This Worker also hosts Better Auth. Use its in-process JWT key store rather than
+// fetching /api/auth/jwks over the Worker hostname (Cloudflare self-fetch can 404).
+// requireMcpAuth reads the signing keys directly from this auth instance.
+const protectedMcp = requireMcpAuth(
+  auth,
   async (request, claims) => {
+    // requireMcpAuth verifies the signature, issuer, audience, expiry, azp and scope.
+    // Retain the access-token media-type check after signature verification.
+    const bearer = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") ?? "";
+    const encodedHeader = bearer.split(".")[0] ?? "";
+    try {
+      const normalizedHeader = encodedHeader.replace(/-/g, "+").replace(/_/g, "/");
+      const paddedHeader = normalizedHeader + "=".repeat((4 - normalizedHeader.length % 4) % 4);
+      const protectedHeader = JSON.parse(atob(paddedHeader)) as { typ?: unknown };
+      if (protectedHeader.typ !== "at+jwt") throw new Error("Unexpected token type.");
+    } catch {
+      return new Response(JSON.stringify({ error: "invalid_token", message: "The access token type is invalid." }), {
+        status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" },
+      });
+    }
     const tenant = await resolveTenantContext(env.AUTH_DB, claims as Record<string, unknown>, organizationClaim);
     if (!tenant) {
       const revokedResponse = await handleRevokedTaskRequest(request, claims as Record<string, unknown>);
@@ -869,6 +879,7 @@ const protectedMcp = createMcpProtectedRequestHandler(
     const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString, confirmationCodec), { legacy: "stateless" });
     return handler.fetch(request, { authInfo });
   },
+  { issuer: AUTH_ISSUER, resource, requiredScopes: ["mcp:tools"] },
 );
 
 export default {
