@@ -26,7 +26,7 @@ export { TenantAudit } from "./audit";
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
 const AUTH_ORIGIN = "https://learn-mcp-step-16.yolkova.workers.dev";
 const AUTH_ISSUER = `${AUTH_ORIGIN}/api/auth`;
-const AUTH_JWKS_URL = `${AUTH_ORIGIN}/.well-known/jwks.json`;
+const AUTH_JWKS_URL = `${AUTH_ISSUER}/jwks`;
 const resource = "https://learn-mcp-step-16.yolkova.workers.dev/mcp";
 // Step 16 signs its own organization claim using its issuer origin.
 const organizationClaim = `${AUTH_ORIGIN}/claims/organization_id`;
