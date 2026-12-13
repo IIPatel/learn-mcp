@@ -19,6 +19,7 @@ permissions:
   contents: read
 
 concurrency:
+  # Serialize validation and deployment so a release cannot race itself.
   group: learn-mcp-step-16-release
   cancel-in-progress: false
 
