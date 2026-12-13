@@ -5,9 +5,10 @@ describe("Step 16 company-scoped security audit", () => {
     const suffix = crypto.randomUUID();
     const companyA = exports.TenantAudit.getByName("test:company-a:" + suffix);
     const companyB = exports.TenantAudit.getByName("test:company-b:" + suffix);
-    await companyA.record("company-a", "user-a", "create_order", "success");
-    await companyA.record("company-a", "user-b", "remove_member", "error");
-    await companyB.record("company-b", "user-c", "create_order", "success");
+    const now = Date.now();
+    await companyA.record("company-a", "user-a", "create_order", "success", now);
+    await companyA.record("company-a", "user-b", "remove_member", "error", now + 1);
+    await companyB.record("company-b", "user-c", "create_order", "success", now + 2);
     const events = await companyA.list("company-a", 10);
     expect(events).toHaveLength(2);
     expect(events[0]).toMatchObject({ orgId: "company-a", userId: "user-b", toolName: "remove_member", outcome: "error" });
