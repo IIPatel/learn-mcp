@@ -13,7 +13,8 @@ import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from
 import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
-import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
+import { createImportRepository, parseOrderCsv } from "./imports";
+import { consumeImportQueueBatch } from "./queue-consumer";
 export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
@@ -485,17 +486,8 @@ async function ensureAuthSchema(): Promise<void> {
 
 export default {
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
-    const deadLetter = batch.queue === "learn-mcp-step-12-order-imports-dlq";
-    for (const message of batch.messages) {
-      try {
-        const payload = message.body as ImportMessage;
-        if (!payload || typeof payload.importId !== "string" || !payload.tenant ||
-            typeof payload.tenant.orgId !== "string" || typeof payload.tenant.userId !== "string" ||
-            typeof payload.tenant.requestId !== "string" || !Array.isArray(payload.rows) || payload.rows.length < 1) {
-          throw new Error("Invalid order-import queue message.");
-        }
-        const orgId = payload.tenant.orgId;
-        const userId = payload.tenant.userId;
+    await consumeImportQueueBatch(batch, {
+      resolveContext: async (orgId, userId) => {
         const queueTenant = await resolveTenantContext(
           runtimeEnv.AUTH_DB,
           { sub: userId, [organizationClaim]: orgId },
@@ -513,30 +505,10 @@ export default {
         const connection = bindingName === "HYPERDRIVE_ENTERPRISE"
           ? runtimeBindings.HYPERDRIVE_ENTERPRISE : runtimeBindings.HYPERDRIVE_SHARED;
         if (!connection?.connectionString) throw new Error("Tenant database binding is unavailable.");
-        const identity: Identity = { userId, organizationId: orgId, role: queueTenant?.role ?? "revoked" };
-        const imports = createImportRepository(connection.connectionString, identity);
-        const belongsToUser = await imports.belongsToUser(payload.importId);
-        if (!belongsToUser) {
-          console.error(JSON.stringify({ event: "order_import_rejected", reason: "import_owner_mismatch" }));
-        } else if (deadLetter) {
-          await imports.failRows(payload.importId, payload.rows, "This batch exceeded the queue retry limit and was moved to the dead-letter queue.");
-        } else if (!queueTenant) {
-          await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user is no longer a member of this company.", "refused");
-        } else if (!["admin", "administrator", "owner"].includes(queueTenant.role)) {
-          await imports.failRows(payload.importId, payload.rows, "Import refused because the initiating user's current role no longer permits order imports.", "refused");
-        } else {
-          await imports.process(payload.rows, payload.importId);
-        }
-        message.ack();
-      } catch (error) {
-        console.error(JSON.stringify({
-          event: "order_import_batch_retry",
-          queue: deadLetter ? "dead-letter" : "primary",
-          errorName: error instanceof Error ? error.name : "UnknownError",
-        }));
-        message.retry({ delaySeconds: 10 });
-      }
-    }
+        return { tenant: queueTenant, connectionString: connection.connectionString };
+      },
+      createRepository: (connectionString, identity) => createImportRepository(connectionString, identity),
+    });
   },
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
