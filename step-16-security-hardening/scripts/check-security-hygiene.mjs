@@ -18,7 +18,7 @@ for (const file of files) {
   if (file.startsWith("ui/") && content.includes("dangerouslySetInnerHTML")) throw new Error("Raw HTML insertion in widget UI: " + file);
 }
 const index = await readFile("src/index.ts", "utf8");
-for (const required of ['issuer: AUTH_ISSUER', 'audience: resource', 'requiredScopes: ["mcp:tools"]', "scopeChallenge: scopeChallengeForTool(name)", "markUntrustedToolResult", "ALLOWED_ORIGINS"]) {
+for (const required of ['requireMcpAuth', 'issuer: AUTH_ISSUER', 'resource,', 'requiredScopes: ["mcp:tools"]', "scopeChallenge: scopeChallengeForTool(name)", "markUntrustedToolResult", "ALLOWED_ORIGINS"]) {
   if (!index.includes(required)) throw new Error("Missing security boundary: " + required);
 }
 const auth = await readFile("src/auth.ts", "utf8");
