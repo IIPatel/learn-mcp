@@ -54,13 +54,10 @@ type ReportWorkflow = {
   }>;
 };
 
-function createServer(identity: Identity, tenant: TenantContext, connectionString: string): McpServer {
+function createServer(identity: Identity, tenant: TenantContext, connectionString: string, confirmationCodec: ReturnType<typeof createConfirmationCodec>): McpServer {
   const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
   if (!workflow) throw new Error("The sales-report Workflow binding is not configured.");
   const userState = exports.UserState.getByName(tenantObjectName(tenant));
-  const confirmationSecret = (env as typeof env & { CONFIRMATION_HMAC_KEY?: string }).CONFIRMATION_HMAC_KEY;
-  if (!confirmationSecret) throw new Error("CONFIRMATION_HMAC_KEY must be configured.");
-  const confirmationCodec = createConfirmationCodec(confirmationSecret, organizationClaim);
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
   const server = new McpServer({ name: "learn-mcp-step-16", version: "1.0.0" }, { requestState: { verify: confirmationCodec.verify } });
@@ -534,8 +531,8 @@ type JsonRpcEnvelope = { jsonrpc?: string; id?: string | number | null; method?:
 function rpcResult(id: string | number | null | undefined, result: unknown): Response {
   return Response.json({ jsonrpc: "2.0", id: id ?? null, result }, { headers: { "cache-control": "no-store" } });
 }
-function rpcError(id: string | number | null | undefined, code: number, message: string): Response {
-  return Response.json({ jsonrpc: "2.0", id: id ?? null, error: { code, message } }, { headers: { "cache-control": "no-store" } });
+function rpcError(id: string | number | null | undefined, code: number, message: string, data?: unknown): Response {
+  return Response.json({ jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data === undefined ? {} : { data }) } }, { headers: { "cache-control": "no-store" } });
 }
 function taskIdFrom(params: Record<string, unknown>): string | null {
   return typeof params.taskId === "string" && params.taskId.length > 0 && params.taskId.length <= 100 ? params.taskId : null;
@@ -555,6 +552,7 @@ function reportDates(args: unknown): { fromDate: string; toDate: string; require
 }
 async function handleTaskProtocolRequest(
   request: Request, tenant: TenantContext, identity: Identity, connectionString: string,
+  authInfo: unknown, confirmationCodec: ReturnType<typeof createConfirmationCodec>,
 ): Promise<Response | null> {
   if (request.method !== "POST") return null;
   let rpc: JsonRpcEnvelope;
@@ -562,6 +560,8 @@ async function handleTaskProtocolRequest(
   if (!rpc || rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") return null;
   const id = rpc.id;
   const params = rpc.params ?? {};
+  const confirmationContext = (method: string) => ({ http: { authInfo }, mcpReq: { method } }) as never;
+  const userState = exports.UserState.getByName(tenantObjectName(tenant));
   if (rpc.method === "events/list") {
     return rpcResult(id, {
       resultType: "complete",
@@ -724,29 +724,70 @@ async function handleTaskProtocolRequest(
           }
         } catch { /* A just-created task may not yet be visible to the Workflow binding. */ }
       }
-      return rpcResult(id, taskGetResult(task));
+      const result = taskGetResult(task);
+      if (task.status === "input_required") {
+        const summary = confirmationSummary("tasks/update", { taskId });
+        const state: ConfirmationState = {
+          toolName: "tasks/update", orgId: tenant.orgId, userId: tenant.userId,
+          argsHash: await hashArguments({ taskId }), nonce: crypto.randomUUID(),
+          expiresAt: Date.now() + 5 * 60_000, summary,
+        };
+        result.confirmationSummary = summary;
+        result.confirmationToken = await confirmationCodec.mint(state, confirmationContext("tasks/update"));
+      }
+      return rpcResult(id, result);
     }
     if (rpc.method === "tasks/cancel") {
-      const limit = await exports.UserState.getByName(tenantObjectName(tenant)).consumeWriteCall();
-      if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
-      if (task.status === "working" || task.status === "input_required") {
-        try { await terminateTaskWorkflow(workflow, taskId); } catch { /* terminal Workflow */ }
-        await tasks.setStatus(taskId, "cancelled", "The user requested cancellation; the Workflow was terminated.");
+      if (task.status !== "working" && task.status !== "input_required") return rpcResult(id, { resultType: "complete" });
+      const token = typeof params.confirmationToken === "string" ? params.confirmationToken : "";
+      if (!token) {
+        const summary = confirmationSummary("tasks/cancel", { taskId });
+        const state: ConfirmationState = {
+          toolName: "tasks/cancel", orgId: tenant.orgId, userId: tenant.userId,
+          argsHash: await hashArguments({ taskId }), nonce: crypto.randomUUID(),
+          expiresAt: Date.now() + 5 * 60_000, summary,
+        };
+        const confirmationToken = await confirmationCodec.mint(state, confirmationContext("tasks/cancel"));
+        return rpcError(id, -32002, "Confirmation required to cancel this background task.", { confirmationRequired: true, summary, confirmationToken, expiresInSeconds: 300 });
       }
+      let state: ConfirmationState;
+      try { state = await confirmationCodec.verify(token, confirmationContext("tasks/cancel")); }
+      catch { return rpcError(id, -32602, "The task-cancellation confirmation is invalid or expired."); }
+      if (!(await confirmationMatches(state, { toolName: "tasks/cancel", orgId: tenant.orgId, userId: tenant.userId, args: { taskId } }))) {
+        return rpcError(id, -32602, "The task-cancellation confirmation does not match this task, user or company.");
+      }
+      if (!userState.consumeConfirmationNonce(state.nonce, state.expiresAt)) return rpcError(id, -32602, "This task-cancellation confirmation has already been used.");
+      const limit = await userState.consumeWriteCall();
+      if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
+      try { await terminateTaskWorkflow(workflow, taskId); } catch { /* terminal Workflow */ }
+      await tasks.setStatus(taskId, "cancelled", "The user confirmed cancellation; the Workflow was terminated.");
+      userState.recordAudit(tenant.orgId, tenant.userId, "tasks_cancel", "success");
       return rpcResult(id, { resultType: "complete" });
     }
-    const limit = await exports.UserState.getByName(tenantObjectName(tenant)).consumeWriteCall();
+    const limit = await userState.consumeWriteCall();
     if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
     if (task.status !== "input_required") return rpcError(id, -32602, "This task has no outstanding input request.");
     const confirmed = readConfirmation(params.inputResponses);
-    if (confirmed === null) return rpcError(id, -32602, "Respond to the confirm_report elicitation with an explicit boolean.");
-    if (!confirmed) {
+    const fallbackConfirmed = params.confirmed === true || params.confirmationText === "CONFIRM";
+    if (confirmed === false) {
       try { await (await workflow.get(taskId)).terminate(); } catch { /* already terminal */ }
       await tasks.setStatus(taskId, "cancelled", "The user declined the larger report.");
+      userState.recordAudit(tenant.orgId, tenant.userId, "tasks_update", "confirmation_declined");
       return rpcResult(id, { resultType: "complete" });
     }
+    if (confirmed !== true && !fallbackConfirmed) return rpcError(id, -32602, "Respond to the confirm_report elicitation with an explicit boolean or provide confirmed=true after the user approves.");
+    const token = typeof params.confirmationToken === "string" ? params.confirmationToken : "";
+    if (!token) return rpcError(id, -32002, "A sealed confirmation token is required; request tasks/get again for a fresh token.");
+    let state: ConfirmationState;
+    try { state = await confirmationCodec.verify(token, confirmationContext("tasks/update")); }
+    catch { return rpcError(id, -32602, "The report confirmation is invalid or expired."); }
+    if (!(await confirmationMatches(state, { toolName: "tasks/update", orgId: tenant.orgId, userId: tenant.userId, args: { taskId } }))) {
+      return rpcError(id, -32602, "The report confirmation does not match this task, user or company.");
+    }
+    if (!userState.consumeConfirmationNonce(state.nonce, state.expiresAt)) return rpcError(id, -32602, "This report confirmation has already been used.");
     await (await workflow.get(taskId)).sendEvent({ type: "task_confirmation", payload: { confirmed: true, userId: tenant.userId, orgId: tenant.orgId } });
     await tasks.setStatus(taskId, "working", "Confirmation received. Generating the sales report.");
+    userState.recordAudit(tenant.orgId, tenant.userId, "tasks_update", "success");
     return rpcResult(id, { resultType: "complete" });
   } finally { await tasks.close(); }
 }
@@ -813,9 +854,12 @@ const protectedMcp = createMcpProtectedRequestHandler(
     const connection = tenant.hyperdriveBinding === "HYPERDRIVE_ENTERPRISE" ? bindings.HYPERDRIVE_ENTERPRISE : bindings.HYPERDRIVE_SHARED;
     if (!connection?.connectionString) return new Response(JSON.stringify({error:"tenant_database_unavailable",message:"The selected tenant database binding is not configured."}), {status:503,headers:{"content-type":"application/json"}});
     const identity: Identity = { userId: tenant.userId, organizationId: tenant.orgId, role: tenant.role };
-    const taskResponse = await handleTaskProtocolRequest(request, tenant, identity, connection.connectionString);
+    const confirmationSecret = (env as typeof env & { CONFIRMATION_HMAC_KEY?: string }).CONFIRMATION_HMAC_KEY;
+    if (!confirmationSecret) return new Response("Server security configuration is incomplete.", { status: 503 });
+    const confirmationCodec = createConfirmationCodec(confirmationSecret, organizationClaim);
+    const taskResponse = await handleTaskProtocolRequest(request, tenant, identity, connection.connectionString, authInfo, confirmationCodec);
     if (taskResponse) return taskResponse;
-    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString), { legacy: "stateless" });
+    const handler = createMcpHandler(() => createServer(identity, tenant, connection.connectionString, confirmationCodec), { legacy: "stateless" });
     return handler.fetch(request, { authInfo });
   },
 );
