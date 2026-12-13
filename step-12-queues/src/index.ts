@@ -13,7 +13,7 @@ import { BUSINESS_QUESTIONS, createSalesRepository, type BusinessQuestion } from
 import type { Identity } from "./types";
 import { registerSemanticTools, type AiBinding } from "./semantic";
 import { attachStep10Skills } from "./skills";
-import { createImportRepository, parseOrderCsv } from "./imports";
+import { createImportRepository, parseOrderCsv, type ImportMessage } from "./imports";
 import { consumeImportQueueBatch } from "./queue-consumer";
 export { UserState } from "./user-state";
 
