@@ -46,14 +46,14 @@ describe("Step 16 tenant authorization", () => {
     expect(tenant).toBeNull();
   });
   it("ignores company identifiers supplied alongside the signed organization claim", async () => {
-    const tenant = await resolveTenantContext({
+    const tenant = await resolveTenantContext(fakeD1("user-a", "company-a"), {
       sub: "user-a",
-      [organizationClaim]: "company-a",
+      [claim]: "company-a",
       organizationId: "company-b",
       companyId: "company-c",
       orgId: "company-d",
-    }, database);
-    expect(tenant.orgId).toBe("company-a");
+    }, claim);
+    expect(tenant).toMatchObject({ orgId: "company-a", userId: "user-a" });
   });
 
 });
