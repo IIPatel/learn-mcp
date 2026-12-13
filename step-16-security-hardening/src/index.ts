@@ -100,7 +100,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
         const result=await handler(...handlerArgs);
         if(result&&typeof result==="object"&&"isError" in result&&(result as {isError?:boolean}).isError)outcome="error";
         return markUntrustedToolResult(result);
-      }catch(error){outcome="error";throw error;}finally{userState.recordAudit(tenant.orgId,tenant.userId,name,outcome);}
+      }catch(error){outcome="error";throw error;}finally{await userState.recordAudit(tenant.orgId,tenant.userId,name,outcome);}
     };
     return originalRegisterTool(name,options,wrapped);
   };
@@ -521,7 +521,7 @@ Composite tenant keys prevent cross-company references." }] };
     return {structuredContent:{confirmationRequired:true,toolName,summary,confirmationToken:token,expiresInSeconds:300},content:[{type:"text" as const,text:summary+" Approval token prepared for five minutes. After the user explicitly approves, pass confirmationToken to "+toolName+"."}]};
   });
   server.registerTool("list_security_audit",{title:"List recent security audit events",description:"List up to 100 recent tool-call audit entries for this signed-in user and company. Arguments and secrets are never stored.",inputSchema:{limit:z.number().int().min(1).max(100).optional()},annotations:{readOnlyHint:true}},async({limit})=>{
-    const events=userState.listAudit(limit??50);
+    const events=await userState.listAudit(limit??50);
     return {structuredContent:{events},content:[{type:"text" as const,text:JSON.stringify(events)}]};
   });
   return server;
@@ -761,7 +761,7 @@ async function handleTaskProtocolRequest(
       if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
       try { await terminateTaskWorkflow(workflow, taskId); } catch { /* terminal Workflow */ }
       await tasks.setStatus(taskId, "cancelled", "The user confirmed cancellation; the Workflow was terminated.");
-      userState.recordAudit(tenant.orgId, tenant.userId, "tasks_cancel", "success");
+      await userState.recordAudit(tenant.orgId, tenant.userId, "tasks_cancel", "success");
       return rpcResult(id, { resultType: "complete" });
     }
     const limit = await userState.consumeWriteCall();
@@ -772,7 +772,7 @@ async function handleTaskProtocolRequest(
     if (confirmed === false) {
       try { await (await workflow.get(taskId)).terminate(); } catch { /* already terminal */ }
       await tasks.setStatus(taskId, "cancelled", "The user declined the larger report.");
-      userState.recordAudit(tenant.orgId, tenant.userId, "tasks_update", "confirmation_declined");
+      await userState.recordAudit(tenant.orgId, tenant.userId, "tasks_update", "confirmation_declined");
       return rpcResult(id, { resultType: "complete" });
     }
     if (confirmed !== true && !fallbackConfirmed) return rpcError(id, -32602, "Respond to the confirm_report elicitation with an explicit boolean or provide confirmed=true after the user approves.");
@@ -787,7 +787,7 @@ async function handleTaskProtocolRequest(
     if (!userState.consumeConfirmationNonce(state.nonce, state.expiresAt)) return rpcError(id, -32602, "This report confirmation has already been used.");
     await (await workflow.get(taskId)).sendEvent({ type: "task_confirmation", payload: { confirmed: true, userId: tenant.userId, orgId: tenant.orgId } });
     await tasks.setStatus(taskId, "working", "Confirmation received. Generating the sales report.");
-    userState.recordAudit(tenant.orgId, tenant.userId, "tasks_update", "success");
+    await userState.recordAudit(tenant.orgId, tenant.userId, "tasks_update", "success");
     return rpcResult(id, { resultType: "complete" });
   } finally { await tasks.close(); }
 }
