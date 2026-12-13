@@ -1,9 +1,13 @@
-import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { McpServer, createMcpHandler, acceptedContent, inputRequired } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
 import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { env, exports } from "cloudflare:workers";
 import { z } from "zod";
+import { auth } from "./auth";
+import { applyAuthMigrations } from "./migrate";
+import { readPublicJwks } from "./jwks";
+import { confirmationSummary, createConfirmationCodec, hashArguments, isDestructiveTool, scopeChallengeForTool, type ConfirmationState, untrustedDataText } from "./security";
 import { resolveTenantContext, tenantKey, tenantObjectName, tenantEnvelope, requireTenantAdmin, type TenantContext } from "./tenant";
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, verifyDatabaseConnection, type BusinessQuestion } from "./sales";
@@ -18,10 +22,10 @@ export { GenerateSalesReportWorkflow } from "./workflow";
 export { UserState } from "./user-state";
 
 // Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
-const AUTH_ORIGIN = "https://learn-mcp-step-14.yolkova.workers.dev";
+const AUTH_ORIGIN = "https://learn-mcp-step-16.yolkova.workers.dev";
 const AUTH_ISSUER = `${AUTH_ORIGIN}/api/auth`;
-const AUTH_JWKS_URL = "https://learn-mcp-jwks.yolkova.workers.dev/.well-known/jwks.json";
-const resource = "https://learn-mcp-step-15.yolkova.workers.dev/mcp";
+const AUTH_JWKS_URL = `${AUTH_ORIGIN}/.well-known/jwks.json`;
+const resource = "https://learn-mcp-step-16.yolkova.workers.dev/mcp";
 // Step 14 signs the organization claim using its origin-level claim namespace.
 const organizationClaim = `${AUTH_ORIGIN}/claims/organization_id`;
 
@@ -51,9 +55,50 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   const workflow = (env as typeof env & { GenerateSalesReportWorkflow?: ReportWorkflow }).GenerateSalesReportWorkflow;
   if (!workflow) throw new Error("The sales-report Workflow binding is not configured.");
   const userState = exports.UserState.getByName(tenantObjectName(tenant));
+  const confirmationSecret = (env as typeof env & { CONFIRMATION_HMAC_KEY?: string }).CONFIRMATION_HMAC_KEY;
+  if (!confirmationSecret) throw new Error("CONFIRMATION_HMAC_KEY must be configured.");
+  const confirmationCodec = createConfirmationCodec(confirmationSecret, organizationClaim);
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-15", version: "1.0.0" });
+  const server = new McpServer({ name: "learn-mcp-step-16", version: "1.0.0" }, { requestState: { verify: confirmationCodec.verify } });
+  type Step16ToolContext = { mcpReq: { requestState<T>(): T | undefined; inputResponses?: unknown } };
+  type Step16Handler = (...args: unknown[]) => unknown;
+  const registration = server as unknown as { registerTool: (name:string,config:Record<string,unknown>,handler:Step16Handler)=>unknown };
+  const originalRegisterTool = registration.registerTool.bind(server);
+  registration.registerTool = (name,config,handler) => {
+    const options:Record<string,unknown> = { ...config, scopeChallenge: scopeChallengeForTool(name) };
+    if (isDestructiveTool(name)) {
+      const schema=options.inputSchema;
+      if(schema&&typeof schema==="object"&&!("parse" in schema)) options.inputSchema={...(schema as Record<string,unknown>),confirmationToken:z.string().max(4096).optional()};
+    }
+    const wrapped:Step16Handler = async (...handlerArgs:unknown[]) => {
+      const input=handlerArgs[0]&&typeof handlerArgs[0]==="object"?handlerArgs[0] as Record<string,unknown>:{};
+      const context=handlerArgs[1] as Step16ToolContext;
+      let outcome="success";
+      try {
+        if(isDestructiveTool(name)){
+          const {confirmationToken,...safeInput}=input;
+          let state=context.mcpReq.requestState<ConfirmationState>();
+          if(!state&&typeof confirmationToken==="string")state=await confirmationCodec.verify(confirmationToken,context as never);
+          if(!state){
+            outcome="confirmation_required";
+            const summary=confirmationSummary(name,safeInput);
+            const pending:ConfirmationState={toolName:name,orgId:tenant.orgId,userId:tenant.userId,argsHash:await hashArguments(safeInput),nonce:crypto.randomUUID(),expiresAt:Date.now()+5*60_000,summary};
+            return inputRequired({inputRequests:{confirm:inputRequired.elicit({message:summary+" Type CONFIRM to proceed. This approval expires in five minutes.",requestedSchema:{type:"object",properties:{confirmationText:{type:"string",const:"CONFIRM",title:"Type CONFIRM to approve"}},required:["confirmationText"]}})},requestState:await confirmationCodec.mint(pending,context as never)});
+          }
+          if(state.toolName!==name||state.orgId!==tenant.orgId||state.userId!==tenant.userId||state.expiresAt<=Date.now()||state.expiresAt>Date.now()+5*60_000||state.argsHash!==await hashArguments(safeInput))throw new Error("Confirmation is invalid, expired, changed or belongs to another user or company.");
+          if(typeof confirmationToken!=="string"){
+            const accepted=acceptedContent<{confirmationText:string}>(context.mcpReq.inputResponses,"confirm");
+            if(accepted?.confirmationText!=="CONFIRM"){outcome="confirmation_declined";return {isError:true,content:[{type:"text" as const,text:"Action cancelled; no changes were made."}]};}
+          }
+          if(!userState.consumeConfirmationNonce(state.nonce,state.expiresAt))throw new Error("This confirmation has already been used or has expired.");
+          return await handler(safeInput,context);
+        }
+        return await handler(...handlerArgs);
+      }catch(error){outcome="error";throw error;}finally{userState.recordAudit(tenant.orgId,tenant.userId,name,outcome);}
+    };
+    return originalRegisterTool(name,options,wrapped);
+  };
   registerWidgetResources(server);
   const question = z.enum(BUSINESS_QUESTIONS);
   server.registerTool("describe_schema", {
@@ -268,7 +313,7 @@ Composite tenant keys prevent cross-company references." }] };
     inputSchema: {}, annotations: { readOnlyHint: true },
   }, async () => {
     const playbook = await sales.getCompanyPlaybook();
-    return { structuredContent: playbook, content: [{ type: "text" as const, text: JSON.stringify(playbook) }] };
+    return { structuredContent: { ...playbook, trust: "untrusted_business_data" }, content: [{ type: "text" as const, text: untrustedDataText(playbook) }] };
   });
 
   server.registerTool("update_company_playbook", {
@@ -463,6 +508,17 @@ Composite tenant keys prevent cross-company references." }] };
       content: [{ type: "text" as const, text: JSON.stringify(rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data }))) }] };
   });
   attachStep10Skills(server, sales, tenant);
+  server.registerTool("prepare_action_confirmation",{title:"Prepare a one-time confirmation token",description:"Fallback for MCP clients without elicitation support. Return the exact summary and a sealed five-minute token; after the user approves in chat, pass that token to the named destructive tool as confirmationToken. The token is bound to this company, user, tool and exact arguments.",inputSchema:{toolName:z.enum(["create_order","submit_draft","clear_draft","remove_member","close_company"]),arguments:z.record(z.string(),z.unknown())},annotations:{readOnlyHint:true,destructiveHint:false}},async({toolName,arguments:args},ctx)=>{
+    if(!isDestructiveTool(toolName))throw new Error("This tool does not use destructive-action confirmation.");
+    const summary=confirmationSummary(toolName,args);
+    const state:ConfirmationState={toolName,orgId:tenant.orgId,userId:tenant.userId,argsHash:await hashArguments(args),nonce:crypto.randomUUID(),expiresAt:Date.now()+5*60_000,summary};
+    const token=await confirmationCodec.mint(state,ctx as never);
+    return {structuredContent:{confirmationRequired:true,toolName,summary,confirmationToken:token,expiresInSeconds:300},content:[{type:"text" as const,text:summary+" Approval token prepared for five minutes. After the user explicitly approves, pass confirmationToken to "+toolName+"."}]};
+  });
+  server.registerTool("list_security_audit",{title:"List recent security audit events",description:"List up to 100 recent tool-call audit entries for this signed-in user and company. Arguments and secrets are never stored.",inputSchema:{limit:z.number().int().min(1).max(100).optional()},annotations:{readOnlyHint:true}},async({limit})=>{
+    const events=userState.listAudit(limit??50);
+    return {structuredContent:{events},content:[{type:"text" as const,text:JSON.stringify(events)}]};
+  });
   return server;
 }
 
@@ -603,7 +659,7 @@ async function handleTaskProtocolRequest(
       },
       _meta: {
         "io.modelcontextprotocol/serverInfo": {
-          name: "learn-mcp-step-15",
+          name: "learn-mcp-step-16",
           version: "1.0.0",
         },
       },
@@ -781,7 +837,7 @@ export default {
     context.waitUntil(task);
   },
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
-    if (batch.queue === "learn-mcp-step-15-business-events" || batch.queue === "learn-mcp-step-15-business-events-dlq") {
+    if (batch.queue === "learn-mcp-step-16-business-events" || batch.queue === "learn-mcp-step-16-business-events-dlq") {
       for (const message of batch.messages) {
         try {
           const event = message.body as BusinessEvent;
@@ -808,7 +864,7 @@ export default {
       }
       return;
     }
-    const deadLetter = batch.queue === "learn-mcp-step-14-order-imports-dlq";
+    const deadLetter = batch.queue === "learn-mcp-step-16-order-imports-dlq";
     for (const message of batch.messages) {
       try {
         const payload = message.body as ImportMessage;
@@ -864,6 +920,15 @@ export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) return auth.handler(request);
+    if (url.pathname === "/.well-known/jwks.json") { try { return Response.json(await readPublicJwks(env.AUTH_DB), { headers: { "cache-control": "public, max-age=300" } }); } catch { return Response.json({ error: "jwks_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } }); } }
+    if (url.pathname === "/__internal/migrate") {
+      if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string }; const expected = migrationEnv.MIGRATION_SECRET;
+      const authorization = request.headers.get("authorization") ?? ""; const supplied = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+      if (!expected || !supplied || !(await constantTimeEqual(supplied, expected))) return new Response("Unauthorized", { status: 401, headers: { "cache-control": "no-store" } });
+      return Response.json(await applyAuthMigrations(), { headers: { "cache-control": "no-store" } });
+    }
     if (url.pathname === "/__internal/cimd-diagnostic") {
       if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
       const migrationEnv = env as typeof env & { MIGRATION_SECRET?: string };
@@ -939,7 +1004,7 @@ export default {
       return Response.json({
         resource,
         authorization_servers: [AUTH_ISSUER],
-        scopes_supported: ["mcp:tools"],
+        scopes_supported: ["mcp:tools","stockroom:read","stockroom:write","stockroom:admin","stockroom:destructive"],
         bearer_methods_supported: ["header"],
       }, { headers: { "cache-control": "public, max-age=300" } });
     }
