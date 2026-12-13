@@ -35,7 +35,7 @@ Entry points include /mcp, /api/auth/*, protected-resource metadata, public JWKS
 
 The MCP SDK createRequestStateCodec provides HMAC-SHA256 sealing, constant-time verification and a five-minute TTL. Its explicit bind callback binds the verified token subject (sub), verified organization claim and MCP method (tools/call). The signed payload additionally binds the exact tool name, tenant ID, user ID, canonical SHA-256 digest of the complete arguments, one-time nonce, expiry and action summary. The handler compares all fields with the current caller and arguments before consuming the nonce and invoking the original handler.
 
-Clients with elicitation receive a form asking them to type CONFIRM. Clients without elicitation can call prepare_action_confirmation, receive a sealed five-minute token, and pass it to the exact destructive tool as confirmationToken after the user approves in chat.
+Clients with elicitation receive a form asking them to type CONFIRM. Clients without elicitation can call prepare_action_confirmation, receive a sealed five-minute token, and pass it to the exact destructive tool as confirmationToken after the user approves in chat. The high-impact set includes create_order, bulk_import_orders, invite_member, submit_draft, clear_draft, remove_member, close_company and approve_report. Background tasks use the same codec: tasks/get returns a sealed token for tasks/update, while tasks/cancel returns a sealed token in its confirmation-required response. The task tokens are bound to the exact task ID and protocol method.
 
 ## Defense in depth and limitations
 
