@@ -1,0 +1,32 @@
+name: Step 12 — Queue imports
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "step-12-queues/**"
+      - ".github/workflows/step-12-queues.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Step 12 — typecheck, tests and migration
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-12-queues
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-12-queues/package-lock.json
+      - run: npm install --legacy-peer-deps --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run check:migration
+      - run: npm test
+      - name: Bundle Worker without deploying
+        run: npx wrangler deploy --dry-run --outdir dist
