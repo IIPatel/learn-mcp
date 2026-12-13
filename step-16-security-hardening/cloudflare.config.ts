@@ -34,7 +34,7 @@ export default defineConfig({
       triggers.queue({ name: "learn-mcp-step-16-order-imports", deadLetterQueue: "learn-mcp-step-16-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3, retryDelay: 10 }),
       triggers.queue({ name: "learn-mcp-step-16-order-imports-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3 }),
       triggers.queue({ name: "learn-mcp-step-16-business-events", deadLetterQueue: "learn-mcp-step-16-business-events-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 10, retryDelay: 30 }),
-      triggers.queue({ name: "learn-mcp-step-16-business-events-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 20 }),
+      triggers.queue({ name: "learn-mcp-step-16-business-events-dlq", maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 20, retryDelay: 60 }),
       triggers.scheduled({ schedule: "*/1 * * * *" }),
     ],
     exports: {
