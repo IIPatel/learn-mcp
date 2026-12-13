@@ -90,7 +90,13 @@ jobs:
         run: psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -f test/tenant-rls.integration.sql
       - name: Typecheck and run unit tests
         run: npm run typecheck
+      - name: Create isolated catalog-injection test database
+        env:
+          PGPASSWORD: postgres
+        run: createdb -h localhost -U postgres step16_catalog_test
       - name: Run Step 16 security regression tests
+        env:
+          STEP16_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/step16_catalog_test
         run: npm run test:security
       - name: Scan for hard-coded secrets and missing security boundaries
         run: npm run check:security
