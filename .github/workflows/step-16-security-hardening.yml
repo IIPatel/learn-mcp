@@ -214,9 +214,14 @@ jobs:
             }
             const signingKids = new Set();
             for (const key of issuerJwks.keys) {
+              const hasPublicMaterial =
+                (key.kty === "OKP" && typeof key.crv === "string" && typeof key.x === "string") ||
+                (key.kty === "EC" && typeof key.crv === "string" && typeof key.x === "string" && typeof key.y === "string") ||
+                (key.kty === "RSA" && typeof key.n === "string" && typeof key.e === "string");
               if (typeof key.kid !== "string" || !key.kid || signingKids.has(key.kid) ||
-                  typeof key.alg !== "string" || key.use !== "sig" ||
-                  typeof key.kty !== "string" ||
+                  typeof key.kty !== "string" || !hasPublicMaterial ||
+                  (key.use !== undefined && key.use !== "sig") ||
+                  (key.alg !== undefined && typeof key.alg !== "string") ||
                   Object.keys(key).some(name => ["d","p","q","dp","dq","qi","oth","k"].includes(name))) {
                 throw new Error("Authorization-server JWKS contains invalid, duplicate, or private key material.");
               }
