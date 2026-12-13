@@ -201,7 +201,8 @@ jobs:
             if (authorizationServer.client_id_metadata_document_supported !== true || typeof authorizationServer.registration_endpoint !== "string") throw new Error("OAuth CIMD/registration metadata missing.");
             // Verify the key set advertised by the authorization server itself.
             // Do not query the legacy Worker-level JWKS mirror: Better Auth owns
-            // signing-key publication at authorizationServer.jwks_uri.
+            // signing-key publication at authorizationServer.jwks_uri. The MCP resource verifier
+            // must consume this same issuer-owned key set, not the legacy root-level mirror.
             const jwksUrl = new URL(authorizationServer.jwks_uri);
             if (jwksUrl.origin !== authOrigin || !jwksUrl.pathname.startsWith("/api/auth/")) {
               throw new Error("OAuth metadata advertised an off-issuer JWKS URL: " + jwksUrl.href);
