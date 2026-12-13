@@ -196,7 +196,7 @@ Composite tenant keys prevent cross-company references." }] };
     if (!reservation.created) {
       const status = await imports.status(reservation.importId);
       return {
-        structuredContent: { importId: reservation.importId, totalRows: rows.length, status: status.status, deduplicated: true, batchesQueued: 0 },
+        structuredContent: { importId: reservation.importId, totalRows: rows.length, status: String((status as unknown as { status?: string }).status ?? "existing"), deduplicated: true, batchesQueued: 0 },
         content: [{ type: "text" as const, text: "This request was already accepted as import " + reservation.importId + ". No additional queue messages were sent." }],
       };
     }
