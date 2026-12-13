@@ -3,7 +3,7 @@ import type { Identity } from "../src/types";
 
 const fakeState = vi.hoisted(() => {
   const reservations = new Map<string, { importId: string; totalRows: number; requestHash: string }>();
-  const tx = async (strings: TemplateStringsArray, ...values: unknown[]) => {
+  type FakeTx = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Array<Record<string, unknown>>>;\n  const tx: FakeTx = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     const sql = strings.join(" ");
     if (sql.includes("set_config")) return [];
     if (sql.includes("INSERT INTO imports")) {
@@ -20,7 +20,7 @@ const fakeState = vi.hoisted(() => {
     }
     throw new Error("Unexpected SQL in idempotency repository test: " + sql);
   };
-  const db = { begin: async (callback: (tx: typeof tx) => Promise<unknown>) => callback(tx) };
+  const db = { begin: async (callback: (tx: FakeTx) => Promise<unknown>) => callback(tx) };
   return { reservations, db };
 });
 
