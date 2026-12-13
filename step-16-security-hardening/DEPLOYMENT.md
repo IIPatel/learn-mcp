@@ -1,38 +1,64 @@
-# Step 15 deployment
+# Step 16 deployment
 
-Worker: `learn-mcp-step-15`  
-MCP endpoint: `https://learn-mcp-step-15.yolkova.workers.dev/mcp`  
-Git branch: `bootcamp/step-15-events`
+Worker: `learn-mcp-step-16` (not deployed yet)  
+Planned MCP endpoint: `https://learn-mcp-step-16.yolkova.workers.dev/mcp`  
+Git branch: `bootcamp/step-16-security-hardening`
 
-## Resources
+## Current resource status
 
-- D1 authentication database: shared with verified Step 14 — `learn-mcp-step-14-auth` (`2f382fec-c37f-4253-af5b-e8a688331fba`).
-- Company settings KV: shared with verified Step 14 — `learn-mcp-step-14-company-settings` (`a889c95a74464e7f8fe61184e6291477`).
-- Queues: `learn-mcp-step-15-order-imports`, `learn-mcp-step-15-order-imports-dlq`, `learn-mcp-step-15-business-events`, `learn-mcp-step-15-business-events-dlq`.
-- Workflow: `generate-sales-report-step-15`.
-- Durable Object: `UserState` (SQLite storage; namespace created from the Worker export/migration).
-- Shared Hyperdrive: `learn-mcp-step-15-shared` — `d5c7a2832fbb465dbe63947bda1ffda9`.
-- Enterprise Hyperdrive: `learn-mcp-step-15-enterprise` — `5a9ec2212e7147359f4064dc29b4c2c7`.
+- Neon project: `learn-mcp-step-14` (`gentle-firefly-09639264`).
+- New shared branch: `step-16-shared` — `br-dark-credit-biu28n8l`, created as a child of the verified Step 15 shared branch.
+- New enterprise branch: `step-16-enterprise` — `br-dry-mouse-bimq6sdg`, created as a child of the verified Step 15 enterprise branch.
+- Dedicated D1 authentication database: `learn-mcp-step-16-auth` — `4fa5f351-35de-49f4-b40d-9c7872e637d0`.
+- Dedicated company-settings KV namespace: `learn-mcp-step-16-company-settings` — `8195408502494e54953a234f3b80637a`.
+- Queues created: `learn-mcp-step-16-order-imports`, `learn-mcp-step-16-order-imports-dlq`, `learn-mcp-step-16-business-events`, `learn-mcp-step-16-business-events-dlq`.
+- Two Hyperdrive configurations are still pending: create `learn-mcp-step-16-shared` and `learn-mcp-step-16-enterprise` from the corresponding Step 16 Neon branch connection strings. Their generated IDs must replace the zero/one placeholders in `cloudflare.config.ts`. Do not reuse Step 15 Hyperdrive IDs.
+- Worker deployment will create the independent SQLite Durable Object namespaces `UserState` (per user) and `TenantAudit` (per company), plus Workflow `generate-sales-report-step-16`.
 
-## Neon
+The Step 16 application and Cloudflare build are validated, but the live Worker does not exist yet. The deployment workflow is deliberately gated and refuses to deploy while either Hyperdrive ID is still a placeholder.
 
-Project `learn-mcp-step-14` (`gentle-firefly-09639264`) is reused with isolated copy-on-write branches:
+## Required one-time setup
 
-- Shared: `step-15-shared` — `br-late-heart-bigpzmqs`, parent `step-14-shared`.
-- Enterprise: `step-15-enterprise` — `br-solitary-field-bixx6b44`, parent `step-14-enterprise`.
+### 1. Create the two Hyperdrive configurations
 
-Migration `db/migrations/012_event_outbox.sql` is applied to both branches. Verification confirms forced RLS, the tenant-isolation policy, and `mcp_step14` SELECT/INSERT/UPDATE privileges without TRUNCATE. The copied Step 14 tenant fixtures are already present; do not reseed.
+In Cloudflare Dashboard → Workers & Pages → Hyperdrive, create two PostgreSQL configurations:
 
-## Event pipeline
+- `learn-mcp-step-16-shared`: use the connection string from Neon branch `step-16-shared`.
+- `learn-mcp-step-16-enterprise`: use the connection string from Neon branch `step-16-enterprise`.
 
-1. `create_order` inserts `order.created` and, on a monthly threshold crossing, `sales.threshold_reached` into `event_outbox` in the same Neon transaction as the order.
-2. The one-minute scheduled Worker selects each active tenant's shared/enterprise Hyperdrive, publishes pending outbox rows to `learn-mcp-step-15-business-events`, and marks rows published only after Queue acceptance.
-3. The Queue consumer rechecks active D1 membership and fans out to each member's company-scoped `UserState` DO. DO storage deduplicates event IDs and stores subscriptions, recent deliveries and last monthly threshold delivered.
-4. `events/poll` also backfills committed outbox rows from Neon before advancing its cursor. Poll and order creation share a company advisory lock; `clock_timestamp()` provides a safe watermark, including during quiet periods. This prevents delayed Queue delivery from falling behind a client cursor.
-5. MCP Events advertises the poll mode only. `events/list` and `events/poll` are protocol requests; `subscribe_to_events` and `list_recent_events` are the fallback tools for clients without Events support. Push and webhook are not advertised.
+Use the existing `mcp_connector` database role, TLS/SSL required, and the same connection/pooling settings as the verified Step 15 Hyperdrive configurations. Enter the connection strings directly into Cloudflare; do not paste passwords or connection strings into chat or commit them. Copy the two generated Hyperdrive IDs and replace the corresponding placeholders in `cloudflare.config.ts`.
 
-## Validation and release gate
+### 2. Add persistent GitHub Actions secrets
 
-The branch workflow first runs PostgreSQL 17 migration/RLS/idempotency tests, TypeScript, unit tests and `cf build`. Only after all gates pass does the same job deploy the prebuilt Worker. The first release supplies `BETTER_AUTH_SECRET` and `MIGRATION_SECRET` through a temporary mode-0600 secrets file; later releases rotate only `MIGRATION_SECRET` through the Cloudflare secret API. The workflow then verifies both OAuth discovery paths, the sign-in page, the unauthenticated MCP 401 challenge, and both Neon Hyperdrive bindings including `event_outbox`.
+In GitHub repository Settings → Secrets and variables → Actions, add:
 
-For authenticated protocol verification, set a short-lived `MCP_ACCESS_TOKEN` locally and run `npm run test:remote` with `MCP_URL=https://learn-mcp-step-15.yolkova.workers.dev/mcp`. This checks the tool list, `events/list`, and an initial `events/poll`. Never commit or print secrets or access tokens.
+- `STEP16_BETTER_AUTH_SECRET`
+- `STEP16_MIGRATION_SECRET`
+- `STEP16_CONFIRMATION_HMAC_KEY`
+
+Each must be a securely generated random value of at least 32 bytes (for example, a 64-character hex value). Keep the same values across deployments: rotating the Better Auth secret can invalidate sessions, and rotating the HMAC key invalidates outstanding confirmations. Do not share the values in chat or commit them.
+
+The existing `CLOUDFLARE_API_TOKEN2` repository secret is also required by the deployment workflow.
+
+## Deployment and live verification
+
+After the two Hyperdrive IDs and three persistent secrets are in place, trigger the deployment by pushing a commit to this branch with the exact message:
+
+`Deploy verified Step 16 release`
+
+The workflow then:
+
+1. Rechecks that both Hyperdrive IDs are real and all secrets are present and long enough.
+2. Deploys the already-built Worker to the verified Cloudflare account.
+3. Applies the independent Step 16 Better Auth/D1 schema using the protected migration route.
+4. Checks the live OAuth metadata, public JWKS shape, sign-in page and unauthenticated `/mcp` 401 challenge.
+5. Checks both Step 16 Neon Hyperdrive connections and required database tables.
+6. Runs the outbound CIMD metadata-transport diagnostic.
+
+The expected live endpoint after deployment is `https://learn-mcp-step-16.yolkova.workers.dev/mcp`. Until the workflow reports success, do not describe it as live or connect production clients to it.
+
+Step 16 has its own empty authentication database; Step 15 user accounts and sessions are not migrated. Register a Step 16 account after deployment, then connect the Worker in Claude and ChatGPT.
+
+## Submission evidence still required
+
+The official Step 16 README requires real client evidence. After the live connection works, capture and commit `claude.png` and `chatgpt.png` in this folder, showing the requested security/refusal and successful operation in each client. Complete the personal reflection in `NOTES.md`. Do not fabricate screenshots or create the `step-16-done` tag until deployment, live checks and evidence are complete.
