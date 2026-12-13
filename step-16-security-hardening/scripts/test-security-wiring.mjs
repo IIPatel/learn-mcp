@@ -37,3 +37,14 @@ assert.ok(confirmationHandling > refusal, "confirmation processing must happen o
 assert.ok(workflowSource.slice(membershipRecheck, resumeGuard).includes(".bind(tenant.userId, tenant.orgId)"), "membership query must bind the original starter and company");
 
 console.log("Step 14 security wiring: 2 regression tests passed.");
+
+const securitySource = readFileSync("src/security.ts", "utf8");
+const userStateSource = readFileSync("src/user-state.ts", "utf8");
+assert.ok(indexSource.includes("requestState: { verify: confirmationCodec.verify }"), "requestState must be verified before tool handlers");
+assert.ok(indexSource.includes("scopeChallenge: scopeChallengeForTool(name)"), "all tools must receive per-tool scope challenges");
+assert.ok(indexSource.includes("confirmationCodec.mint"), "destructive actions must mint sealed confirmations");
+assert.ok(indexSource.includes("confirmationCodec.verify"), "fallback confirmations must be verified");
+assert.ok(indexSource.includes("state.argsHash"), "confirmation must bind exact arguments");
+assert.ok(userStateSource.includes("consumeConfirmationNonce"), "confirmation nonce must be consumed once");
+assert.ok(userStateSource.includes("security_audit"), "security audit storage must exist");
+assert.ok(securitySource.includes("createRequestStateCodec"), "use the MCP SDK HMAC request-state codec");
