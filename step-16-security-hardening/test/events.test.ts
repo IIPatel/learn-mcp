@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDeliverEvent, isDuplicateEvent, validateWebhookTarget, EVENT_NAMES, encodeEventCursor, decodeEventCursor, type BusinessEvent } from "../src/events";
+import { canDeliverEvent, insertOutboxEvent, isDuplicateEvent, validateWebhookTarget, EVENT_NAMES, encodeEventCursor, decodeEventCursor, type BusinessEvent } from "../src/events";
 
 const event: BusinessEvent = {
   orgId: "company-a", userId: "actor-a", requestId: "request-1",
@@ -8,6 +8,27 @@ const event: BusinessEvent = {
 };
 
 describe("MCP business event isolation and delivery", () => {
+  it("uses postgres.js json() helper to bind an object as JSONB exactly once", async () => {
+    const captured: unknown[] = [];
+    let serializedValue: unknown;
+    const fakeTx = Object.assign(
+      ((strings: TemplateStringsArray, ...values: unknown[]) => {
+        captured.push(...values);
+        return Promise.resolve([]);
+      }),
+      {
+        json: (value: unknown) => {
+          serializedValue = value;
+          return value;
+        },
+      },
+    ) as unknown as Parameters<typeof insertOutboxEvent>[0];
+    const payload = { orderId: "order-1", total: "32.00", currency: "USD", customerName: "Amina Khan" };
+    await insertOutboxEvent(fakeTx, { orgId: "company-a", userId: "actor-a", requestId: "request-2" }, "order.created", payload);
+    expect(serializedValue).toEqual(payload);
+    expect(typeof serializedValue).toBe("object");
+    expect(captured.at(-1)).toEqual(payload);
+  });
   it("round-trips opaque cursors and rejects malformed cursors", () => {
     const cursor = { timestamp: 1797033600000, eventId: "evt_123" };
     expect(decodeEventCursor(encodeEventCursor(cursor))).toEqual(cursor);
