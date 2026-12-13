@@ -6,7 +6,7 @@ on:
     paths: ["step-16-security-hardening/**", ".github/workflows/step-16-security-hardening.yml"]
   pull_request:
     branches: ["main", "bootcamp/step-16-security-hardening"]
-    paths: ["step-16-events/**", ".github/workflows/step-16-events.yml"]
+    paths: ["step-16-security-hardening/**", ".github/workflows/step-16-security-hardening.yml"]
   workflow_dispatch:
     inputs:
       deploy:
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: step-16-cloudflare-build-output
-          path: step-16-events/.cloudflare/output/v1/
+          path: step-16-security-hardening/.cloudflare/output/v1/
           if-no-files-found: error
           retention-days: 3
       - name: Deploy verified Step 16 Worker
@@ -119,7 +119,7 @@ jobs:
           scripts_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
           scripts_response="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$scripts_url")"
           echo "$scripts_response" | jq -e '.success == true' >/dev/null
-          # Step 16 verifies Step 14 access tokens through its public JWKS; it does not hold or need the issuer's signing secret.
+          # Step 16 runs its own issuer, signing keys and MCP resource audience.
           BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
           MIGRATION_SECRET="$(openssl rand -base64 48)"
           CONFIRMATION_HMAC_KEY="$(openssl rand -hex 32)"
@@ -130,7 +130,7 @@ jobs:
           secrets_file="$(mktemp)"
           chmod 600 "$secrets_file"
           trap 'rm -f "$secrets_file"' EXIT
-          printf 'BETTER_AUTH_SECRET=%s\\nMIGRATION_SECRET=%s\\nCONFIRMATION_HMAC_KEY=%s\\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY" > "$secrets_file"
+          printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\nCONFIRMATION_HMAC_KEY=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY" > "$secrets_file"
           npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 16 remote OAuth resource-server release"
       - name: Apply the independent Step 16 authentication schema
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 16 release') }}
