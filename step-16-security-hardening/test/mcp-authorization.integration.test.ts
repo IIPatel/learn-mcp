@@ -71,8 +71,8 @@ describe("authenticated MCP admin-role enforcement", () => {
       headers:{authorization:`Bearer ${bearer}`,"content-type":"application/json",accept:"application/json, text/event-stream","MCP-Protocol-Version":"2026-07-28"},
       body:JSON.stringify({jsonrpc:"2.0",id:17,method:"tools/call",params:{name:"update_company_settings",arguments:{}}}),
     }));
-    expect(response.status).toBe(200);
     const body = await response.text();
+    expect(response.status, body).toBe(200);
     expect(body).toContain("Forbidden: company administrator role required");
     expect(body).toContain("isError");
   });
