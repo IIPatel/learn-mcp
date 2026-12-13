@@ -84,6 +84,10 @@ jobs:
           SQL
           count_b="$(psql -h localhost -U postgres -d events_test -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM event_outbox WHERE org_id='company-b';")"
           test "$count_b" = "0"
+      - name: Exercise isolated Step 16 business-table tenant RLS
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d events_test -v ON_ERROR_STOP=1 -f test/tenant-rls.integration.sql
       - name: Typecheck and run unit tests
         run: npm run typecheck
       - name: Run Step 16 security regression tests
