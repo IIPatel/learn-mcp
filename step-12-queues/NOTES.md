@@ -43,10 +43,10 @@ The four-row CSV import demonstration returned `completed_with_errors`:
 
 The Step 12 CI workflow now separates the queue-consumer decision logic from Cloudflare bindings so its authorization and failure paths can be tested without touching production resources.
 
-- Queue-consumer tests cover current-membership revocation (refuse and record failed rows), DLQ handling (record the retry-exhausted rows as failed), transient repository errors (retry the message), malformed tenant envelopes (retry rather than trust them), and import-owner mismatch (do not write rows).
+- Queue-consumer tests cover a mid-import membership change (accept the first batch, revoke membership, then refuse the remaining batch), DLQ handling (record retry-exhausted rows as failed), transient repository errors (retry the message), malformed tenant envelopes (retry rather than trust them), and import-owner mismatch (do not write rows).
 - Redelivery is passed back through the repository boundary; the consumer test uses an idempotent test double to verify repeated delivery does not multiply the row-key effect. This is a unit contract test, not a live Neon duplicate-write test.
 - Repository tests cover first reservation, same-key/same-content replay returning the original import ID, same-key/different-content rejection, and key scoping by company and user. They use a deterministic fake Postgres adapter; they do not replace a real concurrent Postgres constraint test.
-- GitHub Actions run [49097904832](https://github.com/IIPatel/learn-mcp/actions/runs/49097904832) passed typecheck, migration checks, all 94 tests across 14 files, and the non-deploying Worker build.
+- GitHub Actions run [49098261725](https://github.com/IIPatel/learn-mcp/actions/runs/49098261725) passed typecheck, migration checks, all 95 tests across 14 files, and the non-deploying Worker build.
 
 These are automated regression tests with isolated test dependencies. They do not claim to demonstrate Cloudflare's actual retry scheduler, real Queue-to-DLQ movement, or a live mid-import membership revocation against Neon.
 
