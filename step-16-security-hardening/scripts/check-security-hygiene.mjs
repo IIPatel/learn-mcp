@@ -26,7 +26,9 @@ for (const scope of ["stockroom:read", "stockroom:write", "stockroom:admin", "st
   if (!auth.includes(scope)) throw new Error("OAuth issuer does not publish " + scope);
 }
 const userState = await readFile("src/user-state.ts", "utf8");
-for (const control of ["consumed_confirmation", "security_audit", "consumeConfirmationNonce"]) {
+const auditSource = await readFile("src/audit.ts", "utf8");
+for (const control of ["consumed_confirmation", "consumeConfirmationNonce"]) {
   if (!userState.includes(control)) throw new Error("Missing durable security control: " + control);
 }
+if (!auditSource.includes("security_audit") || !auditSource.includes("90 * 24 * 60 * 60 * 1000")) throw new Error("Missing company-scoped 90-day security audit log.");
 console.log("Security hygiene checks passed across " + files.length + " source files.");
