@@ -6,7 +6,7 @@ export type ConfirmationState = {
 };
 const ADMIN_TOOLS = new Set(["update_company_settings", "update_company_playbook", "invite_member", "remove_member", "close_company", "approve_report", "list_security_audit"]);
 const WRITE_TOOLS = new Set(["create_order", "bulk_import_orders", "add_to_draft", "clear_draft", "submit_draft", "update_company_settings", "update_company_playbook", "invite_member", "remove_member", "close_company", "start_sales_report", "generate_sales_report", "approve_report", "subscribe_to_events"]);
-const DESTRUCTIVE_TOOLS = new Set(["create_order", "clear_draft", "submit_draft", "remove_member", "close_company", "approve_report"]);
+const DESTRUCTIVE_TOOLS = new Set(["create_order", "bulk_import_orders", "invite_member", "clear_draft", "submit_draft", "remove_member", "close_company", "approve_report"]);
 
 export function isDestructiveTool(name: string): boolean { return DESTRUCTIVE_TOOLS.has(name); }
 export function requiredScopesForTool(name: string): readonly string[] {
@@ -60,7 +60,11 @@ export async function confirmationMatches(state: ConfirmationState, expected: { 
 }
 export function confirmationSummary(toolName: string, args: Record<string, unknown>): string {
   switch (toolName) {
-    case "create_order": {
+    case "bulk_import_orders": {
+      const rows = typeof args.csv === "string" ? Math.max(0, args.csv.split(/\\r?\\n/).length - 1) : 0;
+      return "Queue a bulk import that may create " + rows + " new orders in this company from the supplied CSV.";
+    }
+    case "invite_member": return "Invite " + (typeof args.email === "string" ? args.email : "the specified person") + " to this company with the " + (typeof args.role === "string" ? args.role : "member") + " role. They will gain access after accepting.";\n    case "create_order": {
       const customer = typeof args.customerId === "string" ? args.customerId : "the selected customer";
       const items = Array.isArray(args.items) ? args.items.map((item) => {
         const row = item && typeof item === "object" ? item as Record<string, unknown> : {};
