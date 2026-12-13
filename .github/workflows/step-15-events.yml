@@ -5,7 +5,7 @@ on:
     branches: ["main", "bootcamp/step-15-events"]
     paths: ["step-15-events/**", ".github/workflows/step-15-events.yml"]
   pull_request:
-    branches: ["bootcamp/step-15-events"]
+    branches: ["main", "bootcamp/step-15-events"]
     paths: ["step-15-events/**", ".github/workflows/step-15-events.yml"]
   workflow_dispatch:
     inputs:
