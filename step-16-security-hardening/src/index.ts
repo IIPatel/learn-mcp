@@ -164,7 +164,7 @@ Composite tenant keys prevent cross-company references." }] };
         quantity: z.number().int().min(1).max(10000),
       })).min(1).max(25),
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     _meta: { ui: { resourceUri: ORDER_FORM_UI_URI, visibility: ["app"] } },
   }, async (input) => {
     await enforceWriteLimit();
@@ -177,7 +177,7 @@ Composite tenant keys prevent cross-company references." }] };
     title: "Start a background order import",
     description: "Import up to 500 order rows from CSV in the background. CSV header must be customer_id,product_id,quantity,order_date. Resolve IDs within this company before preparing the CSV. Returns an import ID immediately; use get_import_status to inspect completed and failed rows.",
     inputSchema: { csv: z.string().min(1).max(180000) },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
   }, async ({ csv }) => {
     await enforceWriteLimit();
     requireTenantAdmin(tenant);
@@ -255,7 +255,7 @@ Composite tenant keys prevent cross-company references." }] };
   server.registerTool("submit_draft", {
     title: "Submit draft order",
     description: "Submit your current draft to Neon. This write consumes one per-user rate-limit call. Retrying after a transient failure will not create a duplicate order.",
-    inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: {}, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, async () => {
     const draft = await userState.prepareSubmit();
     const result = await sales.createOrder({ customerId: draft.customerId, items: draft.items, orderId: draft.draftId });
@@ -345,7 +345,7 @@ Composite tenant keys prevent cross-company references." }] };
   server.registerTool("invite_member", {
     description: "Create a company invitation. Admin only. No email is sent; share the invitation ID with the invitee, who must sign in with the matching verified email to accept it.",
     inputSchema: { email: z.string().email().max(320), role: z.enum(["member", "admin"]).default("member") },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
   }, async ({ email, role }) => {
     await enforceWriteLimit();
     requireTenantAdmin(tenant);
@@ -483,7 +483,7 @@ Composite tenant keys prevent cross-company references." }] };
   server.registerTool("approve_report", {
     title: "Approve sales report",
     description: "Approve a report for publication. Only a current company admin, administrator or owner may approve. The Workflow rechecks both the approver and report starter's membership immediately before publishing.",
-    inputSchema: { runId: z.string().min(1).max(100) }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: { runId: z.string().min(1).max(100) }, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
   }, async ({ runId }) => {
     await enforceWriteLimit();
     requireTenantAdmin(tenant);
