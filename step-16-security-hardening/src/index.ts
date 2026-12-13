@@ -89,7 +89,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
           }
           if(!(await confirmationMatches(state,{toolName:name,orgId:tenant.orgId,userId:tenant.userId,args:safeInput})))throw new Error("Confirmation is invalid, expired, changed or belongs to another user or company.");
           if(typeof confirmationToken!=="string"){
-            const accepted=acceptedContent(context.mcpReq.inputResponses,"confirm",CONFIRMATION_INPUT_SCHEMA);
+            const accepted=acceptedContent(context.mcpReq.inputResponses as Record<string, unknown> | undefined,"confirm",CONFIRMATION_INPUT_SCHEMA);
             if(accepted?.confirmationText!=="CONFIRM"){outcome="confirmation_declined";return {isError:true,content:[{type:"text" as const,text:"Action cancelled; no changes were made."}]};}
           }
           if(!userState.consumeConfirmationNonce(state.nonce,state.expiresAt))throw new Error("This confirmation has already been used or has expired.");
