@@ -61,10 +61,11 @@ export async function confirmationMatches(state: ConfirmationState, expected: { 
 export function confirmationSummary(toolName: string, args: Record<string, unknown>): string {
   switch (toolName) {
     case "bulk_import_orders": {
-      const rows = typeof args.csv === "string" ? Math.max(0, args.csv.split(/\\r?\\n/).length - 1) : 0;
+      const rows = typeof args.csv === "string" ? Math.max(0, args.csv.split(/\r?\n/).length - 1) : 0;
       return "Queue a bulk import that may create " + rows + " new orders in this company from the supplied CSV.";
     }
-    case "invite_member": return "Invite " + (typeof args.email === "string" ? args.email : "the specified person") + " to this company with the " + (typeof args.role === "string" ? args.role : "member") + " role. They will gain access after accepting.";\n    case "create_order": {
+    case "invite_member": return "Invite " + (typeof args.email === "string" ? args.email : "the specified person") + " to this company with the " + (typeof args.role === "string" ? args.role : "member") + " role. They will gain access after accepting.";
+    case "create_order": {
       const customer = typeof args.customerId === "string" ? args.customerId : "the selected customer";
       const items = Array.isArray(args.items) ? args.items.map((item) => {
         const row = item && typeof item === "object" ? item as Record<string, unknown> : {};
