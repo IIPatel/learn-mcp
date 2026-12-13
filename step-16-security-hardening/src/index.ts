@@ -94,7 +94,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
             const accepted=acceptedContent(context.mcpReq.inputResponses as Record<string, unknown> | undefined,"confirm",CONFIRMATION_INPUT_SCHEMA);
             if(accepted?.confirmationText!=="CONFIRM"){outcome="confirmation_declined";return {isError:true,content:[{type:"text" as const,text:"Action cancelled; no changes were made."}]};}
           }
-          if(!userState.consumeConfirmationNonce(state.nonce,state.expiresAt))throw new Error("This confirmation has already been used or has expired.");
+          if(!(await userState.consumeConfirmationNonce(state.nonce,state.expiresAt)))throw new Error("This confirmation has already been used or has expired.");
           const result=await handler(safeInput,context);
           if(result&&typeof result==="object"&&"isError" in result&&(result as {isError?:boolean}).isError)outcome="error";
           return markUntrustedToolResult(result);
@@ -523,7 +523,8 @@ Composite tenant keys prevent cross-company references." }] };
     return {structuredContent:{confirmationRequired:true,toolName,summary,confirmationToken:token,expiresInSeconds:300},content:[{type:"text" as const,text:summary+" Approval token prepared for five minutes. After the user explicitly approves, pass confirmationToken to "+toolName+"."}]};
   });
   server.registerTool("list_security_audit",{title:"List recent security audit events",description:"List up to 100 recent tool-call audit entries across members of this company. Admin role required; arguments and secrets are never stored.",inputSchema:{limit:z.number().int().min(1).max(100).optional()},annotations:{readOnlyHint:true}},async({limit})=>{
-    const events=await tenantAudit.list(limit??50);
+    requireTenantAdmin(tenant);
+    const events=await tenantAudit.list(tenant.orgId,limit??50);
     return {structuredContent:{events},content:[{type:"text" as const,text:JSON.stringify(events)}]};
   });
   return server;
@@ -759,7 +760,7 @@ async function handleTaskProtocolRequest(
       if (!(await confirmationMatches(state, { toolName: "tasks/cancel", orgId: tenant.orgId, userId: tenant.userId, args: { taskId } }))) {
         return rpcError(id, -32602, "The task-cancellation confirmation does not match this task, user or company.");
       }
-      if (!userState.consumeConfirmationNonce(state.nonce, state.expiresAt)) return rpcError(id, -32602, "This task-cancellation confirmation has already been used.");
+      if (!(await userState.consumeConfirmationNonce(state.nonce, state.expiresAt))) return rpcError(id, -32602, "This task-cancellation confirmation has already been used.");
       const limit = await userState.consumeWriteCall();
       if (!limit.allowed) return rpcError(id, -32000, "RATE_LIMITED: write budget exhausted until " + new Date(limit.retryAt).toISOString());
       try { await terminateTaskWorkflow(workflow, taskId); } catch { /* terminal Workflow */ }
@@ -787,7 +788,7 @@ async function handleTaskProtocolRequest(
     if (!(await confirmationMatches(state, { toolName: "tasks/update", orgId: tenant.orgId, userId: tenant.userId, args: { taskId } }))) {
       return rpcError(id, -32602, "The report confirmation does not match this task, user or company.");
     }
-    if (!userState.consumeConfirmationNonce(state.nonce, state.expiresAt)) return rpcError(id, -32602, "This report confirmation has already been used.");
+    if (!(await userState.consumeConfirmationNonce(state.nonce, state.expiresAt)) return rpcError(id, -32602, "This report confirmation has already been used.");
     await (await workflow.get(taskId)).sendEvent({ type: "task_confirmation", payload: { confirmed: true, userId: tenant.userId, orgId: tenant.orgId } });
     await tasks.setStatus(taskId, "working", "Confirmation received. Generating the sales report.");
     await tenantAudit.record(tenant.orgId, tenant.userId, "tasks_update", "success");
