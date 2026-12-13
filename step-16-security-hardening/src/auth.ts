@@ -10,7 +10,7 @@ const runtimeEnv = env as RuntimeEnv;
 // The process.env fallback is used by the Better Auth CLI when it loads this
 // config outside the Workers runtime. Production requests use the binding.
 const baseURL = runtimeEnv.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL
-  ?? "https://learn-mcp-step-14.yolkova.workers.dev";
+  ?? "https://learn-mcp-step-16.yolkova.workers.dev";
 const authSecret = runtimeEnv.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET;
 
 if (!authSecret) {
@@ -23,7 +23,7 @@ if (!authSecret) {
  * Current membership and role are re-read from D1 on every MCP request.
  */
 export const auth = betterAuth({
-  appName: "Learn MCP Step 14",
+  appName: "Learn MCP Step 16",
   baseURL,
   secret: authSecret,
   database: runtimeEnv.AUTH_DB,
@@ -95,7 +95,7 @@ export const auth = betterAuth({
       loginPage: "/sign-in",
       consentPage: "/consent",
       resource: `${baseURL}/mcp`,
-      scopes: ["openid", "profile", "email", "offline_access", "mcp:tools"],
+      scopes: ["openid", "profile", "email", "offline_access", "mcp:tools", "stockroom:read", "stockroom:write", "stockroom:admin", "stockroom:destructive"],
       postLogin: {
         page: "/select-organization",
         shouldRedirect: async ({ session, isContinuation }) => {
