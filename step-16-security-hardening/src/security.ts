@@ -9,8 +9,8 @@ const WRITE_TOOLS = new Set(["create_order", "bulk_import_orders", "add_to_draft
 const DESTRUCTIVE_TOOLS = new Set(["create_order", "bulk_import_orders", "invite_member", "clear_draft", "submit_draft", "remove_member", "close_company", "approve_report"]);
 
 export function isDestructiveTool(name: string): boolean { return DESTRUCTIVE_TOOLS.has(name); }
-export function requiredScopesForTool(name: string): readonly string[] {
-  const scopes = ["mcp:tools", name === "prepare_action_confirmation" ? "stockroom:destructive" : WRITE_TOOLS.has(name) ? "stockroom:write" : "stockroom:read"];
+export function requiredScopesForTool(name: string): readonly [string, ...string[]] {
+  const scopes: [string, ...string[]] = ["mcp:tools", name === "prepare_action_confirmation" ? "stockroom:destructive" : WRITE_TOOLS.has(name) ? "stockroom:write" : "stockroom:read"];
   if (ADMIN_TOOLS.has(name)) scopes.push("stockroom:admin");
   if (DESTRUCTIVE_TOOLS.has(name)) scopes.push("stockroom:destructive");
   return scopes;
