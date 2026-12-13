@@ -1,59 +1,48 @@
-# Step 15 — Events implementation notes
+# Step 15 — Events submission notes
 
 Live MCP endpoint: https://learn-mcp-step-15.yolkova.workers.dev/mcp
 
-## Release and verification record
+## Release and live verification
 
-- Release source branch: `bootcamp/step-15-events`.
-- Verified release commit: `4b00299a2578ef5cdf427cfd50e8d63ea0a8d53a`.
-- GitHub Actions release run: [#43](https://github.com/IIPatel/learn-mcp/actions/runs/48942910967) — completed successfully, including deployment and live OAuth/CIMD/Hyperdrive checks.
-- Post-hardening validation run: [#51](https://github.com/IIPatel/learn-mcp/actions/runs/48946585105) — completed successfully; migration, RLS, typecheck, unit tests and Cloudflare build passed. Deployment and live post-deploy checks were correctly skipped because this was a validation-only push.
-- The run passed migration invariants, a disposable PostgreSQL 17 migration/RLS test, typechecking, unit tests, Cloudflare build-output checks, Worker deployment, OAuth discovery, sign-in, unauthenticated MCP challenge, both Neon database checks, live Claude CIMD authorization, and outbound CIMD metadata transport checks.
-- The Cloudflare build artifact was uploaded as `step-15-cloudflare-build-output` (2.16 MB; retained until 15 December 2026).
-- The deployed Worker is `learn-mcp-step-15` in the 2nd Cloudflare account. Its current deployed version is serving 100% of traffic. Its bindings and queue/scheduled triggers were independently inspected after deployment.
-- Both Neon Step 15 branches (`step-15-shared` and `step-15-enterprise`) were independently checked read-only: `event_outbox` exists; RLS is enabled and forced; exactly one `tenant_isolation` policy exists; `mcp_step14` has SELECT/INSERT/UPDATE but not TRUNCATE.
+- Source branch: `bootcamp/step-15-events`.
+- Verified release commit: `a2b433ed7930774bd42e0cf018740ed99e5d73ad` (`Deploy verified Step 15 release`).
+- GitHub Actions run [#48993632913](https://github.com/IIPatel/learn-mcp/actions/runs/48993632913) completed successfully. It passed migration invariants, disposable PostgreSQL migration/RLS checks, typechecking and unit tests, Cloudflare build-output validation, deployment, live OAuth/MCP checks, both Neon branch checks, and CIMD metadata transport verification.
+- Deployed Worker: `learn-mcp-step-15`; deployment ID `0c3bc982-3f2d-49e8-a212-79e5be35fce3`; version `5b0bf196-3d51-482d-82aa-fc1f5021a64c`; 100% traffic.
+- The event-outbox JSONB serialization defect was corrected using postgres.js `tx.json(data)`, with a regression test. The release above includes that fix.
+- Step 14's Worker, source, secrets, and database were not modified by the Step 15 release.
 
-## Delivery design
+## Demonstrated workflow
 
-- Neon is the source of truth. `event_outbox` is inserted in the same transaction as `orders` / `order_items`; a rollback therefore removes both the business write and its event.
-- The outbox carries the Step 7 tenant envelope fields (`org_id`, `actor_user_id`, `request_id`) and stable `event_id`.
-- A one-minute Cloudflare scheduled invocation visits active tenant IDs from D1, selects each tenant's database binding, sets `app.tenant_id` inside a Neon transaction, and publishes pending rows to the dedicated business-events Queue. The outbox row is marked published only after Queue accepts it. A crash between Queue acceptance and the database commit can redeliver; that is expected and handled idempotently.
-- The Queue consumer rechecks current D1 membership before delivery and fans out to each active member's Step 11 `UserState` Durable Object. The DO key is company + user, so identical user IDs in different companies cannot share subscriptions or event history.
-- The DO persists subscriptions, received events, deduplication IDs and the last monthly threshold delivered to each member. A duplicate queue message is acknowledged without adding a second event.
-- `list_recent_events` is the tool fallback for clients without the Events extension.
-- The server currently advertises **poll delivery only**. Push and webhook are not advertised or implemented. Poll backfills committed outbox rows from Neon before advancing its cursor; poll and `create_order` share a company-scoped advisory lock, and `clock_timestamp()` provides a safe watermark.
+The live Stockroom workflow was exercised through the connected MCP server. Both orders were submitted once, independently verified in the order list, and later matched to their corresponding `order.created` events in `list_recent_events`.
 
-## Client compatibility and limits
+| Order ID | Event ID | Customer | Item | Total |
+|---|---|---|---|---:|
+| `34a83136-a256-48ac-9968-8aa22cb49c6d` | `evt_b796d3d5b71940e58722e8033e4b10fc` | Amina Khan | Desk Lamp × 1 | USD 32.00 |
+| `d2374c18-e310-4e62-a437-de80fc22cd69` | `evt_e2d270ecb0924a3ba6b28f0452ab03b6` | Amina Khan | Desk Lamp × 1 | USD 32.00 |
 
-- OpenAI's current [MCP Events documentation](https://developers.openai.com/plugins/build/mcp-events) says ChatGPT supports webhook delivery only, in Work chats; polling and streaming are not supported by that integration. This Worker does not implement webhook subscriptions, so **ChatGPT event receipt has not been demonstrated** even though the Worker's OAuth and MCP endpoint checks passed.
-- Claude Events support was not demonstrated in the available Claude client. The implementation retains the ordinary tools and `list_recent_events` fallback; do not claim native Claude Events delivery.
-- No client-side event receipt is claimed. The six images previously stored in this folder were Step 14 Tasks/report screenshots, not Step 15 evidence; they were removed rather than misrepresented.
+The second event initially did not appear in the first polling result. A later read returned both events, and the second event's order ID matched exactly. No order was resubmitted to resolve the delay.
 
-## Release workflow
+**Delivery limitation:** the demonstrated client path was the `list_recent_events` polling fallback. The implementation advertises poll delivery only; native MCP Events push/webhook delivery was not demonstrated and is not claimed.
 
-- Pushes to this branch run validation only: migration invariants, disposable PostgreSQL 17 migration/RLS checks, typecheck/unit tests, and Cloudflare build validation.
-- Deployment now requires a separate manual `workflow_dispatch` with `deploy=true`; documentation-only commits cannot silently redeploy the Worker.
-- The successful release run above predates this workflow hardening and did deploy only after its validation gates passed.
-- Authenticated protocol-level verification of `events/list` and `events/poll` still requires a short-lived MCP access token and the documented `npm run test:remote` path. The CI run did not execute that authenticated smoke test.
+## Architecture and tenant isolation
 
-## Remaining submission evidence
+- Neon is the source of truth. The order and its outbox event are inserted in the same transaction, so a failed order transaction cannot leave a committed event.
+- The outbox envelope carries tenant, actor, request, and stable event identifiers.
+- A scheduled relay publishes pending outbox rows to the Cloudflare business-events Queue. The queue consumer rechecks current membership before delivery.
+- Events are stored in Step 11 `UserState` Durable Objects, keyed by company and user. This prevents subscriptions and event history from being shared across companies.
+- Durable Object storage deduplicates events by stable event ID. The polling fallback backfills committed outbox rows before advancing its cursor.
+- Database row-level security is enabled and forced on the Step 15 tenant tables; the CI migration/RLS checks and tenant-isolation tests passed.
 
-- Genuine Step 15 client screenshots: not yet captured. Do not reuse Step 14 screenshots.
-- Five-minute project-defence video/link: not yet recorded or supplied.
-- Main-branch promotion: completed through [PR #12](https://github.com/IIPatel/learn-mcp/pull/12), merge commit `3430d3306bb7b8ef99dec756261aa18c334bd71b`.
-- `step-15-done` annotated Git tag: created successfully by [tag workflow run #4](https://github.com/IIPatel/learn-mcp/actions/runs/48946785335). It points to the Step 15 merge commit `3430d3306bb7b8ef99dec756261aa18c334bd71b` (tag object `0fc9f54117009b17f2b5da5f47dba959de6bea46`).
-- Update the existing submission response only after the remaining evidence and promotion steps are actually complete.
+## Submission evidence
 
-## Reflection draft — personalize before submission
+- `claude.png`: Claude client workflow showing the submitted order and matching `order.created` event.
+- `chatgpt.png`: ChatGPT client result showing the second matching event, its order ID, and the polling-fallback limitation.
+- Project-defence video: deferred; no video link is claimed yet.
 
-What I learned: I learned how a transactional outbox, a queue and per-user Durable Objects can deliver tenant-scoped business events without making the original order transaction wait for subscribers.
+## Reflection
 
-What was hard and how I got past it: The difficult part was keeping event delivery idempotent and tenant-safe across retries and asynchronous processing; I used forced row-level security, delivery-time membership checks, stable event IDs and automated isolation tests.
+What I learned: I learned how to connect a transactional outbox, a scheduled queue relay, and per-user Durable Objects to deliver company-scoped business events without coupling event delivery to the original order transaction.
 
-What I will learn next: I will learn how to add secure webhook delivery, including callback verification and destination-address validation, so the server can interoperate with clients that support webhook Events.
+What was difficult and how I resolved it: The hardest part was tracing an event across several asynchronous stages. I followed the same event ID and order ID through the database outbox, queue publication, and client polling, and fixed a JSONB serialization defect with a regression test.
 
-## Claude MCP connection incident — 2026-12-12
-
-Cloudflare Worker telemetry captured repeated Claude-originated POST requests to `/api/auth/oauth2/token` returning HTTP 500. The Better Auth log gives the exact cause: `Failed to decrypt private key`, because the private key stored in the shared Step 14 D1 `jwks` table was encrypted using a different `BETTER_AUTH_SECRET` from the one configured on Step 15. Step 15's first-deploy workflow generated a fresh random secret even though it reuses Step 14's `AUTH_DB`. This was a deployment-workflow defect, not a Claude MCP URL or tool-discovery problem.
-
-The deployment workflow has been corrected to require the repository Actions secret `STEP14_BETTER_AUTH_SECRET`, sourced from the existing Step 14 Worker's `BETTER_AUTH_SECRET`. It will apply that secret only to Step 15, then deploy the already-validated artifact. It does not rotate Step 14's secret, clear shared JWKS, or change Step 14. Do not dispatch a deployment until the repository secret has been added. After the secret is available, manually dispatch the Step 15 workflow with `deploy=true`, then retry Claude and inspect for a successful token exchange. The error reference supplied by the user is `ofid_bd1222e33ae952a1`.
+What I will learn next: I will investigate secure webhook-based event delivery and test it with a client that explicitly supports native MCP Events.
