@@ -136,7 +136,7 @@ jobs:
           # credential, updating its Cloudflare secret binding after the code deploy.
           MIGRATION_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$MIGRATION_SECRET"
-          echo "migration_secret=$MIGRATION_SECRET" >> "$GITHUB_OUTPUT"
+          echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
 
           if [ "$worker_exists" = "true" ]; then
             # Update the script-level secret before creating the new Worker version;
@@ -163,8 +163,6 @@ jobs:
           fi
       - name: Apply the independent Step 16 authentication schema
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 16 release') }}
-        env:
-          MIGRATION_SECRET: ${{ steps.deploy_step16.outputs.migration_secret }}
         run: |
           curl --fail-with-body -sS -X POST "https://learn-mcp-step-16.yolkova.workers.dev/__internal/migrate" -H "Authorization: Bearer $MIGRATION_SECRET"
       - name: Verify live OAuth, MCP challenge and both Neon branches
