@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { exports } from "cloudflare:workers";
 
 describe("Step 16 company-scoped security audit", () => {
   it("shows events from all company members only to that company's audit namespace", async () => {
