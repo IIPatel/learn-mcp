@@ -7,7 +7,8 @@ import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
 import { readPublicJwks } from "./jwks";
-import { confirmationSummary, createConfirmationCodec, hashArguments, isDestructiveTool, scopeChallengeForTool, type ConfirmationState, untrustedDataText } from "./security";
+import { confirmationSummary, confirmationMatches, createConfirmationCodec, hashArguments, isDestructiveTool, markUntrustedToolResult, scopeChallengeForTool, type ConfirmationState, untrustedDataText } from "./security";
+import { renderSignIn, renderSignUp, renderConsent, renderOrganizationPicker, renderSignOut } from "./pages";
 import { resolveTenantContext, tenantKey, tenantObjectName, tenantEnvelope, requireTenantAdmin, type TenantContext } from "./tenant";
 import { fetchClientMetadataResource } from "./cimd-transport";
 import { BUSINESS_QUESTIONS, createSalesRepository, verifyDatabaseConnection, type BusinessQuestion } from "./sales";
@@ -26,8 +27,10 @@ const AUTH_ORIGIN = "https://learn-mcp-step-16.yolkova.workers.dev";
 const AUTH_ISSUER = `${AUTH_ORIGIN}/api/auth`;
 const AUTH_JWKS_URL = `${AUTH_ORIGIN}/.well-known/jwks.json`;
 const resource = "https://learn-mcp-step-16.yolkova.workers.dev/mcp";
-// Step 14 signs the organization claim using its origin-level claim namespace.
+// Step 16 signs its own organization claim using its issuer origin.
 const organizationClaim = `${AUTH_ORIGIN}/claims/organization_id`;
+const CONFIRMATION_INPUT_SCHEMA = z.object({ confirmationText: z.literal("CONFIRM") });
+const ALLOWED_ORIGINS = new Set([AUTH_ORIGIN, "https://claude.ai", "https://chatgpt.com", "https://www.chatgpt.com", "https://chat.openai.com"]);
 
 async function constantTimeEqual(left: string, right: string): Promise<boolean> {
   const encoder = new TextEncoder();
@@ -80,21 +83,26 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
           const {confirmationToken,...safeInput}=input;
           let state=context.mcpReq.requestState<ConfirmationState>();
           if(!state&&typeof confirmationToken==="string")state=await confirmationCodec.verify(confirmationToken,context as never);
+          if(!state && context.mcpReq.inputResponses) throw new Error("Confirmation state is missing on retry; restart the action to obtain a new confirmation.");
           if(!state){
             outcome="confirmation_required";
             const summary=confirmationSummary(name,safeInput);
             const pending:ConfirmationState={toolName:name,orgId:tenant.orgId,userId:tenant.userId,argsHash:await hashArguments(safeInput),nonce:crypto.randomUUID(),expiresAt:Date.now()+5*60_000,summary};
-            return inputRequired({inputRequests:{confirm:inputRequired.elicit({message:summary+" Type CONFIRM to proceed. This approval expires in five minutes.",requestedSchema:{type:"object",properties:{confirmationText:{type:"string",const:"CONFIRM",title:"Type CONFIRM to approve"}},required:["confirmationText"]}})},requestState:await confirmationCodec.mint(pending,context as never)});
+            return inputRequired({inputRequests:{confirm:inputRequired.elicit({message:summary+" Type CONFIRM to proceed. This approval expires in five minutes.",requestedSchema:CONFIRMATION_INPUT_SCHEMA})},requestState:await confirmationCodec.mint(pending,context as never)});
           }
-          if(state.toolName!==name||state.orgId!==tenant.orgId||state.userId!==tenant.userId||state.expiresAt<=Date.now()||state.expiresAt>Date.now()+5*60_000||state.argsHash!==await hashArguments(safeInput))throw new Error("Confirmation is invalid, expired, changed or belongs to another user or company.");
+          if(!(await confirmationMatches(state,{toolName:name,orgId:tenant.orgId,userId:tenant.userId,args:safeInput})))throw new Error("Confirmation is invalid, expired, changed or belongs to another user or company.");
           if(typeof confirmationToken!=="string"){
-            const accepted=acceptedContent<{confirmationText:string}>(context.mcpReq.inputResponses,"confirm");
+            const accepted=acceptedContent(context.mcpReq.inputResponses,"confirm",CONFIRMATION_INPUT_SCHEMA);
             if(accepted?.confirmationText!=="CONFIRM"){outcome="confirmation_declined";return {isError:true,content:[{type:"text" as const,text:"Action cancelled; no changes were made."}]};}
           }
           if(!userState.consumeConfirmationNonce(state.nonce,state.expiresAt))throw new Error("This confirmation has already been used or has expired.");
-          return await handler(safeInput,context);
+          const result=await handler(safeInput,context);
+          if(result&&typeof result==="object"&&"isError" in result&&(result as {isError?:boolean}).isError)outcome="error";
+          return markUntrustedToolResult(result);
         }
-        return await handler(...handlerArgs);
+        const result=await handler(...handlerArgs);
+        if(result&&typeof result==="object"&&"isError" in result&&(result as {isError?:boolean}).isError)outcome="error";
+        return markUntrustedToolResult(result);
       }catch(error){outcome="error";throw error;}finally{userState.recordAudit(tenant.orgId,tenant.userId,name,outcome);}
     };
     return originalRegisterTool(name,options,wrapped);
@@ -508,7 +516,7 @@ Composite tenant keys prevent cross-company references." }] };
       content: [{ type: "text" as const, text: JSON.stringify(rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data }))) }] };
   });
   attachStep10Skills(server, sales, tenant);
-  server.registerTool("prepare_action_confirmation",{title:"Prepare a one-time confirmation token",description:"Fallback for MCP clients without elicitation support. Return the exact summary and a sealed five-minute token; after the user approves in chat, pass that token to the named destructive tool as confirmationToken. The token is bound to this company, user, tool and exact arguments.",inputSchema:{toolName:z.enum(["create_order","submit_draft","clear_draft","remove_member","close_company"]),arguments:z.record(z.string(),z.unknown())},annotations:{readOnlyHint:true,destructiveHint:false}},async({toolName,arguments:args},ctx)=>{
+  server.registerTool("prepare_action_confirmation",{title:"Prepare a one-time confirmation token",description:"Fallback for MCP clients without elicitation support. Return the exact summary and a sealed five-minute token; after the user approves in chat, pass that token to the named destructive tool as confirmationToken. The token is bound to this company, user, tool and exact arguments.",inputSchema:{toolName:z.enum(["create_order","submit_draft","clear_draft","remove_member","close_company","approve_report"]),arguments:z.record(z.string(),z.unknown())},annotations:{readOnlyHint:true,destructiveHint:false}},async({toolName,arguments:args},ctx)=>{
     if(!isDestructiveTool(toolName))throw new Error("This tool does not use destructive-action confirmation.");
     const summary=confirmationSummary(toolName,args);
     const state:ConfirmationState={toolName,orgId:tenant.orgId,userId:tenant.userId,argsHash:await hashArguments(args),nonce:crypto.randomUUID(),expiresAt:Date.now()+5*60_000,summary};
@@ -920,6 +928,13 @@ export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
 
+    const origin = request.headers.get("origin");
+    if (origin && !ALLOWED_ORIGINS.has(origin)) return new Response("Forbidden origin", { status: 403, headers: { "cache-control": "no-store", "vary": "Origin" } });
+    if (url.pathname === "/sign-in") return renderSignIn(request);
+    if (url.pathname === "/sign-up") return renderSignUp(request);
+    if (url.pathname === "/consent") return renderConsent(request);
+    if (url.pathname === "/select-organization") return renderOrganizationPicker(request);
+    if (url.pathname === "/sign-out") return renderSignOut();
     if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) return auth.handler(request);
     if (url.pathname === "/.well-known/jwks.json") { try { return Response.json(await readPublicJwks(env.AUTH_DB), { headers: { "cache-control": "public, max-age=300" } }); } catch { return Response.json({ error: "jwks_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } }); } }
     if (url.pathname === "/__internal/migrate") {
