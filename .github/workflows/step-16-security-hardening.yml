@@ -199,15 +199,29 @@ jobs:
               if (typeof authorizationServer[field] !== "string" || !authorizationServer[field].startsWith(authOrigin + "/api/auth/")) throw new Error("OAuth metadata has missing or off-origin " + field + ".");
             }
             if (authorizationServer.client_id_metadata_document_supported !== true || typeof authorizationServer.registration_endpoint !== "string") throw new Error("OAuth CIMD/registration metadata missing.");
-            const localJwks = await getJson("https://learn-mcp-step-16.yolkova.workers.dev/.well-known/jwks.json", "Dedicated public JWKS endpoint");
-            if (!Array.isArray(localJwks.keys)) throw new Error("Step 16 public JWKS endpoint returned no keys array.");
-            for (const key of localJwks.keys) {
-              if (typeof key.kid !== "string" || typeof key.alg !== "string" || key.use !== "sig" ||
-                  Object.keys(key).some(name => ["d","p","q","dp","dq","qi","oth","k"].includes(name))) {
-                throw new Error("Step 16 public JWKS contains invalid or private key material.");
-              }
+            // Verify the key set advertised by the authorization server itself.
+            // Do not query the legacy Worker-level JWKS mirror: Better Auth owns
+            // signing-key publication at authorizationServer.jwks_uri.
+            const jwksUrl = new URL(authorizationServer.jwks_uri);
+            if (jwksUrl.origin !== authOrigin || !jwksUrl.pathname.startsWith("/api/auth/")) {
+              throw new Error("OAuth metadata advertised an off-issuer JWKS URL: " + jwksUrl.href);
             }
-            console.log(JSON.stringify({ dedicatedPublicJwks: "passed", keyCount: localJwks.keys.length }));
+            const issuerJwks = await getJson(jwksUrl.href, "Authorization-server JWKS endpoint");
+            if (!Array.isArray(issuerJwks.keys) || issuerJwks.keys.length === 0) {
+              throw new Error("Authorization-server JWKS contains no published signing keys.");
+            }
+            const signingKids = new Set();
+            for (const key of issuerJwks.keys) {
+              if (typeof key.kid !== "string" || !key.kid || signingKids.has(key.kid) ||
+                  typeof key.alg !== "string" || key.use !== "sig" ||
+                  typeof key.kty !== "string" ||
+                  Object.keys(key).some(name => ["d","p","q","dp","dq","qi","oth","k"].includes(name))) {
+                throw new Error("Authorization-server JWKS contains invalid, duplicate, or private key material.");
+              }
+              signingKids.add(key.kid);
+            }
+            console.log(JSON.stringify({ authorizationServerJwks: "passed", jwksUri: jwksUrl.pathname,
+              keyCount: issuerJwks.keys.length, signingKeyIds: [...signingKids] }));
             const signIn = await fetch(authOrigin + "/sign-in", { redirect:"error" });
             if (signIn.status !== 200) throw new Error("Step 14 sign-in page returned HTTP " + signIn.status);
             // Exercise the actual Better Auth authorization route with Claude's published CIMD client ID.
