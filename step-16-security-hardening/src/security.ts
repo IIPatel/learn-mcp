@@ -10,7 +10,7 @@ const DESTRUCTIVE_TOOLS = new Set(["create_order", "bulk_import_orders", "invite
 
 export function isDestructiveTool(name: string): boolean { return DESTRUCTIVE_TOOLS.has(name); }
 export function requiredScopesForTool(name: string): [string, ...string[]] {
-  // mcp:tools is the baseline grant used by MCP clients such as ChatGPT.
+  // Release fix: mcp:tools is the baseline grant used by MCP clients such as ChatGPT.
   // Read-only tools need no additional scope; elevated operations remain
   // separately gated by write, admin and destructive scopes.
   const scopes: [string, ...string[]] = ["mcp:tools"];
