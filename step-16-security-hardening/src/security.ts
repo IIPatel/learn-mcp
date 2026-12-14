@@ -10,7 +10,12 @@ const DESTRUCTIVE_TOOLS = new Set(["create_order", "bulk_import_orders", "invite
 
 export function isDestructiveTool(name: string): boolean { return DESTRUCTIVE_TOOLS.has(name); }
 export function requiredScopesForTool(name: string): [string, ...string[]] {
-  const scopes: [string, ...string[]] = ["mcp:tools", name === "prepare_action_confirmation" ? "stockroom:destructive" : WRITE_TOOLS.has(name) ? "stockroom:write" : "stockroom:read"];
+  // mcp:tools is the baseline grant used by MCP clients such as ChatGPT.
+  // Read-only tools need no additional scope; elevated operations remain
+  // separately gated by write, admin and destructive scopes.
+  const scopes: [string, ...string[]] = ["mcp:tools"];
+  if (name === "prepare_action_confirmation") scopes.push("stockroom:destructive");
+  else if (WRITE_TOOLS.has(name)) scopes.push("stockroom:write");
   if (ADMIN_TOOLS.has(name)) scopes.push("stockroom:admin");
   if (DESTRUCTIVE_TOOLS.has(name)) scopes.push("stockroom:destructive");
   return scopes;
