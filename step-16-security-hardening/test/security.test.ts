@@ -6,17 +6,21 @@ function context(userId: string, orgId: string, method = "tools/call") {
   return { http: { authInfo: { extra: { sub: userId, [organizationClaim]: orgId } } }, mcpReq: { method } } as never;
 }
 describe("Step 16 security controls", () => {
-  it("requires the baseline MCP scope plus exact per-tool scopes", () => {
-    expect(requiredScopesForTool("list_orders")).toEqual(["mcp:tools", "stockroom:read"]);
+  it("allows baseline MCP clients to read while keeping elevated tools separately scoped", () => {
+    expect(requiredScopesForTool("list_orders")).toEqual(["mcp:tools"]);
+    expect(requiredScopesForTool("get_company_settings")).toEqual(["mcp:tools"]);
     expect(requiredScopesForTool("create_order")).toEqual(["mcp:tools", "stockroom:write", "stockroom:destructive"]);
     expect(requiredScopesForTool("remove_member")).toEqual(["mcp:tools", "stockroom:write", "stockroom:admin", "stockroom:destructive"]);
     expect(isDestructiveTool("approve_report")).toBe(true);
     expect(isDestructiveTool("bulk_import_orders")).toBe(true);
     expect(isDestructiveTool("invite_member")).toBe(true);
   });
-  it("returns a 403 scope challenge before a read-only token can call a write tool", () => {
+  it("allows ChatGPT's baseline token to read but challenges it before write tools", () => {
+    const readChallenge = scopeChallengeForTool("list_orders");
+    const baseline = { request: { method: "tools/call", params: { name: "list_orders", arguments: {} } }, authInfo: { scopes: ["mcp:tools"] } } as Parameters<typeof readChallenge>[0];
+    expect(readChallenge(baseline)).toBeUndefined();
     const challenge = scopeChallengeForTool("create_order");
-    const partial = { request: { method: "tools/call", params: { name: "create_order", arguments: {} } }, authInfo: { scopes: ["mcp:tools", "stockroom:read"] } } as Parameters<typeof challenge>[0];
+    const partial = { request: { method: "tools/call", params: { name: "create_order", arguments: {} } }, authInfo: { scopes: ["mcp:tools"] } } as Parameters<typeof challenge>[0];
     expect(challenge(partial)).toMatchObject({ scopes: ["mcp:tools", "stockroom:write", "stockroom:destructive"] });
     const full = { request: partial.request, authInfo: { scopes: ["mcp:tools", "stockroom:write", "stockroom:destructive"] } } as Parameters<typeof challenge>[0];
     expect(challenge(full)).toBeUndefined();
