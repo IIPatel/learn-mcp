@@ -1,13 +1,17 @@
 import type postgres from "postgres";
+import { tracing } from "cloudflare:workers";
 export type IsolationTier = "shared" | "enterprise";
 export interface TenantContext { userId:string; orgId:string; role:string; tier:IsolationTier; hyperdriveBinding:"HYPERDRIVE_SHARED"|"HYPERDRIVE_ENTERPRISE"; }
 export interface TenantEnvelope { orgId:string; userId:string; requestId:string; }
 const CLAIM_SUFFIX="/claims/organization_id";
 export async function withTenantTransaction<T>(db:postgres.Sql,orgId:string,work:(tx:postgres.TransactionSql)=>Promise<T>):Promise<T>{
- return db.begin(async tx=>{
-  await tx.unsafe("SELECT set_config('app.tenant_id', $1, true)",[orgId]);
-  return work(tx);
- }) as unknown as Promise<T>;
+ return tracing.enterSpan("db.tenant_transaction", async span => {
+  span.setAttributes({ "db.system":"postgresql", "tenant.organization_id":orgId });
+  return db.begin(async tx=>{
+   await tx.unsafe("SELECT set_config('app.tenant_id', $1, true)",[orgId]);
+   return work(tx);
+  }) as unknown as Promise<T>;
+ });
 }
 export async function resolveTenantContext(db:D1Database,claims:Record<string,unknown>,organizationClaim:string):Promise<TenantContext|null>{
  const userId=typeof claims.sub==="string"?claims.sub:"";

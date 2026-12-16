@@ -198,7 +198,7 @@ Composite tenant keys prevent cross-company references." }] };
       messages.push({ body: { importId, tenant: tenantEnvelope(tenant), rows: rows.slice(offset, offset + 50) } satisfies ImportMessage });
     }
     try {
-      await queueBinding.sendBatch(messages);
+      await tracing.enterSpan("queue.publish_order_imports", async span => { span.setAttribute("messaging.destination.name","learn-mcp-step-17-order-imports"); span.setAttribute("messaging.batch.message_count",messages.length); await queueBinding.sendBatch(messages); });
     } catch (error) {
       await imports.failRows(importId, rows, "The queue could not accept this import. Please start a new import after checking the service.", "failed");
       throw error;
@@ -431,7 +431,7 @@ Composite tenant keys prevent cross-company references." }] };
   }, async () => {
     await enforceWriteLimit();
     const reportId = "report_" + crypto.randomUUID().replace(/-/g, "");
-    const instance = await workflow.create({ id: reportId, params: { reportId, tenant: tenantEnvelope(tenant), tier: tenant.tier } });
+    const instance = await tracing.enterSpan("workflow.create_sales_report", async span => { span.setAttribute("workflow.name","generate-sales-report-step-17"); return workflow.create({ id: reportId, params: { reportId, tenant: tenantEnvelope(tenant), tier: tenant.tier } }); });
     return { structuredContent: { runId: instance.id, status: "queued" }, content: [{ type: "text" as const, text: "Sales report started. Run ID: " + instance.id + ". Use get_report_status to check progress." }] };
   });
   server.registerTool("generate_sales_report", {
@@ -447,7 +447,7 @@ Composite tenant keys prevent cross-company references." }] };
     const days = (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / 86400000;
     if (days > 365) throw new Error("This report covers more than 12 months. Use a client that supports the MCP Tasks extension so the server can request explicit confirmation.");
     const reportId = "report_" + crypto.randomUUID().replace(/-/g, "");
-    const instance = await workflow.create({ id: reportId, params: { reportId, tenant: tenantEnvelope(tenant), tier: tenant.tier, fromDate: start, toDate: end, requiresConfirmation: false } });
+    const instance = await tracing.enterSpan("workflow.create_sales_report", async span => { span.setAttribute("workflow.name","generate-sales-report-step-17"); return workflow.create({ id: reportId, params: { reportId, tenant: tenantEnvelope(tenant), tier: tenant.tier, fromDate: start, toDate: end, requiresConfirmation: false } }); });
     return { structuredContent: { runId: instance.id, status: "queued", period: { from: start, to: end } }, content: [{ type: "text" as const, text: "Sales report started. Run ID: " + instance.id + ". Use get_report_status to check progress." }] };
   });
   server.registerTool("get_report_status", {
@@ -695,10 +695,10 @@ async function handleTaskProtocolRequest(
     const tasks = createTaskRepository(connectionString, identity);
     try {
       await tasks.create(taskId, "Sales report Workflow started.");
-      await workflow.create({ id: taskId, params: {
+      await tracing.enterSpan("workflow.create_task", async span => { span.setAttribute("workflow.name","generate-sales-report-step-17"); return workflow.create({ id: taskId, params: {
         reportId: taskId, tenant: tenantEnvelope(tenant), tier: tenant.tier,
         fromDate: dates.fromDate, toDate: dates.toDate, requiresConfirmation: dates.requiresConfirmation,
-      } });
+      } }); });
       return rpcResult(id, createTaskHandle(taskId));
     } catch (error) {
       await tasks.setStatus(taskId, "failed", "The report Workflow could not be started.", {
@@ -912,6 +912,8 @@ export default {
     context.waitUntil(task);
   },
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
+    return tracing.enterSpan("queue.consume", async span => {
+    span.setAttributes({ "messaging.destination.name":batch.queue, "messaging.batch.message_count":batch.messages.length });
     if (batch.queue === "learn-mcp-step-17-business-events" || batch.queue === "learn-mcp-step-17-business-events-dlq") {
       for (const message of batch.messages) {
         try {
@@ -991,6 +993,7 @@ export default {
         message.retry({ delaySeconds: 10 });
       }
     }
+    });
   },
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);

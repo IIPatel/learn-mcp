@@ -1,3 +1,4 @@
+import { tracing } from "cloudflare:workers";
 import { withTenantTransaction } from "./tenant";
 import postgres from "postgres";
 
@@ -95,7 +96,7 @@ export async function publishTenantOutbox(
           timestamp: new Date(String(row.occurred_at)).toISOString(),
           data: row.payload as Record<string, string | number>,
         };
-        await queue.send(event);
+        await tracing.enterSpan("queue.publish_business_event", async span => { span.setAttribute("messaging.destination.name","learn-mcp-step-17-business-events"); span.setAttribute("tenant.organization_id",orgId); await queue.send(event); });
         await tx`UPDATE event_outbox SET published_at=now() WHERE org_id=${orgId} AND event_id=${event.eventId}`;
       }
       return rows.length;
