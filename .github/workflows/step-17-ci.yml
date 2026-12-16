@@ -1,3 +1,4 @@
+# Step 17 CI workflow; each run validates the isolated Step 17 tree.
 name: Step 17 validation # verify branch resources and tests
 on:
   push:
