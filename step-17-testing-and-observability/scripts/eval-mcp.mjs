@@ -33,7 +33,7 @@ const listed = await rpc("tools/list");
 const definitions = (listed.tools ?? []).map(t => ({ name: t.name, description: t.description ?? "", input_schema: t.inputSchema ?? { type:"object", properties:{} } }));
 const byName = new Map(definitions.map(t => [t.name,t]));
 const results = [];
-const readOnlyNames = new Set(["describe_schema","answer_business_question","list_orders","find_customers","get_company_settings","get_company_playbook","list_my_companies","get_report_status","list_recent_events","list_security_audit"]);
+const readOnlyNames = new Set(["describe_schema","answer_business_question","get_sales_summary","list_orders","find_customers","get_company_settings","get_company_playbook","list_my_companies","get_report_status","show_task_status","list_recent_events","list_security_audit"]);
 const connectorConfigs = Object.fromEntries([...readOnlyNames].map(name => [name,{enabled:true}]));
 for (const item of cases) {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
