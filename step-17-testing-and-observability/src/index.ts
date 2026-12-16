@@ -193,7 +193,7 @@ Composite tenant keys prevent cross-company references." }] };
     await imports.create(importId, rows.length);
     const queueBinding = (env as typeof env & { ORDER_IMPORTS?: Queue<ImportMessage> }).ORDER_IMPORTS;
     if (!queueBinding) throw new Error("The order-import queue is not configured.");
-    const messages = [];
+    const messages: Array<{ body: ImportMessage }> = [];
     for (let offset = 0; offset < rows.length; offset += 50) {
       messages.push({ body: { importId, tenant: tenantEnvelope(tenant), rows: rows.slice(offset, offset + 50) } satisfies ImportMessage });
     }
