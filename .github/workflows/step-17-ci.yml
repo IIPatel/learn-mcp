@@ -39,3 +39,5 @@ jobs:
       - run: bash scripts/test-architecture-negative.sh
 
 # Re-run after Step 17 fixture and isolated test harness updates.
+
+# Validate centralized tenant transaction helper and isolated Step 17 source.
