@@ -2,7 +2,7 @@ import { McpServer, createMcpHandler, acceptedContent, inputRequired } from "@mo
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
-import { env, exports } from "cloudflare:workers";
+import { env, exports, tracing } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
 import { applyAuthMigrations } from "./migrate";
@@ -74,7 +74,8 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
       const schema=options.inputSchema;
       if(schema&&typeof schema==="object"&&!("parse" in schema)) options.inputSchema={...(schema as Record<string,unknown>),confirmationToken:z.string().max(4096).optional()};
     }
-    const wrapped:Step16Handler = async (...handlerArgs:unknown[]) => {
+    const wrapped:Step16Handler = async (...handlerArgs:unknown[]) => tracing.enterSpan("mcp.tool", async (span) => {
+      span.setAttributes({ "mcp.tool.name": name, "tenant.org_id": tenant.orgId, "enduser.id": tenant.userId });
       const startedAt = Date.now();
       const requestId = crypto.randomUUID();
       const input=handlerArgs[0]&&typeof handlerArgs[0]==="object"?handlerArgs[0] as Record<string,unknown>:{};
@@ -105,8 +106,8 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
         const result=await handler(...handlerArgs);
         if(result&&typeof result==="object"&&"isError" in result&&(result as {isError?:boolean}).isError)outcome="error";
         return markUntrustedToolResult(result);
-      }catch(error){outcome="error";throw error;}finally{console.info(JSON.stringify({event:"mcp_tool_call",tool:name,userId:tenant.userId,organizationId:tenant.orgId,requestId,durationMs:Date.now()-startedAt,result:outcome}));await tenantAudit.record(tenant.orgId,tenant.userId,name,outcome);}
-    };
+      }catch(error){outcome="error";throw error;}finally{span.setAttribute("mcp.tool.result",outcome);span.setAttribute("mcp.tool.duration_ms",Date.now()-startedAt);console.info(JSON.stringify({event:"mcp_tool_call",tool:name,userId:tenant.userId,organizationId:tenant.orgId,requestId,durationMs:Date.now()-startedAt,result:outcome}));await tenantAudit.record(tenant.orgId,tenant.userId,name,outcome);}
+    });
     return originalRegisterTool(name,options,wrapped);
   };
   registerWidgetResources(server);

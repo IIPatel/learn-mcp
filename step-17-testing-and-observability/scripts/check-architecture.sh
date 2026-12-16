@@ -1,28 +1,26 @@
 #!/usr/bin/env bash
-# Static checks cannot prove runtime auth, RLS, or dynamic-import safety; those require integration tests.
+# Static checks cannot prove runtime auth, RLS, tracing propagation, or dynamic-import safety; integration tests cover those boundaries.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 fail(){ echo "ARCHITECTURE VIOLATION: $1" >&2; exit 1; }
-for dir in src test evals; do
-  [[ -d "$dir" ]] || fail "required directory missing: $dir"
-done
+for dir in src test evals; do [[ -d "$dir" ]] || fail "required directory missing: $dir"; done
 for file in src/index.ts src/widgets.ts src/semantic.ts src/skills.ts; do
   [[ -f "$file" ]] || fail "required file missing: $file"
-  if ! grep -Eq '(^|[[:space:]])(import|export)[^;]*(from[[:space:]]*)?["\x27](postgres|@neondatabase/serverless)["\x27]' "$file"; then
-    :
-  else
-    line="$(grep -En 'postgres|@neondatabase/serverless' "$file" | head -n1)"
+  if grep -Eq "from ['\"](postgres|@neondatabase/serverless)['\"]" "$file"; then
+    line="$(grep -En "from ['\"](postgres|@neondatabase/serverless)['\"]" "$file" | head -n1)"
     fail "database driver import is forbidden in $file: $line"
+  else
+    status=$?
+    [[ $status -eq 1 ]] || fail "database-driver search failed for $file (grep exit $status)"
   fi
 done
 if grep -RInE 'z\.(object|record)\([^)]*(orgId|userId)' src; then
   fail "tool schemas must not accept caller-supplied orgId/userId"
+else
+  status=$?
+  [[ $status -eq 1 ]] || fail "tool-schema search failed (grep exit $status)"
 fi
-if ! grep -q 'tenantObjectName' src/index.ts; then
-  fail "MCP composition root no longer uses the tenant object-name helper"
-fi
-if ! grep -q 'resolveTenantContext' src/index.ts; then
-  fail "MCP request path no longer resolves current tenant membership"
-fi
+grep -q 'tenantObjectName' src/index.ts || fail "MCP composition root no longer uses the tenant object-name helper"
+grep -q 'resolveTenantContext' src/index.ts || fail "MCP request path no longer resolves current tenant membership"
 echo "Architecture checks passed (static rules only)."

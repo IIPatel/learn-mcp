@@ -1,8 +1,8 @@
-# Step 16 security threat model and controls
+# Step 17 security threat model and controls
 
 ## Scope and boundary
 
-Step 16 is a separate Cloudflare Worker and OAuth issuer. It owns its own authentication database, KV namespace, Hyperdrive configurations, queues and Neon branches. It does not reuse the Step 14/15 Worker or their mutable resources. Its access-token audience is the Step 16 MCP resource URL. Tenant identity comes only from a verified OAuth claim and a fresh membership lookup.
+Step 17 is a separate Cloudflare Worker and OAuth issuer. It owns its own authentication database, KV namespace, Hyperdrive configurations, queues and Neon branches. It does not reuse the Step 14/15 Worker or their mutable resources. Its access-token audience is the Step 17 MCP resource URL. Tenant identity comes only from a verified OAuth claim and a fresh membership lookup.
 
 ## Assets
 
@@ -22,15 +22,15 @@ Entry points include /mcp, /api/auth/*, protected-resource metadata, public JWKS
 
 | Rank | Risk | Control | Regression proof |
 |---|---|---|---|
-| 1 | Wrong issuer, audience, expiry or token type accepted | Verify issuer, exact Step 16 audience, expiry, access-token type and azp; require baseline mcp:tools | test/auth-remote.test.ts |
-| 2 | Cross-company reads/writes through guessed IDs or injected company names | Resolve company only from signed claim; re-read membership and role; transaction-local tenant context; forced RLS; fixed Hyperdrive bindings | test/tenant-auth.test.ts (mocked membership cases), test/identity.test.ts (isolated D1 membership fixture), test/tenant-rls.integration.sql (ephemeral PostgreSQL fixture across customers, products, orders and order_items); legacy test/tenancy/* and test/rls-matrix.sql are historical Step 07/06 fixtures, not Step 16 proof |
+| 1 | Wrong issuer, audience, expiry or token type accepted | Verify issuer, exact Step 17 audience, expiry, access-token type and azp; require baseline mcp:tools | test/auth-remote.test.ts |
+| 2 | Cross-company reads/writes through guessed IDs or injected company names | Resolve company only from signed claim; re-read membership and role; transaction-local tenant context; forced RLS; fixed Hyperdrive bindings | test/tenant-auth.test.ts (mocked membership cases), test/identity.test.ts (isolated D1 membership fixture), test/tenant-rls.integration.sql (ephemeral PostgreSQL fixture across customers, products, orders and order_items); legacy test/tenancy/* and test/rls-matrix.sql are historical Step 07/06 fixtures, not Step 17 proof |
 | 3 | Excessive tool permissions | Per-tool requireScopes challenge plus current database role checks; admin tools require both admin scope and admin role | test/security.test.ts (scope challenge), test/authorization.test.ts (role guard unit test), test/mcp-authorization.integration.test.ts (signed JWT and authenticated MCP HTTP tool call; a member with admin scopes is refused by the role guard) |
 | 4 | Destructive action without approval or confirmation replay | Form elicitation; SDK HMAC request-state codec with five-minute TTL; identity binding; signed tool/argument digest; one-use Durable Object nonce; two-call token fallback | test/security.test.ts, test/user-state.test.ts and test/audit.test.ts |
 | 5 | Prompt injection in outsider-authored text | Mark customer/playbook/event text as untrusted business data; render UI values as React text nodes; enforce authorization and confirmation server-side | scripts/test-catalog-injection.ts persists a hostile synthetic catalog row in a dedicated ephemeral PostgreSQL database, invokes the registered production find_products handler, applies the production result marker, and verifies structured/text marking and no row mutation |
 | 6 | Malformed or oversized inputs | Zod bounds, CSV byte/row limits and server-side validation before side effects | test/imports.test.ts and tool schema tests |
 | 7 | Secrets leak through results or logs | Audit only company, actor, tool, time and outcome; never store arguments, tokens, cookies or confirmation tokens; source hygiene scan | test/audit.test.ts and scripts/check-security-hygiene.mjs |
 | 8 | Stale authority in queued/background work | Re-resolve current membership and role immediately before consequential work; never forward a user's token downstream | test/workflow-authorization.test.ts and queue/event tests |
-| 9 | Browser-based cross-origin abuse | Exact Origin allowlist for Step 16, Claude and ChatGPT; no-Origin native clients remain supported | test/index.test.ts origin regression cases |
+| 9 | Browser-based cross-origin abuse | Exact Origin allowlist for Step 17, Claude and ChatGPT; no-Origin native clients remain supported | test/index.test.ts origin regression cases |
 
 ## Confirmation binding
 

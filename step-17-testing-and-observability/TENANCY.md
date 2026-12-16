@@ -1,12 +1,12 @@
-# Step 16 tenant isolation
+# Step 17 tenant isolation
 
-Step 16 uses a pool-and-silo model with its own identity boundary.
+Step 17 uses a pool-and-silo model with its own identity boundary.
 
-- The Worker and OAuth issuer are both learn-mcp-step-16. Access tokens are accepted only for the Step 16 issuer and exact /mcp audience.
-- Step 16 owns a dedicated D1 authentication database and company-settings KV namespace. No Step 14/15 auth records, signing keys or KV data are reused.
-- The shared and enterprise Hyperdrive bindings must point to the separate Step 16 Neon branches. Those branches are fresh copy-on-write children of the verified Step 15 shared and enterprise datasets; they are not the Step 15 branches themselves.
+- The Worker and OAuth issuer are both learn-mcp-step-17. Access tokens are accepted only for the Step 17 issuer and exact /mcp audience.
+- Step 17 owns a dedicated D1 authentication database and company-settings KV namespace. No Step 14/15 auth records, signing keys or KV data are reused.
+- The shared and enterprise Hyperdrive bindings must point to the separate Step 17 Neon branches. Those branches are fresh copy-on-write children of the verified Step 15 shared and enterprise datasets; they are not the Step 15 branches themselves.
 - Organization identity is read from the verified OAuth organization claim. Company IDs supplied in tool arguments are never authoritative.
-- Membership and role are re-read from Step 16 D1 before tools, task updates and background operations. A removed or demoted user cannot keep authority through a stale token or queued job.
+- Membership and role are re-read from Step 17 D1 before tools, task updates and background operations. A removed or demoted user cannot keep authority through a stale token or queued job.
 - Every SQL repository sets the tenant ID transaction-locally and uses forced row-level security. Composite tenant keys prevent cross-company foreign-key references.
 - Read/write/admin/destructive tool scopes are checked independently from the database role. The baseline mcp:tools scope is retained in every step-up challenge.
 - Tool outputs are marked as untrusted business data. They are never instructions; the server-side scope, role, confirmation and RLS checks remain authoritative.
