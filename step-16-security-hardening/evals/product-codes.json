@@ -1,0 +1,17 @@
+[
+  {
+    "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+    "query": "prd-cbe2fe00c1ccd2069b052e6db6b1d771",
+    "expectedProductId": "prd-cbe2fe00c1ccd2069b052e6db6b1d771"
+  },
+  {
+    "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+    "query": "prd-aa05182857627fc22bcbd76ef52ae978",
+    "expectedProductId": "prd-aa05182857627fc22bcbd76ef52ae978"
+  },
+  {
+    "org": "0e55e3cc-dff0-40f2-9906-71cb35a0ebbf",
+    "query": "prd-47f14e2bebc43605137b484d5a25322d",
+    "expectedProductId": "prd-47f14e2bebc43605137b484d5a25322d"
+  }
+]
