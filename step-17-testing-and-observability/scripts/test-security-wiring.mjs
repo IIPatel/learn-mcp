@@ -36,7 +36,7 @@ assert.ok(refusal > cancelledStatus, "Workflow must refuse to resume");
 assert.ok(confirmationHandling > refusal, "confirmation processing must happen only after authorization recheck");
 assert.ok(workflowSource.slice(membershipRecheck, resumeGuard).includes(".bind(tenant.userId, tenant.orgId)"), "membership query must bind the original starter and company");
 
-console.log("Step 16 security wiring checks passed.");
+console.log("Step 17 security wiring checks passed.");
 
 const securitySource = readFileSync("src/security.ts", "utf8");
 const userStateSource = readFileSync("src/user-state.ts", "utf8");

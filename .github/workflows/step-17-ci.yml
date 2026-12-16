@@ -32,7 +32,7 @@ jobs:
       - run: node scripts/check-widgets.mjs
       - run: npx cf workers types
       - run: npx tsc --noEmit
-      - run: npx vitest run
+      - run: npm run test:unit
       - run: node --check scripts/eval-mcp.mjs
       - run: node --check scripts/live-smoke.mjs
       - run: bash scripts/check-architecture.sh

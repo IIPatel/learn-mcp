@@ -62,9 +62,9 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
   const server = new McpServer({ name: "learn-mcp-step-17", version: "1.0.0" }, { requestState: { verify: confirmationCodec.verify } });
-  type Step16ToolContext = { mcpReq: { requestState<T>(): T | undefined; inputResponses?: unknown } };
-  type Step16Handler = (...args: unknown[]) => unknown;
-  const registration = server as unknown as { registerTool: (name:string,config:Record<string,unknown>,handler:Step16Handler)=>unknown };
+  type Step17ToolContext = { mcpReq: { requestState<T>(): T | undefined; inputResponses?: unknown } };
+  type Step17Handler = (...args: unknown[]) => unknown;
+  const registration = server as unknown as { registerTool: (name:string,config:Record<string,unknown>,handler:Step17Handler)=>unknown };
   const originalRegisterTool = registration.registerTool.bind(server);
   registration.registerTool = (name,config,handler) => {
     const options:Record<string,unknown> = { ...config, scopeChallenge: scopeChallengeForTool(name) };
@@ -74,12 +74,12 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
       const schema=options.inputSchema;
       if(schema&&typeof schema==="object"&&!("parse" in schema)) options.inputSchema={...(schema as Record<string,unknown>),confirmationToken:z.string().max(4096).optional()};
     }
-    const wrapped:Step16Handler = async (...handlerArgs:unknown[]) => tracing.enterSpan("mcp.tool", async (span) => {
+    const wrapped:Step17Handler = async (...handlerArgs:unknown[]) => tracing.enterSpan("mcp.tool", async (span) => {
       span.setAttributes({ "mcp.tool.name": name, "tenant.org_id": tenant.orgId, "enduser.id": tenant.userId });
       const startedAt = Date.now();
       const requestId = crypto.randomUUID();
       const input=handlerArgs[0]&&typeof handlerArgs[0]==="object"?handlerArgs[0] as Record<string,unknown>:{};
-      const context=handlerArgs[1] as Step16ToolContext;
+      const context=handlerArgs[1] as Step17ToolContext;
       let outcome="success";
       try {
         if(isDestructiveTool(name)){
