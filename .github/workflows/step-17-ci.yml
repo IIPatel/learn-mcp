@@ -92,8 +92,6 @@ jobs:
           printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\nCONFIRMATION_HMAC_KEY=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY" > "$secrets_file"
           npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 17 testing and observability release"
       - name: Apply the independent Step 17 authentication schema
-        env:
-          MIGRATION_SECRET: ${{ env.MIGRATION_SECRET }}
         run: |
           curl --fail-with-body -sS -X POST "https://learn-mcp-step-17.yolkova.workers.dev/__internal/migrate" -H "Authorization: Bearer $MIGRATION_SECRET"
       - name: Verify live Step 17 OAuth, MCP challenge and both databases
@@ -113,6 +111,8 @@ jobs:
             if (mcp.status!==401 || !challenge.toLowerCase().includes("resource_metadata")) throw new Error("Unauthenticated /mcp challenge failed.");
             const metadata=await (await fetch(base+"/.well-known/oauth-protected-resource/mcp")).json();
             if (metadata.resource!==base+"/mcp" || metadata.authorization_servers?.[0]!==base+"/api/auth") throw new Error("Step 17 protected-resource metadata mismatch: "+JSON.stringify(metadata));
+            const signIn=await fetch(base+"/sign-in",{redirect:"error"});if(signIn.status!==200)throw new Error("Step 17 sign-in page returned HTTP "+signIn.status);
+            const jwks=await (await fetch(base+"/.well-known/jwks.json")).json();if(!Array.isArray(jwks.keys))throw new Error("Step 17 public JWKS endpoint returned no keys.");
             const health=await fetch(base+"/__internal/db-health",{method:"POST",headers:{"Authorization":"Bearer "+process.env.MIGRATION_SECRET}});
             const db=await health.json();
             if(health.status!==200||db.ok!==true)throw new Error("Hyperdrive health check failed: "+JSON.stringify(db));
