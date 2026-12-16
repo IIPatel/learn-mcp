@@ -8,6 +8,12 @@ if (!apiKey) throw new Error("ANTHROPIC_API_KEY is required for automated Claude
 const { cases } = JSON.parse(await readFile(new URL("../evals/prompts.json", import.meta.url), "utf8"));
 const headers = { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2026-07-28" };
 let rpcId = 1;
+function matchesExpected(actual, expected) {
+  if (expected === "<resolved-id>") return typeof actual === "string" && actual.length > 0;
+  if (expected && typeof expected === "object" && !Array.isArray(expected)) return Object.entries(expected).every(([key,value]) => matchesExpected(actual?.[key], value));
+  if (Array.isArray(expected)) return Array.isArray(actual) && expected.every((value,index) => matchesExpected(actual[index],value));
+  return actual === expected;
+}
 async function rpc(method, params = {}) {
   const response = await fetch(base, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method, params }) });
   const body = await response.text();
@@ -38,7 +44,7 @@ for (const item of cases) {
   const payload = await response.json();
   if (!response.ok) throw new Error(`Claude API ${response.status}: ${JSON.stringify(payload).slice(0,700)}`);
   const chosen = (payload.content ?? []).find(x => x.type === "tool_use");
-  const choicePass = chosen?.name === item.expectedTool;
+  const choicePass = chosen?.name === item.expectedTool && matchesExpected(chosen?.input ?? {}, item.expectedArguments ?? {});
   let run = "skipped-write-or-choice-failed";
   let connectorTool = null;
   if (choicePass && item.executionPolicy === "read-only") {

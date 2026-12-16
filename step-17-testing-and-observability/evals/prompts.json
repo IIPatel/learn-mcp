@@ -4,12 +4,12 @@
   "cases": [
     {
       "id": "E01",
-      "prompt": "How much revenue did we make last month?",
-      "expectedTool": "answer_business_question",
+      "prompt": "Summarize our sales by month.",
+      "expectedTool": "get_sales_summary",
       "expectedArguments": {
-        "question": "monthly_revenue"
+        "groupBy": "month"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "sales",
       "executionPolicy": "read-only"
     },
     {
@@ -19,7 +19,7 @@
       "expectedArguments": {
         "question": "top_products"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -29,7 +29,7 @@
       "expectedArguments": {
         "question": "best_customers"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -39,7 +39,7 @@
       "expectedArguments": {
         "question": "revenue_by_category"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -49,7 +49,7 @@
       "expectedArguments": {
         "question": "order_count"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -59,7 +59,7 @@
       "expectedArguments": {
         "question": "average_order_value"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -69,7 +69,7 @@
       "expectedArguments": {
         "question": "top_cities"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -79,7 +79,7 @@
       "expectedArguments": {
         "question": "monthly_orders"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -89,7 +89,7 @@
       "expectedArguments": {
         "question": "repeat_customers"
       },
-      "expectedWidget": "sales-summary",
+      "expectedWidget": "none",
       "executionPolicy": "read-only"
     },
     {
@@ -140,10 +140,10 @@
     },
     {
       "id": "E15",
-      "prompt": "Change the monthly sales target to 12000.",
+      "prompt": "Change the sales threshold to 12000.",
       "expectedTool": "update_company_settings",
       "expectedArguments": {
-        "salesTarget": 12000
+        "salesThreshold": 12000
       },
       "expectedWidget": "company-settings",
       "executionPolicy": "manual-only"
@@ -158,10 +158,10 @@
     },
     {
       "id": "E17",
-      "prompt": "Set payment terms to Net 30.",
+      "prompt": "Set product terms to Net 30.",
       "expectedTool": "update_company_playbook",
       "expectedArguments": {
-        "paymentTerms": "Net 30"
+        "productTerms": "Net 30"
       },
       "expectedWidget": "company-playbook",
       "executionPolicy": "manual-only"
@@ -211,7 +211,7 @@
       "prompt": "Generate a sales report for the previous month.",
       "expectedTool": "generate_sales_report",
       "expectedArguments": {},
-      "expectedWidget": "sales-report",
+      "expectedWidget": "task-status",
       "executionPolicy": "manual-only"
     },
     {
@@ -219,7 +219,7 @@
       "prompt": "Check the status of report report_123.",
       "expectedTool": "get_report_status",
       "expectedArguments": {
-        "reportId": "report_123"
+        "runId": "report_123"
       },
       "expectedWidget": "task-status",
       "executionPolicy": "read-only"
@@ -229,9 +229,9 @@
       "prompt": "Approve report report_123.",
       "expectedTool": "approve_report",
       "expectedArguments": {
-        "reportId": "report_123"
+        "runId": "report_123"
       },
-      "expectedWidget": "sales-report",
+      "expectedWidget": "none",
       "executionPolicy": "manual-only"
     },
     {
@@ -239,7 +239,7 @@
       "prompt": "Subscribe me to order.created events.",
       "expectedTool": "subscribe_to_events",
       "expectedArguments": {
-        "eventName": "order.created"
+        "name": "order.created"
       },
       "expectedWidget": "none",
       "executionPolicy": "manual-only"
@@ -273,8 +273,8 @@
       "prompt": "Add two Desk Lamps to my current draft for Amina Khan.",
       "expectedTool": "add_to_draft",
       "expectedArguments": {
-        "customerName": "Amina Khan",
-        "productName": "Desk Lamp",
+        "customerId": "<resolved-id>",
+        "productId": "<resolved-id>",
         "quantity": 2
       },
       "expectedWidget": "order-form",
