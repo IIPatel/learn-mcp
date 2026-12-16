@@ -13,6 +13,7 @@ Git branch: `bootcamp/step-17-testing-and-observability`
 - Dedicated company-settings KV namespace: `learn-mcp-step-17-company-settings` (`fa9ab070e5eb4d1085a52baff0d6d3cf`).
 - Queues: `learn-mcp-step-17-order-imports`, `learn-mcp-step-17-order-imports-dlq`, `learn-mcp-step-17-business-events`, and `learn-mcp-step-17-business-events-dlq`.
 - Least-privilege database roles created on their respective branches: `mcp_step17_shared` and `mcp_step17_enterprise` (read/write, non-superuser, no RLS bypass).
+- Direct (unpooled) Neon endpoints: shared `ep-tiny-credit-biggul8o.c-5.ap-southeast-1.aws.neon.tech`; enterprise `ep-jolly-sun-bi51eohz.c-5.ap-southeast-1.aws.neon.tech`; port `5432`, database `neondb`.
 - Hyperdrive configurations are deliberately pending. Their credentials must be entered directly in Cloudflare; no Step 16 credentials or owner-level role is reused.
 
 ## Deployment gate

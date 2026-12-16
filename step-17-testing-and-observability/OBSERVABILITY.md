@@ -5,7 +5,7 @@ Workers Logs, traces and metrics are enabled in `cloudflare.config.ts` with pers
 ## What to inspect
 
 - **Invocation failures / HTTP errors:** Cloudflare dashboard → Workers & Pages → `learn-mcp-step-17` → Observability → Logs.
-- **Tool-level diagnostics:** search structured records by `event=mcp_tool_call`, then filter by tool name, request ID, duration and outcome. Records must never contain access tokens, passwords, connection strings, full customer records or raw tool arguments.
+- **Tool-level diagnostics:** search structured records by `event=mcp_tool_call`, then filter by tool name, request ID, duration and outcome. Custom spans are named `mcp.tool`, `db.tenant_transaction`, `queue.consume`, `queue.publish_business_event`, `queue.publish_order_imports`, and `workflow.create_sales_report` / `workflow.create_task`. Records must never contain access tokens, passwords, connection strings, full customer records or raw tool arguments.
 - **Cross-service latency:** open the request trace and inspect Worker spans alongside database, Queue and Workflow operations. Correlate using the request ID carried in the tenant envelope.
 - **Traffic and performance:** Observability → Metrics; compare request volume, errors and CPU time over the same interval.
 - **Queue delivery:** inspect each Step 17 Queue's backlog, retries and dead-letter queue independently.
