@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import type { TenantContext } from "./tenant";
+import { withTenantTransaction, type TenantContext } from "./tenant";
 
 export const PRODUCT_LEXICAL_LOOKUP_SQL = "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, 1.0::float8 AS similarity FROM products WHERE org_id=$1 AND (product_id ILIKE '%' || $2 || '%' OR product_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%') ORDER BY CASE WHEN product_id ILIKE $2 THEN 0 WHEN product_name ILIKE $2 THEN 1 ELSE 2 END LIMIT $3";
 export const PRODUCT_SEMANTIC_LOOKUP_SQL = "SELECT product_id, product_name, description, catalog_price::text AS catalog_price, (1 - (description_embedding <=> $1::vector))::float8 AS similarity FROM products WHERE org_id=$2 AND description_embedding IS NOT NULL ORDER BY description_embedding <=> $1::vector LIMIT $3";
@@ -11,10 +11,7 @@ type PassageInput = { line:number; content:string };
 export function createSemanticRepository(connectionString:string, tenant:Pick<TenantContext,"orgId">) {
   const db=postgres(connectionString,{max:4,prepare:false,idle_timeout:20,connect_timeout:10});
   async function withTenant<T>(work:(tx:postgres.TransactionSql)=>Promise<T>):Promise<T> {
-    return db.begin(async tx=>{
-      await tx.unsafe("SELECT set_config('app.tenant_id', $1, true)",[tenant.orgId]);
-      return work(tx);
-    }) as unknown as Promise<T>;
+    return withTenantTransaction(db, tenant.orgId, work);
   }
   return {
     searchPolicy(vector:string,limit=3):Promise<PolicyPassage[]> {

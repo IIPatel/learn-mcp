@@ -1,3 +1,4 @@
+import { withTenantTransaction } from "./tenant";
 import postgres from "postgres";
 import type { Identity } from "./types";
 
@@ -56,8 +57,7 @@ export function parseOrderCsv(csv: string): ImportRow[] {
 export function createImportRepository(connectionString: string, identity: Identity) {
   const db = postgres(connectionString, { max: 4, prepare: false, idle_timeout: 20, connect_timeout: 10 });
   async function scoped<T>(fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
-    return db.begin(async (tx) => {
-      await tx`SELECT set_config('app.tenant_id', ${identity.organizationId}, true)`;
+    return withTenantTransaction(db, identity.organizationId, async (tx) => {
       return fn(tx);
     }) as unknown as Promise<T>;
   }

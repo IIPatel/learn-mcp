@@ -1,3 +1,4 @@
+import { withTenantTransaction } from "./tenant";
 import postgres from "postgres";
 
 export const EVENT_NAMES = ["order.created", "sales.threshold_reached"] as const;
@@ -83,8 +84,7 @@ export async function publishTenantOutbox(
 ): Promise<number> {
   const db = postgres(connectionString, { max: 1, prepare: false, connect_timeout: 10 });
   try {
-    return await db.begin(async (tx) => {
-      await tx`SELECT set_config('app.tenant_id', ${orgId}, true)`;
+    return await withTenantTransaction(db, orgId, async (tx) => {
       const rows = await tx`SELECT org_id,actor_user_id,request_id,event_id,event_name,occurred_at,payload
         FROM event_outbox WHERE published_at IS NULL ORDER BY created_at,event_id
         LIMIT ${Math.min(Math.max(maxEvents,1),100)} FOR UPDATE SKIP LOCKED`;
@@ -134,8 +134,7 @@ export async function readTenantEvents(
 ): Promise<{ events: BusinessEvent[]; watermark: number; complete: boolean }> {
   const db = postgres(connectionString, { max: 1, prepare: false, connect_timeout: 10 });
   try {
-    return await db.begin(async (tx) => {
-      await tx`SELECT set_config('app.tenant_id', ${orgId}, true)`;
+    return await withTenantTransaction(db, orgId, async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${orgId}), 0)`;
       const rows = after
         ? await tx`SELECT org_id,actor_user_id,request_id,event_id,event_name,occurred_at,payload
