@@ -1,5 +1,5 @@
 import { withTenantTransaction } from "./tenant";
-import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
+import { WorkflowEntrypoint, tracing, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 import postgres from "postgres";
 import type { Identity } from "./types";
@@ -63,6 +63,8 @@ export function createReportRepository(connectionString: string, identity: Ident
 
 export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params> {
   async run(event: WorkflowEvent<Params>, step: WorkflowStep) {
+    return tracing.enterSpan("workflow.generate_sales_report", async span => {
+    span.setAttributes({ "workflow.name":"generate-sales-report-step-17", "tenant.organization_id":event.payload.tenant.orgId });
     const { reportId, tenant, tier } = event.payload;
     const starter = await step.do("verify-report-starter", async () => {
       const member = await this.env.AUTH_DB.prepare(
@@ -213,5 +215,6 @@ export class GenerateSalesReportWorkflow extends WorkflowEntrypoint<Env, Params>
     }));
     await db.end();
     return { reportId, status: "published" };
+    });
   }
 }
