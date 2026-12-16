@@ -32,3 +32,4 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: bash scripts/check-architecture.sh
+      - run: bash scripts/test-architecture-negative.sh

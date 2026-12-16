@@ -95,9 +95,9 @@
     {
       "id": "E10",
       "prompt": "Show the most recent orders.",
-      "expectedTool": "answer_business_question",
+      "expectedTool": "list_orders",
       "expectedArguments": {
-        "question": "recent_orders"
+        "limit": 10
       },
       "expectedWidget": "orders",
       "executionPolicy": "read-only"
