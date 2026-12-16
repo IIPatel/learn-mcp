@@ -120,3 +120,5 @@ jobs:
             console.log(JSON.stringify({mcpChallenge:"passed",oauthMetadata:"passed",sharedDatabase:"connected",enterpriseDatabase:"connected"}));
           })().catch(error=>{console.error(error);process.exit(1);});
           NODE
+
+# Validate Step 17 tracing spans and final tenant-boundary changes.
