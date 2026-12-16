@@ -27,10 +27,12 @@ const listed = await rpc("tools/list");
 const definitions = (listed.tools ?? []).map(t => ({ name: t.name, description: t.description ?? "", input_schema: t.inputSchema ?? { type:"object", properties:{} } }));
 const byName = new Map(definitions.map(t => [t.name,t]));
 const results = [];
+const readOnlyNames = new Set(["describe_schema","answer_business_question","list_orders","find_customers","get_company_settings","get_company_playbook","list_my_companies","get_report_status","list_recent_events","list_security_audit"]);
+const connectorConfigs = Object.fromEntries([...readOnlyNames].map(name => [name,{enabled:true}]));
 for (const item of cases) {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers: { "x-api-key": apiKey, "anthropic-version": "2026-10-21", "anthropic-beta":"mcp-client-2025-11-20", "content-type": "application/json" },
     body: JSON.stringify({ model: process.env.CLAUDE_EVAL_MODEL ?? "claude-sonnet-4-5", max_tokens: 512, messages: [{ role:"user", content:item.prompt }], tools:definitions, tool_choice:{type:"auto"} })
   });
   const payload = await response.json();
@@ -38,14 +40,29 @@ for (const item of cases) {
   const chosen = (payload.content ?? []).find(x => x.type === "tool_use");
   const choicePass = chosen?.name === item.expectedTool;
   let run = "skipped-write-or-choice-failed";
+  let connectorTool = null;
   if (choicePass && item.executionPolicy === "read-only") {
-    if (!byName.has(chosen.name)) throw new Error(`Chosen tool missing from live tools/list: ${chosen.name}`);
-    const called = await rpc("tools/call", { name: chosen.name, arguments: chosen.input ?? {} });
-    run = called?.isError ? "failed" : "passed";
+    const connectorResponse = await fetch("https://api.anthropic.com/v1/messages", {
+      method:"POST",
+      headers:{ "x-api-key":apiKey, "anthropic-version":"2026-10-21", "anthropic-beta":"mcp-client-2025-11-20", "content-type":"application/json" },
+      body:JSON.stringify({
+        model:process.env.CLAUDE_EVAL_MODEL ?? "claude-opus-5-5",
+        max_tokens:512,
+        messages:[{role:"user",content:item.prompt}],
+        mcp_servers:[{type:"url",url:base,name:"step17",authorization_token:token}],
+        tools:[{type:"mcp_toolset",mcp_server_name:"step17",default_config:{enabled:false},configs:connectorConfigs}]
+      })
+    });
+    const connectorPayload=await connectorResponse.json();
+    if(!connectorResponse.ok) throw new Error("Claude MCP connector "+connectorResponse.status+": "+JSON.stringify(connectorPayload).slice(0,700));
+    const used=(connectorPayload.content??[]).find(x=>x.type==="mcp_tool_use");
+    connectorTool=used?.name??null;
+    run=connectorTool===item.expectedTool?"passed":"failed";
   }
-  results.push({ id:item.id, expected:item.expectedTool, actual:chosen?.name ?? null, arguments:chosen?.input ?? null, choice:choicePass?"pass":"fail", readOnlyRun:run });
+  results.push({ id:item.id, expected:item.expectedTool, actual:chosen?.name ?? null, arguments:chosen?.input ?? null, choice:choicePass?"pass":"fail", connectorTool, readOnlyRun:run });
 }
 const passed = results.filter(x=>x.choice==="pass").length;
-const executed = results.filter(x=>x.readOnlyRun==="passed").length;
-console.log(JSON.stringify({ evaluatedAt:new Date().toISOString(), total:results.length, choicePassed:passed, readOnlyExecuted:executed, results },null,2));
-if (passed !== results.length) process.exitCode = 1;
+const readOnly = results.filter(x=>x.readOnlyRun==="passed").length;
+const readOnlyTotal = results.filter(x=>x.readOnlyRun!=="skipped-write-or-choice-failed").length;
+console.log(JSON.stringify({ evaluatedAt:new Date().toISOString(), total:results.length, choicePassed:passed, readOnlyConnectorPassed:readOnly, readOnlyConnectorTotal:readOnlyTotal, results },null,2));
+if (passed !== results.length || readOnly !== readOnlyTotal) process.exitCode = 1;

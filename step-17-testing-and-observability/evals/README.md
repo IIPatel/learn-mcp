@@ -1,6 +1,6 @@
 # Step 17 eval results
 
-The canonical eval set is `prompts.json` (30 cases). The automated script reads the live staging `tools/list`, asks Claude to select a tool and arguments, and executes only cases explicitly marked `read-only`. Write/admin/destructive cases are never executed by the automated run.
+The canonical eval set is `prompts.json` (30 cases). The automated script reads the live staging `tools/list`, asks Claude to select a tool and arguments, and runs a second Claude Messages API request through Anthropic's remote MCP connector with an explicit allowlist of read-only tools only. Write/admin/destructive tools remain disabled and are never executed by the automated run.
 
 ## Results
 
