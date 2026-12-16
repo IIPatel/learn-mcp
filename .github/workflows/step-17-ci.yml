@@ -11,6 +11,12 @@ on:
       - "step-17-testing-and-observability/**"
       - ".github/workflows/step-17-ci.yml"
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy the already-validated Step 17 build to Cloudflare"
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
@@ -41,3 +47,76 @@ jobs:
 # Re-run after Step 17 fixture and isolated test harness updates.
 
 # Validate centralized tenant transaction helper and isolated Step 17 source.
+
+  deploy:
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Deploy verified Step 17 release') }}
+    needs: validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --legacy-peer-deps --no-audit --no-fund
+      - run: |
+          npm run build:ui
+          npm run embed:widgets
+          npx cf build
+          test -s .cloudflare/output/v1/config.json
+          test -s .cloudflare/output/v1/workers/default/bundle/index.js
+      - name: Deploy verified Step 17 Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN2 }}
+          CLOUDFLARE_ACCOUNT_ID: "0fbeb03dd2ddaabc8f92d62ab83f781f"
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Repository secret CLOUDFLARE_API_TOKEN2 is not configured."; exit 1; }
+          if grep -Eq 'REPLACE_STEP17_(SHARED|ENTERPRISE)_HYPERDRIVE_ID' cloudflare.config.ts; then
+            echo "::error::Create both Step 17 Hyperdrive configurations and replace their IDs before deployment."
+            exit 1
+          fi
+          BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+          MIGRATION_SECRET="$(openssl rand -hex 32)"
+          CONFIRMATION_HMAC_KEY="$(openssl rand -hex 32)"
+          for value in "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY"; do
+            test "${#value}" -ge 32
+            echo "::add-mask::$value"
+          done
+          echo "MIGRATION_SECRET=$MIGRATION_SECRET" >> "$GITHUB_ENV"
+          secrets_file="$(mktemp)"
+          chmod 600 "$secrets_file"
+          trap 'rm -f "$secrets_file"' EXIT
+          printf 'BETTER_AUTH_SECRET=%s\nMIGRATION_SECRET=%s\nCONFIRMATION_HMAC_KEY=%s\n' "$BETTER_AUTH_SECRET" "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY" > "$secrets_file"
+          npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 17 testing and observability release"
+      - name: Apply the independent Step 17 authentication schema
+        env:
+          MIGRATION_SECRET: ${{ env.MIGRATION_SECRET }}
+        run: |
+          curl --fail-with-body -sS -X POST "https://learn-mcp-step-17.yolkova.workers.dev/__internal/migrate" -H "Authorization: Bearer $MIGRATION_SECRET"
+      - name: Verify live Step 17 OAuth, MCP challenge and both databases
+        env:
+          MIGRATION_SECRET: ${{ env.MIGRATION_SECRET }}
+        run: |
+          node <<'NODE'
+          (async () => {
+            const base = "https://learn-mcp-step-17.yolkova.workers.dev";
+            const mcp = await fetch(base + "/mcp", {
+              method:"POST",
+              headers:{"content-type":"application/json",accept:"application/json, text/event-stream","MCP-Protocol-Version":"2026-07-28"},
+              body:JSON.stringify({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:"2026-07-28",capabilities:{},clientInfo:{name:"step-17-release-smoke",version:"1.0.0"}}}),
+              redirect:"error"
+            });
+            const challenge=mcp.headers.get("www-authenticate")||"";
+            if (mcp.status!==401 || !challenge.toLowerCase().includes("resource_metadata")) throw new Error("Unauthenticated /mcp challenge failed.");
+            const metadata=await (await fetch(base+"/.well-known/oauth-protected-resource/mcp")).json();
+            if (metadata.resource!==base+"/mcp" || metadata.authorization_servers?.[0]!==base+"/api/auth") throw new Error("Step 17 protected-resource metadata mismatch: "+JSON.stringify(metadata));
+            const health=await fetch(base+"/__internal/db-health",{method:"POST",headers:{"Authorization":"Bearer "+process.env.MIGRATION_SECRET}});
+            const db=await health.json();
+            if(health.status!==200||db.ok!==true)throw new Error("Hyperdrive health check failed: "+JSON.stringify(db));
+            for(const tier of ["shared","enterprise"]){const x=db.databases?.[tier];if(!x||x.database!=="neondb"||!x.has_orders_table||!x.has_tasks_table||!x.has_report_jobs_table||!x.has_event_outbox_table)throw new Error("Step 17 "+tier+" DB check failed: "+JSON.stringify(x));}
+            console.log(JSON.stringify({mcpChallenge:"passed",oauthMetadata:"passed",sharedDatabase:"connected",enterpriseDatabase:"connected"}));
+          })().catch(error=>{console.error(error);process.exit(1);});
+          NODE
