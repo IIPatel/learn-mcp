@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { confirmationMatches, confirmationSummary, createConfirmationCodec, hashArguments, isDestructiveTool, markUntrustedToolResult, requiredScopesForTool, scopeChallengeForTool, untrustedDataText, validateBoundedText, type ConfirmationState } from "../src/security";
-const organizationClaim = "https://step16.example/claims/organization_id";
+const organizationClaim = "https://step17.example/claims/organization_id";
 const secret = "test-only-confirmation-secret-with-more-than-32-bytes";
 function context(userId: string, orgId: string, method = "tools/call") {
   return { http: { authInfo: { extra: { sub: userId, [organizationClaim]: orgId } } }, mcpReq: { method } } as never;
 }
-describe("Step 16 security controls", () => {
+describe("Step 17 security controls", () => {
   it("allows baseline MCP clients to read while keeping elevated tools separately scoped", () => {
     expect(requiredScopesForTool("list_orders")).toEqual(["mcp:tools"]);
     expect(requiredScopesForTool("get_company_settings")).toEqual(["mcp:tools"]);
