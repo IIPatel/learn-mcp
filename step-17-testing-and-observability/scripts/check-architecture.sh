@@ -21,6 +21,12 @@ else
   status=$?
   [[ $status -eq 1 ]] || fail "tool-schema search failed (grep exit $status)"
 fi
+if grep -RInE 'db\.begin|set_config\(' src --exclude=tenant.ts; then
+  fail "SQL transactions and set_config must be centralized in src/tenant.ts"
+else
+  status=$?
+  [[ $status -eq 1 ]] || fail "tenant-transaction search failed (grep exit $status)"
+fi
 grep -q 'tenantObjectName' src/index.ts || fail "MCP composition root no longer uses the tenant object-name helper"
 grep -q 'resolveTenantContext' src/index.ts || fail "MCP request path no longer resolves current tenant membership"
 echo "Architecture checks passed (static rules only)."
