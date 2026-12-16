@@ -122,3 +122,5 @@ jobs:
           NODE
 
 # Validate Step 17 tracing spans and final tenant-boundary changes.
+
+# Recheck Step 17 queue and workflow tracing types.
