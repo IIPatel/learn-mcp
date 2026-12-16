@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it, vi, afterEach } from "vitest";
 import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 
-const authOrigin = "https://learn-mcp-step-16.yolkova.workers.dev";
+const authOrigin = "https://learn-mcp-step-17.yolkova.workers.dev";
 const issuer = `${authOrigin}/api/auth`;
-const audience = "https://learn-mcp-step-16.yolkova.workers.dev/mcp";
+const audience = "https://learn-mcp-step-17.yolkova.workers.dev/mcp";
 const jwksUrl = `${authOrigin}/.well-known/jwks.json`;
 const encoder = new TextEncoder();
 
@@ -21,12 +21,12 @@ async function makeKeyPair() {
     ["sign", "verify"],
   );
   const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-  return { privateKey: pair.privateKey, jwk: { ...jwk, kid: "step16-test-key", alg: "RS256", use: "sig" } };
+  return { privateKey: pair.privateKey, jwk: { ...jwk, kid: "step17-test-key", alg: "RS256", use: "sig" } };
 }
 
 async function signToken(privateKey: CryptoKey, overrides: Record<string, unknown> = {}) {
   const now = Math.floor(Date.now() / 1000);
-  const header = base64url(encoder.encode(JSON.stringify({ alg: "RS256", kid: "step16-test-key", typ: "at+jwt" })));
+  const header = base64url(encoder.encode(JSON.stringify({ alg: "RS256", kid: "step17-test-key", typ: "at+jwt" })));
   const payload = base64url(encoder.encode(JSON.stringify({
     iss: issuer, aud: audience, sub: "user-a", azp: "test-client",
     scope: "openid mcp:tools", iat: now, exp: now + 300,
@@ -50,7 +50,7 @@ function makeHandler(callback = async (_request: Request, claims: Record<string,
   );
 }
 
-describe("Step 16-issued access tokens at the Step 15 resource boundary", () => {
+describe("Step 17-issued access tokens at the Step 17 resource boundary", () => {
   let trustedKeys: Awaited<ReturnType<typeof makeKeyPair>>;
   let attackerKeys: Awaited<ReturnType<typeof makeKeyPair>>;
   beforeAll(async () => {

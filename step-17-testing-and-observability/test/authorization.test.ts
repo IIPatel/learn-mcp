@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { requireTenantAdmin } from "../src/tenant";
 import { markUntrustedToolResult, scopeChallengeForTool } from "../src/security";
 
-describe("Step 16 authorization and untrusted tool-result boundary", () => {
+describe("Step 17 authorization and untrusted tool-result boundary", () => {
   it("allows current owner/admin roles and rejects a non-admin member", () => {
     expect(() => requireTenantAdmin({ role: "owner" })).not.toThrow();
     expect(() => requireTenantAdmin({ role: "admin" })).not.toThrow();

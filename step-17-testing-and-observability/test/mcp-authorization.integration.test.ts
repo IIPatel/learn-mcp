@@ -4,7 +4,7 @@ import { createMcpProtectedRequestHandler } from "@better-auth/mcp";
 import { requireScopes } from "@modelcontextprotocol/server";
 import { requireTenantAdmin } from "../src/tenant";
 
-const authOrigin = "https://learn-mcp-step-16.yolkova.workers.dev";
+const authOrigin = "https://learn-mcp-step-17.yolkova.workers.dev";
 const issuer = `${authOrigin}/api/auth`;
 const audience = `${authOrigin}/mcp`;
 const jwksUrl = `${authOrigin}/.well-known/jwks.json`;
@@ -20,13 +20,13 @@ async function keyPair() {
     true, ["sign","verify"],
   );
   const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
-  return { privateKey: pair.privateKey, jwk: { ...jwk, kid: "step16-mcp-role-test", alg: "RS256", use: "sig" } };
+  return { privateKey: pair.privateKey, jwk: { ...jwk, kid: "step17-mcp-role-test", alg: "RS256", use: "sig" } };
 }
 async function token(privateKey: CryptoKey) {
   const now = Math.floor(Date.now()/1000);
-  const header = b64(encoder.encode(JSON.stringify({ alg:"RS256", kid:"step16-mcp-role-test", typ:"at+jwt" })));
+  const header = b64(encoder.encode(JSON.stringify({ alg:"RS256", kid:"step17-mcp-role-test", typ:"at+jwt" })));
   const payload = b64(encoder.encode(JSON.stringify({
-    iss:issuer, aud:audience, sub:"synthetic-member", azp:"step16-test-client",
+    iss:issuer, aud:audience, sub:"synthetic-member", azp:"step17-test-client",
     scope:"openid mcp:tools stockroom:read stockroom:write stockroom:admin stockroom:destructive",
     iat:now, exp:now+300,
     [`${authOrigin}/claims/organization_id`]:"synthetic-org",
@@ -48,8 +48,8 @@ describe("authenticated MCP admin-role enforcement", () => {
     const protectedHandler = createMcpProtectedRequestHandler(
       { issuer, audience, jwksUrl, requiredScopes:["mcp:tools"], jwtVerifyOptions:{typ:"at+jwt",requiredClaims:["azp"]} },
       async (request, claims) => {
-        // Same MCP SDK HTTP handler and server-side role guard used by Step 16 tools.
-        const server = new McpServer({name:"step16-role-integration-test",version:"1.0.0"});
+        // Same MCP SDK HTTP handler and server-side role guard used by Step 17 tools.
+        const server = new McpServer({name:"step17-role-integration-test",version:"1.0.0"});
         server.registerTool("update_company_settings", {
           description:"Synthetic admin-only operation.",
           inputSchema:{},
@@ -59,7 +59,7 @@ describe("authenticated MCP admin-role enforcement", () => {
           return {structuredContent:{updated:true}};
         });
         return createMcpHandler(()=>server,{legacy:"stateless"}).fetch(request,{authInfo:{
-          token:bearer, clientId:"step16-test-client",
+          token:bearer, clientId:"step17-test-client",
           scopes:typeof claims.scope==="string"?claims.scope.split(/\s+/).filter(Boolean):[],
           expiresAt:typeof claims.exp==="number"?claims.exp:undefined,
           resource:new URL(audience), extra:claims,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exports } from "cloudflare:workers";
 
-describe("Step 16 company-scoped security audit", () => {
+describe("Step 17 company-scoped security audit", () => {
   it("shows events from all company members only to that company's audit namespace", async () => {
     const suffix = crypto.randomUUID();
     const companyA = exports.TenantAudit.getByName("test:company-a:" + suffix);
