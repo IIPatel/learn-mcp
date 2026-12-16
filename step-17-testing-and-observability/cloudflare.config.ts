@@ -21,7 +21,7 @@ export default defineConfig({
       COMPANY_SETTINGS: bindings.kv({ id: "fa9ab070e5eb4d1085a52baff0d6d3cf" }),
       // Dedicated least-privilege PostgreSQL roles; Hyperdrive caching is disabled for tenant-sensitive queries.
       HYPERDRIVE_SHARED: bindings.hyperdrive({ id: "REPLACE_STEP17_SHARED_HYPERDRIVE_ID", dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" } }),
-      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "d97bcccbdb74484aa4198d171106a788", dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" } }),
+      HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({ id: "REPLACE_STEP17_ENTERPRISE_HYPERDRIVE_ID", dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" } }),
       AI: bindings.ai(),
       GenerateSalesReportWorkflow: bindings.workflow({ name: "generate-sales-report-step-17", worker: "learn-mcp-step-17", exportName: "GenerateSalesReportWorkflow" }),
       ORDER_IMPORTS: bindings.queue({ name: "learn-mcp-step-17-order-imports" }),
