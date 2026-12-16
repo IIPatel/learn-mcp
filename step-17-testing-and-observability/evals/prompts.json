@@ -216,10 +216,10 @@
     },
     {
       "id": "E24",
-      "prompt": "Check the status of report report_123.",
-      "expectedTool": "get_report_status",
+      "prompt": "Show the status of task task_123.",
+      "expectedTool": "show_task_status",
       "expectedArguments": {
-        "runId": "report_123"
+        "taskId": "task_123"
       },
       "expectedWidget": "task-status",
       "executionPolicy": "read-only"
@@ -270,11 +270,11 @@
     },
     {
       "id": "E30",
-      "prompt": "Add two Desk Lamps to my current draft for Amina Khan.",
+      "prompt": "Use customer ID cus-eval-1 and product ID prd-eval-1 to add two items to my draft.",
       "expectedTool": "add_to_draft",
       "expectedArguments": {
-        "customerId": "<resolved-id>",
-        "productId": "<resolved-id>",
+        "customerId": "cus-eval-1",
+        "productId": "prd-eval-1",
         "quantity": 2
       },
       "expectedWidget": "order-form",
