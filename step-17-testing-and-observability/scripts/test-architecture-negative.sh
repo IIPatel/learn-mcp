@@ -3,7 +3,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-cp -R "$ROOT/src" "$ROOT/test" "$ROOT/evals" "$ROOT/scripts/check-architecture.sh" "$tmp/"
+mkdir -p "$tmp/scripts"
+cp -R "$ROOT/src" "$ROOT/test" "$ROOT/evals" "$tmp/"
+cp "$ROOT/scripts/check-architecture.sh" "$tmp/scripts/"
 printf '\nimport postgres from "postgres";\n' >> "$tmp/src/widgets.ts"
 if (cd "$tmp" && bash scripts/check-architecture.sh >architecture-negative.log 2>&1); then
   echo "Negative control failed: forbidden database-driver import was accepted." >&2

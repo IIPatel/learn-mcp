@@ -1,4 +1,4 @@
-name: Step 17 validation
+name: Step 17 validation # verify branch resources and tests
 on:
   push:
     branches: [bootcamp/step-17-testing-and-observability]
@@ -31,5 +31,7 @@ jobs:
       - run: node scripts/check-widgets.mjs
       - run: npx tsc --noEmit
       - run: npx vitest run
+      - run: node --check scripts/eval-mcp.mjs
+      - run: node --check scripts/live-smoke.mjs
       - run: bash scripts/check-architecture.sh
       - run: bash scripts/test-architecture-negative.sh
