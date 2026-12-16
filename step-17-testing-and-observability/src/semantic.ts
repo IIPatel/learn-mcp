@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { TenantContext } from "./tenant";
-import { createSemanticRepository, PRODUCT_LEXICAL_LOOKUP_SQL, PRODUCT_SEMANTIC_LOOKUP_SQL } from "./semantic-repository";
+import { createSemanticRepository } from "./semantic-repository";
 export { PRODUCT_LEXICAL_LOOKUP_SQL, PRODUCT_SEMANTIC_LOOKUP_SQL } from "./semantic-repository";
 
 export interface AiBinding {
