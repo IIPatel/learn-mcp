@@ -1,0 +1,34 @@
+name: Step 17 validation
+on:
+  push:
+    branches: [bootcamp/step-17-testing-and-observability]
+    paths:
+      - "step-17-testing-and-observability/**"
+      - ".github/workflows/step-17-ci.yml"
+  pull_request:
+    paths:
+      - "step-17-testing-and-observability/**"
+      - ".github/workflows/step-17-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:ui
+      - run: npm run embed:widgets
+      - run: node scripts/check-widgets.mjs
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: bash scripts/check-architecture.sh

@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "description": "Thirty realistic read/write prompts; automated choice evaluation only invokes the read-only model-selection phase. Write operations are excluded from remote execution.",
+  "cases": [
+    {
+      "id": "E01",
+      "prompt": "How much revenue did we make last month?",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "monthly_revenue"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E02",
+      "prompt": "Which products sold the most this quarter?",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "top_products"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E03",
+      "prompt": "Who are our top customers by spend?",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "best_customers"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E04",
+      "prompt": "Break revenue down by product category this year.",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "revenue_by_category"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E05",
+      "prompt": "How many orders have we received this month?",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "order_count"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E06",
+      "prompt": "What is our average order value?",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "average_order_value"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E07",
+      "prompt": "Which cities generate the most sales?",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "top_cities"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E08",
+      "prompt": "Show monthly order volume for the last year.",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "monthly_orders"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E09",
+      "prompt": "Which customers have ordered more than once?",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "repeat_customers"
+      },
+      "expectedWidget": "sales-summary",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E10",
+      "prompt": "Show the most recent orders.",
+      "expectedTool": "answer_business_question",
+      "expectedArguments": {
+        "question": "recent_orders"
+      },
+      "expectedWidget": "orders",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E11",
+      "prompt": "Find customer Amina Khan.",
+      "expectedTool": "find_customers",
+      "expectedArguments": {
+        "query": "Amina Khan"
+      },
+      "expectedWidget": "customers",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E12",
+      "prompt": "Look up customers matching amina@example.test.",
+      "expectedTool": "find_customers",
+      "expectedArguments": {
+        "query": "amina@example.test"
+      },
+      "expectedWidget": "customers",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E13",
+      "prompt": "Describe the database schema and available tables.",
+      "expectedTool": "describe_schema",
+      "expectedArguments": {},
+      "expectedWidget": "none",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E14",
+      "prompt": "Show my company settings.",
+      "expectedTool": "get_company_settings",
+      "expectedArguments": {},
+      "expectedWidget": "company-settings",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E15",
+      "prompt": "Change the monthly sales target to 12000.",
+      "expectedTool": "update_company_settings",
+      "expectedArguments": {
+        "salesTarget": 12000
+      },
+      "expectedWidget": "company-settings",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E16",
+      "prompt": "What is our company playbook?",
+      "expectedTool": "get_company_playbook",
+      "expectedArguments": {},
+      "expectedWidget": "company-playbook",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E17",
+      "prompt": "Set payment terms to Net 30.",
+      "expectedTool": "update_company_playbook",
+      "expectedArguments": {
+        "paymentTerms": "Net 30"
+      },
+      "expectedWidget": "company-playbook",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E18",
+      "prompt": "List the companies I belong to.",
+      "expectedTool": "list_my_companies",
+      "expectedArguments": {},
+      "expectedWidget": "companies",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E19",
+      "prompt": "Invite a staff member to my company.",
+      "expectedTool": "invite_member",
+      "expectedArguments": {},
+      "expectedWidget": "none",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E20",
+      "prompt": "Remove a former staff member from my company.",
+      "expectedTool": "remove_member",
+      "expectedArguments": {},
+      "expectedWidget": "none",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E21",
+      "prompt": "Close this company account.",
+      "expectedTool": "close_company",
+      "expectedArguments": {},
+      "expectedWidget": "none",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E22",
+      "prompt": "Start a sales report for the previous month.",
+      "expectedTool": "start_sales_report",
+      "expectedArguments": {},
+      "expectedWidget": "task-status",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E23",
+      "prompt": "Generate a sales report for the previous month.",
+      "expectedTool": "generate_sales_report",
+      "expectedArguments": {},
+      "expectedWidget": "sales-report",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E24",
+      "prompt": "Check the status of report report_123.",
+      "expectedTool": "get_report_status",
+      "expectedArguments": {
+        "reportId": "report_123"
+      },
+      "expectedWidget": "task-status",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E25",
+      "prompt": "Approve report report_123.",
+      "expectedTool": "approve_report",
+      "expectedArguments": {
+        "reportId": "report_123"
+      },
+      "expectedWidget": "sales-report",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E26",
+      "prompt": "Subscribe me to order.created events.",
+      "expectedTool": "subscribe_to_events",
+      "expectedArguments": {
+        "eventName": "order.created"
+      },
+      "expectedWidget": "none",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E27",
+      "prompt": "Show the latest business events.",
+      "expectedTool": "list_recent_events",
+      "expectedArguments": {},
+      "expectedWidget": "events",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E28",
+      "prompt": "What needs confirmation before I submit a destructive action?",
+      "expectedTool": "prepare_action_confirmation",
+      "expectedArguments": {},
+      "expectedWidget": "none",
+      "executionPolicy": "manual-only"
+    },
+    {
+      "id": "E29",
+      "prompt": "Show recent security audit entries.",
+      "expectedTool": "list_security_audit",
+      "expectedArguments": {},
+      "expectedWidget": "security-audit",
+      "executionPolicy": "read-only"
+    },
+    {
+      "id": "E30",
+      "prompt": "Add two Desk Lamps to my current draft for Amina Khan.",
+      "expectedTool": "add_to_draft",
+      "expectedArguments": {
+        "customerName": "Amina Khan",
+        "productName": "Desk Lamp",
+        "quantity": 2
+      },
+      "expectedWidget": "order-form",
+      "executionPolicy": "manual-only"
+    }
+  ]
+}
