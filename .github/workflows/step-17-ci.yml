@@ -37,3 +37,5 @@ jobs:
       - run: node --check scripts/live-smoke.mjs
       - run: bash scripts/check-architecture.sh
       - run: bash scripts/test-architecture-negative.sh
+
+# Re-run after Step 17 fixture and isolated test harness updates.
