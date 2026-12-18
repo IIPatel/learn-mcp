@@ -122,3 +122,5 @@ jobs:
 # Validate Step 17 tracing spans and final tenant-boundary changes.
 
 # Recheck Step 17 queue and workflow tracing types.
+
+# Hyperdrive IDs are populated; run the gated release deployment after validation.
