@@ -1,23 +1,41 @@
 # Step 17 deployment
 
-Worker: `learn-mcp-step-17` (not yet deployed)  
-Planned MCP endpoint: `https://learn-mcp-step-17.yolkova.workers.dev/mcp`  
-Git branch: `bootcamp/step-17-testing-and-observability`
+**Status: deployed and smoke-tested.**
 
-## Independent resources created
+- Worker: `learn-mcp-step-17`
+- Live MCP endpoint: `https://learn-mcp-step-17.yolkova.workers.dev/mcp`
+- Git branch: `bootcamp/step-17-testing-and-observability`
+- Cloudflare deployment ID: `07cecbb7-6734-475f-83fd-4b3a17e33b7c`
+- Active Worker version: `fb7e7468-7bb1-4d75-a9d8-354d2b0e527e` (100% traffic)
+- Deployment created: 2026-12-18
+- CI deployment run: [50214245141](https://github.com/IIPatel/learn-mcp/actions/runs/50214245141)
+
+## Independent resources
 
 - Neon project: `gentle-firefly-09639264`.
-- Shared branch: `step-17-shared` (`br-aged-frog-biaou9bd`), parent Step 16 shared branch.
-- Enterprise branch: `step-17-enterprise` (`br-wandering-brook-biaue6ta`), parent Step 16 enterprise branch.
+- Shared branch: `step-17-shared` (`br-aged-frog-biaou9bd`).
+- Enterprise branch: `step-17-enterprise` (`br-wandering-brook-biaue6ta`).
 - Dedicated D1 authentication database: `learn-mcp-step-17-auth` (`44a2f709-7a72-40af-8af0-bf5e867904c8`).
 - Dedicated company-settings KV namespace: `learn-mcp-step-17-company-settings` (`fa9ab070e5eb4d1085a52baff0d6d3cf`).
+- Hyperdrive shared: `learn-mcp-step-17-shared` (`084e3ee3aabd4a528eccdccc7c03e471`).
+- Hyperdrive enterprise: `learn-mcp-step-17-enterprise` (`cb8ec233086f49df96edec56866bef7b`).
 - Queues: `learn-mcp-step-17-order-imports`, `learn-mcp-step-17-order-imports-dlq`, `learn-mcp-step-17-business-events`, and `learn-mcp-step-17-business-events-dlq`.
-- Least-privilege database roles created on their respective branches: `mcp_step17_shared` and `mcp_step17_enterprise` (read/write, non-superuser, no RLS bypass).
-- Direct (unpooled) Neon endpoints: shared `ep-tiny-credit-biggul8o.c-5.ap-southeast-1.aws.neon.tech`; enterprise `ep-jolly-sun-bi51eohz.c-5.ap-southeast-1.aws.neon.tech`; port `5432`, database `neondb`.
-- Hyperdrive configurations are deliberately pending. Their credentials must be entered directly in Cloudflare; no Step 16 credentials or owner-level role is reused.
+- Additional bindings: Workers AI, `GenerateSalesReportWorkflow`, and the one-minute scheduled trigger.
+- Cloudflare Workers Logs and Traces are enabled.
 
-## Deployment gate
+## Deployment and live smoke checks
 
-Do not deploy until both Step 17 Hyperdrive configurations are created from the Step 17 branch endpoints using the matching `mcp_step17_*` roles, the IDs are set in `cloudflare.config.ts`, runtime secrets are configured, D1 and Neon migrations are applied, and CI passes. The shared and enterprise Hyperdrive configurations must each have query caching disabled.
+The successful deployment job uploaded the Worker and applied the D1 auth migration. Its live smoke checks confirmed:
 
-No Step 17 Worker is currently published, and the planned URL must not be described as live until deployment and the live smoke test succeed.
+- Unauthenticated `/mcp` returns HTTP 401 with a protected-resource challenge.
+- Protected-resource metadata points to the live `/mcp` endpoint and the Step 17 `/api/auth` authorization server.
+- `/sign-in` returns HTTP 200.
+- The public JWKS endpoint returns a key set.
+- Shared and enterprise Neon database connections are healthy, with the expected orders, tasks, report-jobs and event-outbox tables.
+- The smoke script reported `mcpChallenge`, `oauthMetadata`, `sharedDatabase` and `enterpriseDatabase` as passed.
+
+The later screenshot/evaluation documentation commits did not change Worker source or bindings. The most recent validation-only CI run is [50486326657](https://github.com/IIPatel/learn-mcp/actions/runs/50486326657); its validation job passed and deployment was skipped because that commit only added evidence/documentation.
+
+## Credentials and secrets
+
+Runtime secrets are configured through Cloudflare/GitHub Actions and are not stored in this repository. Do not add tokens, passwords, private keys, or connection strings to this file or to `.dev.vars.example`.
