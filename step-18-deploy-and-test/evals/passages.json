@@ -1,0 +1,14 @@
+[
+ {"org":"0e55e3cc-dff0-40f2-9906-71cb35a0ebbf","document":"discount-policy","line":1,"content":"The standard maximum discount for a new or existing customer is 15 percent."},
+ {"org":"0e55e3cc-dff0-40f2-9906-71cb35a0ebbf","document":"discount-policy","line":2,"content":"Any discount above 15 percent requires written approval from the sales manager before the quote is sent."},
+ {"org":"0e55e3cc-dff0-40f2-9906-71cb35a0ebbf","document":"returns-policy","line":1,"content":"Unopened products may be returned within 30 calendar days of delivery with proof of purchase."},
+ {"org":"0e55e3cc-dff0-40f2-9906-71cb35a0ebbf","document":"returns-policy","line":2,"content":"Opened products are not returnable unless they are damaged or defective on arrival."},
+ {"org":"0e55e3cc-dff0-40f2-9906-71cb35a0ebbf","document":"credit-policy","line":1,"content":"Approved business customers may purchase on net 30 payment terms from the invoice date."},
+ {"org":"0e55e3cc-dff0-40f2-9906-71cb35a0ebbf","document":"credit-policy","line":2,"content":"New customers and customers without an approved credit account must pay before shipment."},
+ {"org":"demo-stockroom","document":"discount-policy","line":1,"content":"The standard maximum discount for Stockroom customers is 10 percent."},
+ {"org":"demo-stockroom","document":"discount-policy","line":2,"content":"Any discount above 10 percent requires written approval from a company administrator before the quote is sent."},
+ {"org":"demo-stockroom","document":"returns-policy","line":1,"content":"Unopened Stockroom products may be returned within 14 calendar days of delivery with proof of purchase."},
+ {"org":"demo-stockroom","document":"returns-policy","line":2,"content":"Opened products are not returnable unless they are damaged or defective on arrival."},
+ {"org":"demo-stockroom","document":"credit-policy","line":1,"content":"Approved Stockroom business customers may purchase on net 15 payment terms from the invoice date."},
+ {"org":"demo-stockroom","document":"credit-policy","line":2,"content":"New Stockroom customers must pay in full before shipment; no credit is extended before approval."}
+]
