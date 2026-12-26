@@ -4,16 +4,16 @@ Live MCP URL: pending production deployment.
 
 ## Environment and resource map
 
-Cloudflare account: the connected second account.
+Cloudflare account: the connected third account (093099ad30747b639428dae6591d184c). The four Step 18 Hyperdrives are created here. The D1 and KV IDs currently in cloudflare.config.ts belong to the earlier account and are not present in this third account; they must be provisioned here before deployment.
 Neon project: `learn-mcp-step-18` (`wild-surf-63041156`), Singapore (`aws-ap-southeast-1`).
 
 Step 18 retains development, staging and production modes from the official step. Development is local-only (`cf dev`); it is not a third remote deployment. Its two logical tenant bindings use local JSON connection-string values. The `deploy:dev` script now runs `cf dev`, while remote deployments are staging and production only.
 
 | Environment | Worker / mode | Auth D1 | Company-settings KV | Business database |
 |---|---|---|---|---|
-| Development | `learn-mcp-step-18-dev` (local development mode) | `learn-mcp-step-18-auth-dev` (`9e935b59-e883-4565-afba-bbcd11b44b3a`) | `learn-mcp-step-18-company-settings-dev` (`7841a9bca687457b9bd14faf0af246d8`) | Local-only Postgres binding; no remote Hyperdrive |
-| Staging | `learn-mcp-step-18-staging` | `learn-mcp-step-18-auth-staging` (`9f1ce244-3d01-4fad-9d89-f0b9b9aac354`) | `learn-mcp-step-18-company-settings-staging` (`7d5ac88a5ea541dcbea4dedf1be7a913`) | Separate shared and enterprise Neon branches |
-| Production | `learn-mcp-step-18` | `learn-mcp-step-18-auth` (`021bcbfc-cc42-4bbb-8ba8-3681181b07eb`) | `learn-mcp-step-18-company-settings` (`f73218680bf040d3aca109cc301bb6ce`) | Separate shared and enterprise Neon branches |
+| Development | `learn-mcp-step-18-dev` (local development mode) | `learn-mcp-step-18-auth-dev` (not yet provisioned in the third account) | `learn-mcp-step-18-company-settings-dev` (not yet provisioned in the third account) | Local-only Postgres binding; no remote Hyperdrive |
+| Staging | `learn-mcp-step-18-staging` | `learn-mcp-step-18-auth-staging` (not yet provisioned in the third account) | `learn-mcp-step-18-company-settings-staging` (not yet provisioned in the third account) | Separate shared and enterprise Neon branches |
+| Production | `learn-mcp-step-18` | `learn-mcp-step-18-auth` (not yet provisioned in the third account) | `learn-mcp-step-18-company-settings` (not yet provisioned in the third account) | Separate shared and enterprise Neon branches |
 
 ## Four required remote Hyperdrive connections
 
@@ -21,14 +21,14 @@ The application deliberately preserves Step 7's shared-versus-enterprise tenant 
 
 All four targets were verified by connecting to the branch with the designated least-privilege role and running `SELECT current_database(), current_user`. Every database is named `neondb`; the endpoint hosts below are the exact Neon compute hosts.
 
-| Hyperdrive config name | Environment / tier | Neon branch | Endpoint host | Database | Role |
+| Hyperdrive config name | Hyperdrive ID | Environment / tier | Neon branch | Endpoint host | Database | Role |
 |---|---|---|---|---|---|
-| `learn-mcp-step-18-staging-shared` | Staging / shared | `step-18-staging` | `ep-ancient-feather-bif2yn3l.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_connector` |
-| `learn-mcp-step-18-staging-enterprise` | Staging / enterprise | `step-18-staging-enterprise` | `ep-autumn-dust-bidj3m67.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_enterprise_connector` |
-| `learn-mcp-step-18-production-shared` | Production / shared | `main` | `ep-super-water-bid0xc77.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_connector` |
-| `learn-mcp-step-18-production-enterprise` | Production / enterprise | `step-18-production-enterprise` | `ep-cold-shadow-biia1h4z.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_enterprise_connector` |
+| `learn-mcp-step-18-staging-shared` | `d0fc1444044a410e8b29f51c34fc329d` | Staging / shared | `step-18-staging` | `ep-ancient-feather-bif2yn3l.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_connector` |
+| `learn-mcp-step-18-staging-enterprise` | `ed9f4c92d1aa42a49d5d273775ad2217` | Staging / enterprise | `step-18-staging-enterprise` | `ep-autumn-dust-bidj3m67.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_enterprise_connector` |
+| `learn-mcp-step-18-production-shared` | `cbec728524bb49379e2b8256d8a78905` | Production / shared | `main` | `ep-super-water-bid0xc77.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_connector` |
+| `learn-mcp-step-18-production-enterprise` | `acd2fc6b0c434da3bb6934a90e045baa` | Production / enterprise | `step-18-production-enterprise` | `ep-cold-shadow-biia1h4z.c-5.ap-southeast-1.aws.neon.tech` | `neondb` | `mcp_enterprise_connector` |
 
-For every Hyperdrive config: PostgreSQL, port `5432`, TLS/SSL required, caching disabled, origin connection limit `10`. Use the password for the named role on that exact Neon branch. Do not reuse a role password from another branch. Never commit or share passwords.
+For every Hyperdrive config: PostgreSQL, port `5432`, direct Neon endpoint (not `-pooler`), TLS/SSL required, caching disabled, origin connection limit `10`. All four settings were corrected and re-read from Cloudflare after creation. Use the password for the named role on that exact Neon branch. Do not reuse a role password from another branch. Never commit or share passwords.
 
 The Step 18 `cloudflare.config.ts` now has four Hyperdrive ID slots (two per remote environment). Development uses local JSON bindings for both logical tenant tiers and has no remote Hyperdrive IDs. `deploy:dev` starts `cf dev`; only staging and production have remote deploy scripts.
 
@@ -36,7 +36,7 @@ The six previously provisioned Neon branches remain untouched. The development b
 
 ## Cloudflare asynchronous resources
 
-Each environment has its own four Queues (order imports, order-import DLQ, business events, business-events DLQ), its own D1 auth database and its own KV company-settings namespace. Durable Object namespaces and Workflow bindings are namespaced by the environment-specific Worker.
+The third account currently has no D1 databases or KV namespaces. The names and IDs still present in `cloudflare.config.ts` were created under the earlier account and cannot be used by a Worker deployed to this third account. Provision three D1 auth databases and three KV namespaces here before deploying. The environment-specific queue and Workflow bindings also need to be verified in this account.
 
 ## Verification and release
 
@@ -51,3 +51,12 @@ Each environment has its own four Queues (order imports, order-import DLQ, busin
 - What I learned:
 - What was hard and how I got past it:
 - What I will learn next:
+
+## Automatic new-tenant sample data
+
+- New user signup creates a personal organization and admin membership, then marks its D1 `tenant_config.seedStatus` as pending.
+- The auth hook invokes `public.seed_tenant_demo(org_id)` against both shared and enterprise Hyperdrive databases. A transient failure leaves the status pending; the next session creation retries.
+- The PostgreSQL routine copies tenant-owned customers, categories, products, orders, order items and staging rows from `demo-stockroom`, and creates default company settings and playbook rows. It uses a transaction-scoped advisory lock and is idempotent.
+- The routine and all Step 18 PostgreSQL migrations (001–014) are installed on all four staging/production Neon branches. The enterprise connector role receives its own least-privilege table grants on enterprise branches.
+- Verified a fresh synthetic tenant on shared and enterprise branches: 5 customers, 4 categories, 4 products, 53 orders, 61 order items, plus settings and playbook. Repeated seeding did not duplicate rows; all synthetic test rows were removed afterwards.
+- D1 `tenant_config` migration 0001 now includes `seedStatus`; it will be applied when the third account's D1 databases are provisioned.
