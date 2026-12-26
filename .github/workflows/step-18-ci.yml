@@ -17,6 +17,8 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    env:
+      BETTER_AUTH_SECRET: ci-only-not-a-production-secret-2026
     defaults:
       run:
         working-directory: step-18-deploy-and-test
