@@ -23,11 +23,19 @@ export { GenerateSalesReportWorkflow } from "./workflow";
 export { UserState } from "./user-state";
 export { TenantAudit } from "./audit";
 
-// Step 07 routes every verified company context to one of the two dedicated Hyperdrive bindings.
-const AUTH_ORIGIN = "https://learn-mcp-step-17.yolkova.workers.dev";
+// Step 07 routes each verified company to the shared or enterprise database binding.
+type Step18ConfigEnv = typeof env & {
+  APP_NAME?: string;
+  BETTER_AUTH_URL?: string;
+  ORDER_IMPORTS_QUEUE_NAME?: string;
+  ORDER_IMPORTS_DLQ_NAME?: string;
+  BUSINESS_EVENTS_QUEUE_NAME?: string;
+  BUSINESS_EVENTS_DLQ_NAME?: string;
+};
+const configEnv = env as Step18ConfigEnv;
+const AUTH_ORIGIN = configEnv.BETTER_AUTH_URL ?? "https://learn-mcp-step-18.yolkova.workers.dev";
 const AUTH_ISSUER = `${AUTH_ORIGIN}/api/auth`;
-const resource = "https://learn-mcp-step-17.yolkova.workers.dev/mcp";
-// Step 17 signs its own organization claim using its issuer origin.
+const resource = `${AUTH_ORIGIN}/mcp`;
 const organizationClaim = `${AUTH_ORIGIN}/claims/organization_id`;
 const CONFIRMATION_INPUT_SCHEMA = z.object({ confirmationText: z.literal("CONFIRM") });
 const ALLOWED_ORIGINS = new Set([AUTH_ORIGIN, "https://claude.ai", "https://chatgpt.com", "https://www.chatgpt.com", "https://chat.openai.com"]);
@@ -61,7 +69,7 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
   const tenantAudit = exports.TenantAudit.getByName(tenant.orgId);
   const enforceWriteLimit = async () => { const limit = await userState.consumeWriteCall(); if (!limit.allowed) throw new Error("RATE_LIMITED: You have used 20 write calls in this minute. Try again at " + new Date(limit.retryAt).toISOString() + "; retrying before then will not work."); };
   const sales = createSalesRepository(connectionString, identity);
-  const server = new McpServer({ name: "learn-mcp-step-17", version: "1.0.0" }, { requestState: { verify: confirmationCodec.verify } });
+  const server = new McpServer({ name: configEnv.APP_NAME ?? "learn-mcp-step-18", version: "1.0.0" }, { requestState: { verify: confirmationCodec.verify } });
   type Step17ToolContext = { mcpReq: { requestState<T>(): T | undefined; inputResponses?: unknown } };
   type Step17Handler = (...args: unknown[]) => unknown;
   const registration = server as unknown as { registerTool: (name:string,config:Record<string,unknown>,handler:Step17Handler)=>unknown };
@@ -198,7 +206,7 @@ Composite tenant keys prevent cross-company references." }] };
       messages.push({ body: { importId, tenant: tenantEnvelope(tenant), rows: rows.slice(offset, offset + 50) } satisfies ImportMessage });
     }
     try {
-      await tracing.enterSpan("queue.publish_order_imports", async span => { span.setAttribute("messaging.destination.name","learn-mcp-step-17-order-imports"); span.setAttribute("messaging.batch.message_count",messages.length); await queueBinding.sendBatch(messages); });
+      await tracing.enterSpan("queue.publish_order_imports", async span => { span.setAttribute("messaging.destination.name",configEnv.ORDER_IMPORTS_QUEUE_NAME ?? "learn-mcp-step-18-order-imports"); span.setAttribute("messaging.batch.message_count",messages.length); await queueBinding.sendBatch(messages); });
     } catch (error) {
       await imports.failRows(importId, rows, "The queue could not accept this import. Please start a new import after checking the service.", "failed");
       throw error;
@@ -675,7 +683,7 @@ async function handleTaskProtocolRequest(
       },
       _meta: {
         "io.modelcontextprotocol/serverInfo": {
-          name: "learn-mcp-step-17",
+          name: configEnv.APP_NAME ?? "learn-mcp-step-18",
           version: "1.0.0",
         },
       },
@@ -914,7 +922,7 @@ export default {
   async queue(batch: MessageBatch<unknown>, runtimeEnv: Env): Promise<void> {
     return tracing.enterSpan("queue.consume", async span => {
     span.setAttributes({ "messaging.destination.name":batch.queue, "messaging.batch.message_count":batch.messages.length });
-    if (batch.queue === "learn-mcp-step-17-business-events" || batch.queue === "learn-mcp-step-17-business-events-dlq") {
+    if (batch.queue === (configEnv.BUSINESS_EVENTS_QUEUE_NAME ?? "learn-mcp-step-18-business-events") || batch.queue === (configEnv.BUSINESS_EVENTS_DLQ_NAME ?? "learn-mcp-step-18-business-events-dlq")) {
       for (const message of batch.messages) {
         try {
           const event = message.body as BusinessEvent;
@@ -941,7 +949,7 @@ export default {
       }
       return;
     }
-    const deadLetter = batch.queue === "learn-mcp-step-17-order-imports-dlq";
+    const deadLetter = batch.queue === (configEnv.ORDER_IMPORTS_DLQ_NAME ?? "learn-mcp-step-18-order-imports-dlq");
     for (const message of batch.messages) {
       try {
         const payload = message.body as ImportMessage;
