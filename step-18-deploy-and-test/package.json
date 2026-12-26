@@ -21,7 +21,7 @@
     "test:unit": "node scripts/test-with-vars.mjs",
     "typecheck:bootstrap": "npm run build:ui && npm run embed:widgets && node scripts/check-widgets.mjs && cf workers types && tsc --noEmit",
     "build": "cf build",
-    "db:migrate:d1": "cf d1 migrations apply 021bcbfc-cc42-4bbb-8ba8-3681181b07eb --dir migrations",
+    "db:migrate:d1": "cf d1 migrations apply 6dee3721-3441-4395-8c91-dd2a76573adc --dir migrations",
     "check:migration:events": "node scripts/check-event-migration.mjs",
     "check:security": "node scripts/check-security-hygiene.mjs",
     "evals": "node scripts/eval-mcp.mjs",
@@ -29,8 +29,8 @@
     "deploy:dev": "npm run build:ui && npm run embed:widgets && cf dev",
     "deploy:staging": "npm run build:ui && npm run embed:widgets && cf deploy --mode staging",
     "deploy:production": "npm run build:ui && npm run embed:widgets && cf deploy --mode production",
-    "db:migrate:d1:dev": "cf d1 migrations apply 9e935b59-e883-4565-afba-bbcd11b44b3a --dir migrations",
-    "db:migrate:d1:staging": "cf d1 migrations apply 9f1ce244-3d01-4fad-9d89-f0b9b9aac354 --dir migrations"
+    "db:migrate:d1:dev": "cf d1 migrations apply 52d90ecc-9c37-4267-84dd-e40f617d4d32 --dir migrations",
+    "db:migrate:d1:staging": "cf d1 migrations apply df365d98-8104-4c42-9cf1-0cfbe08b6965 --dir migrations"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
