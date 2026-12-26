@@ -11,9 +11,9 @@ Step 18 retains development, staging and production modes from the official step
 
 | Environment | Worker / mode | Auth D1 | Company-settings KV | Business database |
 |---|---|---|---|---|
-| Development | `learn-mcp-step-18-dev` (local development mode) | `learn-mcp-step-18-auth-dev` (not yet provisioned in the third account) | `learn-mcp-step-18-company-settings-dev` (not yet provisioned in the third account) | Local-only Postgres binding; no remote Hyperdrive |
-| Staging | `learn-mcp-step-18-staging` | `learn-mcp-step-18-auth-staging` (not yet provisioned in the third account) | `learn-mcp-step-18-company-settings-staging` (not yet provisioned in the third account) | Separate shared and enterprise Neon branches |
-| Production | `learn-mcp-step-18` | `learn-mcp-step-18-auth` (not yet provisioned in the third account) | `learn-mcp-step-18-company-settings` (not yet provisioned in the third account) | Separate shared and enterprise Neon branches |
+| Development | `learn-mcp-step-18-dev` (local development mode) | `learn-mcp-step-18-auth-dev` (`52d90ecc-9c37-4267-84dd-e40f617d4d32`) | `learn-mcp-step-18-company-settings-dev` (`24d64a58fa654f0a9a772b56d305ceef`) | Local-only Postgres binding; no remote Hyperdrive |
+| Staging | `learn-mcp-step-18-staging` | `learn-mcp-step-18-auth-staging` (`df365d98-8104-4c42-9cf1-0cfbe08b6965`) | `learn-mcp-step-18-company-settings-staging` (`298c4005c7b745fc8d2fe29cc877ef5d`) | Separate shared and enterprise Neon branches |
+| Production | `learn-mcp-step-18` | `learn-mcp-step-18-auth` (`6dee3721-3441-4395-8c91-dd2a76573adc`) | `learn-mcp-step-18-company-settings` (`f1706d524ce04f5d8f25255c50e350c0`) | Separate shared and enterprise Neon branches |
 
 ## Four required remote Hyperdrive connections
 
@@ -36,7 +36,7 @@ The six previously provisioned Neon branches remain untouched. The development b
 
 ## Cloudflare asynchronous resources
 
-The third account currently has no D1 databases or KV namespaces. The names and IDs still present in `cloudflare.config.ts` were created under the earlier account and cannot be used by a Worker deployed to this third account. Provision three D1 auth databases and three KV namespaces here before deploying. The environment-specific queue and Workflow bindings also need to be verified in this account.
+The third account now has three APAC D1 auth databases, three KV company-settings namespaces, and eight staging/production Queues (including their DLQs). The D1 `tenant_config` migration has been applied and verified in all three databases. The two environment-specific Workflow bindings are expected to be provisioned by the Worker deployment and are not yet present.
 
 ## Verification and release
 
@@ -60,3 +60,11 @@ The third account currently has no D1 databases or KV namespaces. The names and 
 - The routine and all Step 18 PostgreSQL migrations (001–014) are installed on all four staging/production Neon branches. The enterprise connector role receives its own least-privilege table grants on enterprise branches.
 - Verified a fresh synthetic tenant on shared and enterprise branches: 5 customers, 4 categories, 4 products, 53 orders, 61 order items, plus settings and playbook. Repeated seeding did not duplicate rows; all synthetic test rows were removed afterwards.
 - D1 `tenant_config` migration 0001 now includes `seedStatus`; it will be applied when the third account's D1 databases are provisioned.
+
+
+## Third-account resource IDs
+
+- D1: dev `52d90ecc-9c37-4267-84dd-e40f617d4d32`; staging `df365d98-8104-4c42-9cf1-0cfbe08b6965`; production `6dee3721-3441-4395-8c91-dd2a76573adc`.
+- KV: dev `24d64a58fa654f0a9a772b56d305ceef`; staging `298c4005c7b745fc8d2fe29cc877ef5d`; production `f1706d524ce04f5d8f25255c50e350c0`.
+- Eight staging/production queues have been created with the exact names in `cloudflare.config.ts`.
+- The Worker has not yet been deployed; Workflow bindings, Worker secrets and live signup verification remain outstanding.
