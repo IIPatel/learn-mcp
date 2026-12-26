@@ -68,3 +68,5 @@ The third account now has three APAC D1 auth databases, three KV company-setting
 - KV: dev `24d64a58fa654f0a9a772b56d305ceef`; staging `298c4005c7b745fc8d2fe29cc877ef5d`; production `f1706d524ce04f5d8f25255c50e350c0`.
 - Eight staging/production queues have been created with the exact names in `cloudflare.config.ts`.
 - The Worker has not yet been deployed; Workflow bindings, Worker secrets and live signup verification remain outstanding.
+
+- GitHub Actions Step 18 CI run `51963549924` passed: `typecheck:bootstrap` and all 136 tests across 22 files. The only outstanding release step is deploying the Worker and verifying the live signup path.
