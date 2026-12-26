@@ -33,4 +33,13 @@ DROP POLICY IF EXISTS tenant_isolation ON public.policy_passages;
 CREATE POLICY tenant_isolation ON public.policy_passages USING (org_id = current_setting('app.tenant_id', true)) WITH CHECK (org_id = current_setting('app.tenant_id', true));
 CREATE INDEX IF NOT EXISTS policy_passages_embedding_hnsw ON public.policy_passages USING hnsw (embedding vector_cosine_ops) WITH (m=16, ef_construction=64);
 CREATE INDEX IF NOT EXISTS products_description_embedding_hnsw ON public.products USING hnsw (description_embedding vector_cosine_ops) WHERE description_embedding IS NOT NULL;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.policy_documents, public.policy_passages TO mcp_step08;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.policy_documents, public.policy_passages TO mcp_connector;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_enterprise_connector') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.policy_documents, public.policy_passages TO mcp_enterprise_connector;
+  END IF;
+END;
+$$;
