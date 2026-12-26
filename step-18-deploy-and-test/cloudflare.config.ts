@@ -18,8 +18,8 @@ const environments = {
   dev: {
     workerName: "learn-mcp-step-18-dev",
     origin: "https://learn-mcp-step-18-dev.yolkova.workers.dev",
-    d1: { name: "learn-mcp-step-18-auth-dev", id: "9e935b59-e883-4565-afba-bbcd11b44b3a" },
-    kv: "7841a9bca687457b9bd14faf0af246d8",
+    d1: { name: "learn-mcp-step-18-auth-dev", id: "52d90ecc-9c37-4267-84dd-e40f617d4d32" },
+    kv: "24d64a58fa654f0a9a772b56d305ceef",
     queues: {
       imports: "learn-mcp-step-18-order-imports-dev",
       importsDlq: "learn-mcp-step-18-order-imports-dlq-dev",
@@ -31,8 +31,8 @@ const environments = {
   staging: {
     workerName: "learn-mcp-step-18-staging",
     origin: "https://learn-mcp-step-18-staging.yolkova.workers.dev",
-    d1: { name: "learn-mcp-step-18-auth-staging", id: "9f1ce244-3d01-4fad-9d89-f0b9b9aac354" },
-    kv: "7d5ac88a5ea541dcbea4dedf1be7a913",
+    d1: { name: "learn-mcp-step-18-auth-staging", id: "df365d98-8104-4c42-9cf1-0cfbe08b6965" },
+    kv: "298c4005c7b745fc8d2fe29cc877ef5d",
     queues: {
       imports: "learn-mcp-step-18-order-imports-staging",
       importsDlq: "learn-mcp-step-18-order-imports-dlq-staging",
@@ -44,8 +44,8 @@ const environments = {
   production: {
     workerName: "learn-mcp-step-18",
     origin: "https://learn-mcp-step-18.yolkova.workers.dev",
-    d1: { name: "learn-mcp-step-18-auth", id: "021bcbfc-cc42-4bbb-8ba8-3681181b07eb" },
-    kv: "f73218680bf040d3aca109cc301bb6ce",
+    d1: { name: "learn-mcp-step-18-auth", id: "6dee3721-3441-4395-8c91-dd2a76573adc" },
+    kv: "f1706d524ce04f5d8f25255c50e350c0",
     queues: {
       imports: "learn-mcp-step-18-order-imports",
       importsDlq: "learn-mcp-step-18-order-imports-dlq",
