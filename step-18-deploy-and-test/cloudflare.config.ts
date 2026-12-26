@@ -1,11 +1,9 @@
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
+// Remote Hyperdrive connections exist only for staging and production.
+// Local development uses local Postgres bindings and does not consume account quota.
 const HYPERDRIVE_IDS = {
-  dev: {
-    shared: "REPLACE_WITH_STEP18_DEV_SHARED_HYPERDRIVE_ID",
-    enterprise: "REPLACE_WITH_STEP18_DEV_ENTERPRISE_HYPERDRIVE_ID",
-  },
   staging: {
     shared: "REPLACE_WITH_STEP18_STAGING_SHARED_HYPERDRIVE_ID",
     enterprise: "REPLACE_WITH_STEP18_STAGING_ENTERPRISE_HYPERDRIVE_ID",
@@ -61,7 +59,29 @@ const environments = {
 export default defineConfig(({ mode }) => {
   const environment = mode === "production" ? "production" : mode === "staging" ? "staging" : "dev";
   const selected = environments[environment];
-  const hyperdrive = HYPERDRIVE_IDS[environment];
+  const hyperdrive = environment === "dev" ? null : HYPERDRIVE_IDS[environment];
+
+  const databaseBindings = environment === "dev"
+    ? {
+        // Both tiers remain separately routed in application code; local development
+        // uses the same local Postgres service unless a dedicated local enterprise DB is supplied.
+        HYPERDRIVE_SHARED: bindings.hyperdrive({
+          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
+        }),
+        HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
+          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
+        }),
+      }
+    : {
+        HYPERDRIVE_SHARED: bindings.hyperdrive({
+          id: hyperdrive.shared,
+          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
+        }),
+        HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
+          id: hyperdrive.enterprise,
+          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
+        }),
+      };
 
   return {
     worker: {
@@ -85,16 +105,8 @@ export default defineConfig(({ mode }) => {
         BUSINESS_EVENTS_DLQ_NAME: bindings.text(selected.queues.eventsDlq),
         AUTH_DB: bindings.d1({ name: selected.d1.name, id: selected.d1.id }),
         COMPANY_SETTINGS: bindings.kv({ id: selected.kv }),
-        // One shared-tier and one enterprise-tier database connection per environment.
-        // Hyperdrive caching must remain disabled for tenant-sensitive queries.
-        HYPERDRIVE_SHARED: bindings.hyperdrive({
-          id: hyperdrive.shared,
-          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
-        }),
-        HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
-          id: hyperdrive.enterprise,
-          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
-        }),
+        // Tenant tier routing remains intact; only local development shares a local Postgres endpoint.
+        ...databaseBindings,
         AI: bindings.ai(),
         GenerateSalesReportWorkflow: bindings.workflow({
           name: selected.workflow,
