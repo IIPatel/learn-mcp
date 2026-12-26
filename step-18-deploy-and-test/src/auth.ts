@@ -3,6 +3,7 @@ import { betterAuth } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { cimd } from "@better-auth/cimd";
+import postgres from "postgres";
 import { fetchClientMetadataResource } from "./cimd-transport";
 
 type RuntimeEnv = typeof env & { BETTER_AUTH_SECRET: string };
@@ -15,6 +16,51 @@ const authSecret = runtimeEnv.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECR
 
 if (!authSecret) {
   throw new Error("BETTER_AUTH_SECRET must be configured.");
+}
+
+/**
+ * Seed both isolation-tier databases for each organization. The database-side
+ * SECURITY DEFINER routine copies the demo fixture under the new org_id while
+ * preserving the PostgreSQL RLS boundary for normal application queries.
+ */
+async function seedTenantDatabases(organizationId: string): Promise<void> {
+  const connectionStrings = [
+    runtimeEnv.HYPERDRIVE_SHARED.connectionString,
+    runtimeEnv.HYPERDRIVE_ENTERPRISE.connectionString,
+  ];
+  for (const connectionString of new Set(connectionStrings)) {
+    const db = postgres(connectionString, { max: 1, prepare: false, connect_timeout: 10 });
+    try {
+      await db`SELECT public.seed_tenant_demo(${organizationId})`;
+    } finally {
+      await db.end({ timeout: 5 });
+    }
+  }
+}
+
+async function ensureTenantSeeded(organizationId: string): Promise<void> {
+  await runtimeEnv.AUTH_DB.prepare(
+    "INSERT OR IGNORE INTO tenant_config (organizationId, tier, databaseBinding, updatedAt, seedStatus) VALUES (?, 'shared', 'HYPERDRIVE_SHARED', ?, 'pending')",
+  ).bind(organizationId, Date.now()).run();
+
+  const state = await runtimeEnv.AUTH_DB.prepare(
+    "SELECT seedStatus FROM tenant_config WHERE organizationId = ? LIMIT 1",
+  ).bind(organizationId).first<{ seedStatus: string }>();
+  if (state?.seedStatus === "complete") return;
+
+  // A failed first attempt remains pending and is retried on the user's next
+  // session creation. The database routine itself is idempotent.
+  try {
+    await seedTenantDatabases(organizationId);
+    await runtimeEnv.AUTH_DB.prepare(
+      "UPDATE tenant_config SET seedStatus = 'complete', updatedAt = ? WHERE organizationId = ?",
+    ).bind(Date.now(), organizationId).run();
+  } catch (error) {
+    console.error("tenant_seed_provisioning_failed", {
+      organizationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 /**
@@ -41,11 +87,14 @@ export const auth = betterAuth({
       create: {
         after: async (user) => {
           const existing = await runtimeEnv.AUTH_DB
-            .prepare("SELECT id FROM member WHERE userId = ? LIMIT 1")
+            .prepare("SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt ASC LIMIT 1")
             .bind(user.id)
-            .first<{ id: string }>();
+            .first<{ organizationId: string }>();
 
-          if (existing) return;
+          if (existing) {
+            await ensureTenantSeeded(existing.organizationId);
+            return;
+          }
 
           const now = Date.now();
           const organizationId = crypto.randomUUID();
@@ -60,14 +109,25 @@ export const auth = betterAuth({
             runtimeEnv.AUTH_DB.prepare(
               "INSERT INTO member (id, organizationId, userId, role, createdAt) VALUES (?, ?, ?, ?, ?)",
             ).bind(memberId, organizationId, user.id, "admin", now),
+            runtimeEnv.AUTH_DB.prepare(
+              "INSERT INTO tenant_config (organizationId, tier, databaseBinding, updatedAt, seedStatus) VALUES (?, 'shared', 'HYPERDRIVE_SHARED', ?, 'pending')",
+            ).bind(organizationId, now),
           ]);
+          await ensureTenantSeeded(organizationId);
         },
       },
     },
     session: {
       create: {
         before: async (session) => {
-          if (session.activeOrganizationId) return;
+          if (session.activeOrganizationId) {
+            const activeMembership = await runtimeEnv.AUTH_DB
+              .prepare("SELECT organizationId FROM member WHERE userId = ? AND organizationId = ? LIMIT 1")
+              .bind(session.userId, session.activeOrganizationId)
+              .first<{ organizationId: string }>();
+            if (activeMembership) await ensureTenantSeeded(activeMembership.organizationId);
+            return;
+          }
 
           const membership = await runtimeEnv.AUTH_DB
             .prepare(
@@ -77,6 +137,7 @@ export const auth = betterAuth({
             .first<{ organizationId: string }>();
 
           if (!membership) return;
+          await ensureTenantSeeded(membership.organizationId);
 
           return {
             data: {
