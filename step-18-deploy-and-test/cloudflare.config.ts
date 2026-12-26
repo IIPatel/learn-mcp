@@ -65,12 +65,8 @@ export default defineConfig(({ mode }) => {
     ? {
         // Both tiers remain separately routed in application code; local development
         // uses the same local Postgres service unless a dedicated local enterprise DB is supplied.
-        HYPERDRIVE_SHARED: bindings.hyperdrive({
-          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
-        }),
-        HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
-          dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
-        }),
+        HYPERDRIVE_SHARED: bindings.json({ connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" }),
+        HYPERDRIVE_ENTERPRISE: bindings.json({ connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" }),
       }
     : {
         HYPERDRIVE_SHARED: bindings.hyperdrive({
