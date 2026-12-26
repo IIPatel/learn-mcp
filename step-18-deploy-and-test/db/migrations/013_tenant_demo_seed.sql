@@ -19,6 +19,9 @@ BEGIN
     RAISE EXCEPTION 'A non-demo tenant organization ID is required';
   END IF;
 
+  -- Serialize concurrent sign-ins and signup callbacks for this organization.
+  PERFORM pg_advisory_xact_lock(hashtext(target_org), 18);
+
   -- Idempotency: a partially or fully provisioned tenant is never overwritten.
   IF EXISTS (SELECT 1 FROM public.customers WHERE org_id = target_org)
      OR EXISTS (SELECT 1 FROM public.categories WHERE org_id = target_org)
