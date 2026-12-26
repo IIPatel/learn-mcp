@@ -1,0 +1,35 @@
+name: Step 18 tenant provisioning checks
+
+on:
+  push:
+    branches: ["bootcamp/step-18-deploy-and-test"]
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18-ci.yml"
+  pull_request:
+    paths:
+      - "step-18-deploy-and-test/**"
+      - ".github/workflows/step-18-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-18-deploy-and-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:ui
+      - run: npm run embed:widgets
+      - run: node scripts/check-widgets.mjs
+      - run: npx tsc --noEmit
+      - run: npm test
