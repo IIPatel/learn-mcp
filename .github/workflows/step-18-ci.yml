@@ -32,3 +32,12 @@ jobs:
       - run: npm install --legacy-peer-deps --no-audit --no-fund
       - run: npm run typecheck:bootstrap
       - run: npm test
+      - name: Build isolated Step 18 staging Worker
+        run: npm run build:ui && npm run embed:widgets && npx cf build --mode staging
+      - name: Preserve Cloudflare Build Output for connected deployment
+        uses: actions/upload-artifact@v4
+        with:
+          name: step-18-staging-build-output
+          path: step-18-deploy-and-test/.cloudflare/output/v1/
+          if-no-files-found: error
+          retention-days: 3
