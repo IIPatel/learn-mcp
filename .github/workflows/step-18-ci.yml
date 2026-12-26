@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BETTER_AUTH_SECRET: ci-only-not-a-production-secret-2026
+      MIGRATION_SECRET: ci-only-migration-secret-2026
+      CONFIRMATION_HMAC_KEY: ci-only-confirmation-key-2026
     defaults:
       run:
         working-directory: step-18-deploy-and-test
