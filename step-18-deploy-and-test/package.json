@@ -26,7 +26,7 @@
     "check:security": "node scripts/check-security-hygiene.mjs",
     "evals": "node scripts/eval-mcp.mjs",
     "check:architecture": "bash scripts/check-architecture.sh",
-    "deploy:dev": "npm run build:ui && npm run embed:widgets && cf deploy --mode development",
+    "deploy:dev": "npm run build:ui && npm run embed:widgets && cf dev",
     "deploy:staging": "npm run build:ui && npm run embed:widgets && cf deploy --mode staging",
     "deploy:production": "npm run build:ui && npm run embed:widgets && cf deploy --mode production",
     "db:migrate:d1:dev": "cf d1 migrations apply 9e935b59-e883-4565-afba-bbcd11b44b3a --dir migrations",
