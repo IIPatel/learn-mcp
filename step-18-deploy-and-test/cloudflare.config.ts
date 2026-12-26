@@ -70,11 +70,11 @@ export default defineConfig(({ mode }) => {
       }
     : {
         HYPERDRIVE_SHARED: bindings.hyperdrive({
-          id: hyperdrive.shared,
+          id: hyperdrive!.shared,
           dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
         }),
         HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
-          id: hyperdrive.enterprise,
+          id: hyperdrive!.enterprise,
           dev: { connectionString: "postgresql://mcp_connector:local-dev-only@localhost:5432/neondb" },
         }),
       };
