@@ -36,10 +36,10 @@ CREATE INDEX IF NOT EXISTS products_description_embedding_hnsw ON public.product
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector') THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.policy_documents, public.policy_passages TO mcp_connector;
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.policy_documents, public.policy_passages TO mcp_connector';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_enterprise_connector') THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.policy_documents, public.policy_passages TO mcp_enterprise_connector;
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.products, public.policy_documents, public.policy_passages TO mcp_enterprise_connector';
   END IF;
 END;
 $$;
