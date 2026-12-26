@@ -7,11 +7,11 @@ Live MCP URL: pending production deployment.
 Cloudflare account: the connected second account.
 Neon project: `learn-mcp-step-18` (`wild-surf-63041156`), Singapore (`aws-ap-southeast-1`).
 
-Step 18 retains the required development, staging and production modes. Only staging and production use remote Neon/Hyperdrive resources. Local development uses local Postgres connection strings for both tenant-tier bindings; it does not require remote Hyperdrive configurations.
+Step 18 retains development, staging and production modes from the official step. Development is local-only (`cf dev`); it is not a third remote deployment. Its two logical tenant bindings use local JSON connection-string values. The `deploy:dev` script now runs `cf dev`, while remote deployments are staging and production only.
 
 | Environment | Worker / mode | Auth D1 | Company-settings KV | Business database |
 |---|---|---|---|---|
-| Development | `learn-mcp-step-18-dev` (local development mode) | `learn-mcp-step-18-auth-dev` (`9e935b59-e883-4565-afba-bbcd11b44b3a`) | `learn-mcp-step-18-company-settings-dev` (`7841a9bca687457b9bd14faf0af246d8`) | Local Postgres for development only; no remote Hyperdrive |
+| Development | `learn-mcp-step-18-dev` (local development mode) | `learn-mcp-step-18-auth-dev` (`9e935b59-e883-4565-afba-bbcd11b44b3a`) | `learn-mcp-step-18-company-settings-dev` (`7841a9bca687457b9bd14faf0af246d8`) | Local-only Postgres binding; no remote Hyperdrive |
 | Staging | `learn-mcp-step-18-staging` | `learn-mcp-step-18-auth-staging` (`9f1ce244-3d01-4fad-9d89-f0b9b9aac354`) | `learn-mcp-step-18-company-settings-staging` (`7d5ac88a5ea541dcbea4dedf1be7a913`) | Separate shared and enterprise Neon branches |
 | Production | `learn-mcp-step-18` | `learn-mcp-step-18-auth` (`021bcbfc-cc42-4bbb-8ba8-3681181b07eb`) | `learn-mcp-step-18-company-settings` (`f73218680bf040d3aca109cc301bb6ce`) | Separate shared and enterprise Neon branches |
 
@@ -30,7 +30,7 @@ All four targets were verified by connecting to the branch with the designated l
 
 For every Hyperdrive config: PostgreSQL, port `5432`, TLS/SSL required, caching disabled, origin connection limit `10`. Use the password for the named role on that exact Neon branch. Do not reuse a role password from another branch. Never commit or share passwords.
 
-The Step 18 `cloudflare.config.ts` now has four Hyperdrive ID slots (two per remote environment). Development binds both logical tenant tiers to the local Postgres connection string and has no remote Hyperdrive IDs.
+The Step 18 `cloudflare.config.ts` now has four Hyperdrive ID slots (two per remote environment). Development uses local JSON bindings for both logical tenant tiers and has no remote Hyperdrive IDs. `deploy:dev` starts `cf dev`; only staging and production have remote deploy scripts.
 
 The six previously provisioned Neon branches remain untouched. The development branches are currently unused by this configuration; they can be considered for cleanup separately after the Step 18 setup is validated. No earlier step's resources are changed.
 
