@@ -6,10 +6,10 @@ const path = ".dev.vars";
 const created = !existsSync(path);
 if (created) {
   await writeFile(path, [
-    "BETTER_AUTH_SECRET=step17-vitest-only-secret-not-for-deployment-4f2c8b",
-    "MIGRATION_SECRET=step17-vitest-only-migration-secret-8a1d6e",
-    "CONFIRMATION_HMAC_KEY=step17-test-confirmation-hmac-key-with-32-bytes-minimum",
-    "BETTER_AUTH_URL=https://learn-mcp-step-17.yolkova.workers.dev",
+    "BETTER_AUTH_SECRET=step18-vitest-only-secret-not-for-deployment-4f2c8b",
+    "MIGRATION_SECRET=step18-vitest-only-migration-secret-8a1d6e",
+    "CONFIRMATION_HMAC_KEY=step18-test-confirmation-hmac-key-with-32-bytes-minimum",
+    "BETTER_AUTH_URL=https://learn-mcp-step-18.yolkova.workers.dev",
     "",
   ].join("\n"));
 }
