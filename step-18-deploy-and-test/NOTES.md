@@ -70,3 +70,10 @@ The third account now has three APAC D1 auth databases, three KV company-setting
 - The Worker has not yet been deployed; Workflow bindings, Worker secrets and live signup verification remain outstanding.
 
 - GitHub Actions Step 18 CI run `51963549924` passed: `typecheck:bootstrap` and all 136 tests across 22 files. The only outstanding release step is deploying the Worker and verifying the live signup path.
+
+## Deployment handoff status (26 Dec 2026)
+
+- Rechecked the connected third Cloudflare account: no Worker scripts, no Workflows and no Workers Builds repository connection/build token are present yet. D1/KV/Queues/Hyperdrives are provisioned, but no executable Worker has been uploaded, so there is no live signup endpoint to test.
+- Cloudflare's Workers Builds API requires the Cloudflare GitHub App to be authorized/installed for the GitHub account and a Worker Build Token configured. These are account-level GitHub consent/build credentials and cannot be silently created from the existing Cloudflare OAuth connector session.
+- The live smoke script's stale Step 17 labels were corrected to Step 18. CI was green before this text-only correction; rerun after next code changes.
+- Next required handoff: authorize/install Cloudflare's GitHub App for the GitHub account containing `IIPatel/learn-mcp`, then connect the Step 18 Worker to branch `bootcamp/step-18-deploy-and-test` in Workers Builds. Configure the production command as `npm run deploy:production` and staging command as `npm run deploy:staging`; this uses the repository's `cf` CLI configuration, not Wrangler. After the first successful build, set the three Worker secrets and run `scripts/live-smoke.mjs` plus a fresh signup test.
