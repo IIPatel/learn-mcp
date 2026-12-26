@@ -13,7 +13,19 @@ CREATE POLICY tenant_isolation ON public.company_playbook
   USING (org_id = current_setting('app.tenant_id', true))
   WITH CHECK (org_id = current_setting('app.tenant_id', true));
 REVOKE ALL ON public.company_playbook FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO mcp_step10_shared, mcp_step10_enterprise;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.company_playbook TO mcp_step10_shared, mcp_step10_enterprise;
-REVOKE TRUNCATE ON public.company_playbook FROM mcp_step10_shared, mcp_step10_enterprise;
-REVOKE CREATE ON SCHEMA public FROM mcp_step10_shared, mcp_step10_enterprise;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_connector') THEN
+    GRANT USAGE ON SCHEMA public TO mcp_connector;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.company_playbook TO mcp_connector;
+    REVOKE TRUNCATE ON public.company_playbook FROM mcp_connector;
+    REVOKE CREATE ON SCHEMA public FROM mcp_connector;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='mcp_enterprise_connector') THEN
+    GRANT USAGE ON SCHEMA public TO mcp_enterprise_connector;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.company_playbook TO mcp_enterprise_connector;
+    REVOKE TRUNCATE ON public.company_playbook FROM mcp_enterprise_connector;
+    REVOKE CREATE ON SCHEMA public FROM mcp_enterprise_connector;
+  END IF;
+END;
+$$;
