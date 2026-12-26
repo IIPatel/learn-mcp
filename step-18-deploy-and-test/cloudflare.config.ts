@@ -5,12 +5,12 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 // Local development uses local Postgres bindings and does not consume account quota.
 const HYPERDRIVE_IDS = {
   staging: {
-    shared: "REPLACE_WITH_STEP18_STAGING_SHARED_HYPERDRIVE_ID",
-    enterprise: "REPLACE_WITH_STEP18_STAGING_ENTERPRISE_HYPERDRIVE_ID",
+    shared: "d0fc1444044a410e8b29f51c34fc329d",
+    enterprise: "ed9f4c92d1aa42a49d5d273775ad2217",
   },
   production: {
-    shared: "REPLACE_WITH_STEP18_PRODUCTION_SHARED_HYPERDRIVE_ID",
-    enterprise: "REPLACE_WITH_STEP18_PRODUCTION_ENTERPRISE_HYPERDRIVE_ID",
+    shared: "cbec728524bb49379e2b8256d8a78905",
+    enterprise: "acd2fc6b0c434da3bb6934a90e045baa",
   },
 } as const;
 
