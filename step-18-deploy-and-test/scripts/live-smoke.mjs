@@ -1,6 +1,6 @@
-const DEFAULT_MCP_URL = "https://learn-mcp-step-17.yolkova.workers.dev/mcp";
+const DEFAULT_MCP_URL = "https://learn-mcp-step-18.yolkova.workers.dev/mcp";
 const MCP_URL = process.env.MCP_URL ?? DEFAULT_MCP_URL;
-const EXPECTED_HOST = "learn-mcp-step-17.yolkova.workers.dev";
+const EXPECTED_HOST = "learn-mcp-step-18.yolkova.workers.dev";
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
