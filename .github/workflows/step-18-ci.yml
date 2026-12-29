@@ -41,3 +41,31 @@ jobs:
           path: step-18-deploy-and-test/.cloudflare/output/v1/
           if-no-files-found: error
           retention-days: 3
+
+
+  deploy-staging:
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN3 }}
+      CLOUDFLARE_ACCOUNT_ID: 093099ad30747b639428dae6591d184c
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore the exact staging Build Output from validation
+        uses: actions/download-artifact@v4
+        with:
+          name: step-18-staging-build-output
+          path: step-18-deploy-and-test/.cloudflare/output/v1/
+      - name: Install pinned Step 18 deployment tooling
+        working-directory: step-18-deploy-and-test
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Deploy only the prebuilt staging Worker
+        working-directory: step-18-deploy-and-test
+        run: npx cf deploy --prebuilt --mode staging --no-provision
