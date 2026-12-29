@@ -83,7 +83,7 @@ jobs:
             process.stdout.write(`::add-mask::${value}\n`);
             return `${name}=${value}`;
           });
-          fs.writeFileSync(process.env.SECRETS_FILE, lines.join('\n') + '\n', { mode: 0o600, flag: 'wx' });
+          fs.writeFileSync(process.env.SECRETS_FILE, lines.join('\n') + '\n', { mode: 0o600, flag: 'w' });
           NODE
           test -s "$SECRETS_FILE"
           npx cf deploy --prebuilt --mode staging --no-provision --secrets-file "$SECRETS_FILE"
