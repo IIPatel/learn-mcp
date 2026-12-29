@@ -66,56 +66,24 @@ jobs:
       - name: Install pinned Step 18 deployment tooling
         working-directory: step-18-deploy-and-test
         run: npm install --legacy-peer-deps --no-audit --no-fund
-      - name: Deploy staging Worker without inline secret values
+      - name: Generate ephemeral staging secrets and deploy them with the Worker
         working-directory: step-18-deploy-and-test
         run: |
           set -euo pipefail
-          CONFIG=".cloudflare/output/v1/workers/default/worker.config.json"
-          test -f "$CONFIG"
-          jq 'del(.env.BETTER_AUTH_SECRET, .env.MIGRATION_SECRET, .env.CONFIRMATION_HMAC_KEY)' "$CONFIG" > "$CONFIG.tmp"
-          mv "$CONFIG.tmp" "$CONFIG"
-          npx cf deploy --prebuilt --mode staging --no-provision
-
-      - name: Provision missing staging secrets directly in Cloudflare
-        env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN3 }}
-          CF_ACCOUNT_ID: 093099ad30747b639428dae6591d184c
-          CF_SCRIPT_NAME: learn-mcp-step-18-staging
-        run: |
-          set -euo pipefail
+          umask 077
+          SECRETS_FILE="$(mktemp "${RUNNER_TEMP}/step18-staging-secrets.XXXXXX")"
+          trap 'rm -f "$SECRETS_FILE"' EXIT
+          export SECRETS_FILE
           node <<'NODE'
           const crypto = require('node:crypto');
-          const token = process.env.CF_API_TOKEN;
-          const account = process.env.CF_ACCOUNT_ID;
-          const script = process.env.CF_SCRIPT_NAME;
-          if (!token) throw new Error('Cloudflare API token is unavailable.');
-          const base = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${script}/secrets`;
-          async function request(method, body) {
-            const response = await fetch(base, {
-              method,
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              },
-              ...(body ? { body: JSON.stringify(body) } : {})
-            });
-            const data = await response.json();
-            if (!response.ok || data.success !== true) {
-              const messages = (data.errors || []).map(e => e.message).join('; ');
-              throw new Error(`Cloudflare secret API ${method} failed (${response.status}): ${messages || 'unspecified error'}`);
-            }
-            return data.result;
-          }
-          const existing = await request('GET');
-          const names = new Set((existing || []).map(item => item.name));
-          for (const name of ['BETTER_AUTH_SECRET', 'MIGRATION_SECRET', 'CONFIRMATION_HMAC_KEY']) {
-            if (names.has(name)) {
-              console.log(`${name}: already provisioned; retained.`);
-              continue;
-            }
+          const fs = require('node:fs');
+          const names = ['BETTER_AUTH_SECRET', 'MIGRATION_SECRET', 'CONFIRMATION_HMAC_KEY'];
+          const lines = names.map(name => {
             const value = crypto.randomBytes(32).toString('base64url');
-            console.log(`::add-mask::${value}`);
-            await request('PUT', { name, type: 'secret_text', text: value });
-            console.log(`${name}: provisioned directly in Cloudflare.`);
-          }
+            process.stdout.write(`::add-mask::${value}\n`);
+            return `${name}=${value}`;
+          });
+          fs.writeFileSync(process.env.SECRETS_FILE, lines.join('\n') + '\n', { mode: 0o600, flag: 'wx' });
           NODE
+          test -s "$SECRETS_FILE"
+          npx cf deploy --prebuilt --mode staging --no-provision --secrets-file "$SECRETS_FILE"
