@@ -10,6 +10,7 @@ on:
     paths:
       - "step-18-deploy-and-test/**"
       - ".github/workflows/step-18-ci.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -42,9 +43,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-
   deploy-staging:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: validate
     runs-on: ubuntu-latest
     permissions:
