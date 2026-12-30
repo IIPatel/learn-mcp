@@ -87,3 +87,51 @@ jobs:
           NODE
           test -s "$SECRETS_FILE"
           npx cf deploy --prebuilt --mode staging --no-provision --secrets-file "$SECRETS_FILE"
+
+  smoke-test-staging:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify staging OAuth resource metadata
+        env:
+          BASE_URL: https://learn-mcp-step-18-staging.ibrahimpatel009.workers.dev
+        run: |
+          set -euo pipefail
+          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/.well-known/oauth-protected-resource/mcp" -o "$RUNNER_TEMP/resource.json"
+          node - "$BASE_URL" "$RUNNER_TEMP/resource.json" <<'NODE'
+          const fs = require('node:fs');
+          const base = process.argv[2];
+          const metadata = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+          if (metadata.resource !== `${base}/mcp`) throw new Error(`Wrong MCP resource URL: ${metadata.resource}`);
+          if (!Array.isArray(metadata.authorization_servers) || !metadata.authorization_servers.includes(`${base}/api/auth`)) {
+            throw new Error(`Wrong OAuth authorization server: ${JSON.stringify(metadata.authorization_servers)}`);
+          }
+          if (!Array.isArray(metadata.scopes_supported) || !metadata.scopes_supported.includes('mcp:tools')) {
+            throw new Error('MCP tools scope is missing.');
+          }
+          process.stdout.write('OAuth resource metadata matches the live staging origin.\\n');
+          NODE
+      - name: Verify sign-in page and protected MCP handshake
+        env:
+          BASE_URL: https://learn-mcp-step-18-staging.ibrahimpatel009.workers.dev
+        run: |
+          set -euo pipefail
+          sign_in_status="$(curl -sS -o "$RUNNER_TEMP/sign-in.html" -w '%{http_code}' "$BASE_URL/sign-in")"
+          test "$sign_in_status" = "200"
+          grep -qi '<html' "$RUNNER_TEMP/sign-in.html"
+          cat > "$RUNNER_TEMP/initialize.json" <<'JSON'
+          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"step18-live-smoke-test","version":"1.0.0"}}}
+          JSON
+          mcp_status="$(curl -sS -D "$RUNNER_TEMP/mcp.headers" -o "$RUNNER_TEMP/mcp.body" -w '%{http_code}' \
+            -X POST "$BASE_URL/mcp" \
+            -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' \
+            --data-binary @"$RUNNER_TEMP/initialize.json")"
+          if [ "$mcp_status" != "401" ]; then
+            echo "Expected unauthenticated MCP initialize to be challenged with HTTP 401; received $mcp_status"
+            cat "$RUNNER_TEMP/mcp.body"
+            exit 1
+          fi
+          grep -qi '^www-authenticate: Bearer' "$RUNNER_TEMP/mcp.headers"
+          echo "Live /mcp endpoint accepts MCP initialize and correctly challenges unauthenticated clients with OAuth Bearer auth."
