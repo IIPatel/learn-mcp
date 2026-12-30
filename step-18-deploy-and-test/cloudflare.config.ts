@@ -30,7 +30,7 @@ const environments = {
   },
   staging: {
     workerName: "learn-mcp-step-18-staging",
-    origin: "https://learn-mcp-step-18-staging.yolkova.workers.dev",
+    origin: "https://learn-mcp-step-18-staging.ibrahimpatel009.workers.dev",
     d1: { name: "learn-mcp-step-18-auth-staging", id: "df365d98-8104-4c42-9cf1-0cfbe08b6965" },
     kv: "298c4005c7b745fc8d2fe29cc877ef5d",
     queues: {
