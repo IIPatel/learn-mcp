@@ -112,6 +112,27 @@ jobs:
           }
           process.stdout.write('OAuth resource metadata matches the live staging origin.\\n');
           NODE
+      - name: Verify OAuth authorization-server discovery
+        env:
+          BASE_URL: https://learn-mcp-step-18-staging.ibrahimpatel009.workers.dev
+        run: |
+          set -euo pipefail
+          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS "$BASE_URL/.well-known/oauth-authorization-server/api/auth" -o "$RUNNER_TEMP/oauth-server.json"
+          node - "$BASE_URL" "$RUNNER_TEMP/oauth-server.json" <<'NODE'
+          const fs = require('node:fs');
+          const base = process.argv[2];
+          const metadata = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+          if (metadata.issuer !== `${base}/api/auth`) throw new Error(`Wrong OAuth issuer: ${metadata.issuer}`);
+          for (const field of ['authorization_endpoint', 'token_endpoint', 'jwks_uri']) {
+            if (typeof metadata[field] !== 'string' || !metadata[field].startsWith(base)) {
+              throw new Error(`Missing or incorrect OAuth ${field}: ${metadata[field]}`);
+            }
+          }
+          if (metadata.client_id_metadata_document_supported !== true) {
+            throw new Error('CIMD client metadata support is not advertised.');
+          }
+          process.stdout.write('OAuth authorization-server discovery is valid for the live staging issuer.\\n');
+          NODE
       - name: Verify sign-in page and protected MCP handshake
         env:
           BASE_URL: https://learn-mcp-step-18-staging.ibrahimpatel009.workers.dev
