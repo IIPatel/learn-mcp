@@ -2,7 +2,7 @@ import { McpServer, createMcpHandler, acceptedContent, inputRequired } from "@mo
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
-import { oAuthDiscoveryMetadata } from "better-auth/plugins";
+import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 import { env, exports, tracing } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
@@ -1018,7 +1018,7 @@ export default {
     // Use Better Auth's metadata helper rather than forwarding to auth.handler:
     // the helper invokes the provider's discovery API and preserves the public request URL.
     if (url.pathname === "/.well-known/oauth-authorization-server/api/auth") {
-      return oAuthDiscoveryMetadata(auth)(request);
+      return oauthProviderAuthServerMetadata(auth)(request);
     }
     if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) return auth.handler(request);
     if (url.pathname === "/.well-known/jwks.json") { try { return Response.json(await readPublicJwks(env.AUTH_DB), { headers: { "cache-control": "public, max-age=300" } }); } catch { return Response.json({ error: "jwks_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } }); } }
