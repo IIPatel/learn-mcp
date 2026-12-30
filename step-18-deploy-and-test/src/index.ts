@@ -1013,6 +1013,12 @@ export default {
     if (url.pathname === "/consent") return renderConsent(request);
     if (url.pathname === "/select-organization") return renderOrganizationPicker(request);
     if (url.pathname === "/sign-out") return renderSignOut();
+    // RFC 8414 discovery inserts the issuer path after the well-known segment.
+    // Forward that public alias to Better Auth's canonical issuer-path metadata route.
+    if (url.pathname === "/.well-known/oauth-authorization-server/api/auth") {
+      const metadataUrl = new URL("/api/auth/.well-known/oauth-authorization-server", url.origin);
+      return auth.handler(new Request(metadataUrl, request));
+    }
     if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) return auth.handler(request);
     if (url.pathname === "/.well-known/jwks.json") { try { return Response.json(await readPublicJwks(env.AUTH_DB), { headers: { "cache-control": "public, max-age=300" } }); } catch { return Response.json({ error: "jwks_unavailable" }, { status: 503, headers: { "cache-control": "no-store" } }); } }
     if (url.pathname === "/__internal/migrate") {
