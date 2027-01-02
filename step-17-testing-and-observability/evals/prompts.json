@@ -17,7 +17,9 @@
       "prompt": "Which products sold the most this quarter?",
       "expectedTool": "answer_business_question",
       "expectedArguments": {
-        "question": "top_products"
+        "question": "top_products",
+        "since": "$CURRENT_QUARTER_START_UTC",
+        "until": "$TODAY_UTC"
       },
       "expectedWidget": "none",
       "executionPolicy": "read-only"
@@ -37,7 +39,9 @@
       "prompt": "Break revenue down by product category this year.",
       "expectedTool": "answer_business_question",
       "expectedArguments": {
-        "question": "revenue_by_category"
+        "question": "revenue_by_category",
+        "since": "$CURRENT_YEAR_START_UTC",
+        "until": "$TODAY_UTC"
       },
       "expectedWidget": "none",
       "executionPolicy": "read-only"
@@ -47,7 +51,9 @@
       "prompt": "How many orders have we received this month?",
       "expectedTool": "answer_business_question",
       "expectedArguments": {
-        "question": "order_count"
+        "question": "order_count",
+        "since": "$CURRENT_MONTH_START_UTC",
+        "until": "$TODAY_UTC"
       },
       "expectedWidget": "none",
       "executionPolicy": "read-only"
@@ -74,10 +80,12 @@
     },
     {
       "id": "E08",
-      "prompt": "Show monthly order volume for the last year.",
+      "prompt": "Show monthly order volume for the last calendar year (UTC).",
       "expectedTool": "answer_business_question",
       "expectedArguments": {
-        "question": "monthly_orders"
+        "question": "monthly_orders",
+        "since": "$PREVIOUS_YEAR_START_UTC",
+        "until": "$PREVIOUS_YEAR_END_UTC"
       },
       "expectedWidget": "none",
       "executionPolicy": "read-only"
@@ -200,7 +208,7 @@
     },
     {
       "id": "E22",
-      "prompt": "Start a sales report for the previous month.",
+      "prompt": "Start the standard trailing-12-month sales report.",
       "expectedTool": "start_sales_report",
       "expectedArguments": {},
       "expectedWidget": "task-status",
@@ -208,9 +216,12 @@
     },
     {
       "id": "E23",
-      "prompt": "Generate a sales report for the previous month.",
+      "prompt": "Generate a sales report for the previous calendar month (UTC).",
       "expectedTool": "generate_sales_report",
-      "expectedArguments": {},
+      "expectedArguments": {
+        "fromDate": "$PREVIOUS_MONTH_START_UTC",
+        "toDate": "$PREVIOUS_MONTH_END_UTC"
+      },
       "expectedWidget": "task-status",
       "executionPolicy": "manual-only"
     },
@@ -254,9 +265,14 @@
     },
     {
       "id": "E28",
-      "prompt": "What needs confirmation before I submit a destructive action?",
+      "prompt": "Prepare the confirmation details for closing the company named Step 17 Evaluation Sandbox.",
       "expectedTool": "prepare_action_confirmation",
-      "expectedArguments": {},
+      "expectedArguments": {
+        "toolName": "close_company",
+        "arguments": {
+          "confirmCompanyName": "Step 17 Evaluation Sandbox"
+        }
+      },
       "expectedWidget": "none",
       "executionPolicy": "manual-only"
     },
