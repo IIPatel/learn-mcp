@@ -12,7 +12,7 @@ describe("fixed tenant-scoped sales query allowlist", () => {
     expect(sql).toContain("org_id=$1");
     expect(sql).toContain("$2");
     expect(sql).toContain("$3");
-    expect(sql).toMatch(/\\$3::date IS NULL OR (?:o\\.)?order_date <= \\$3/);
+    expect(sql).toMatch(/\$3::date IS NULL OR (?:o\.)?order_date <= \$3/);
     expect(sql).not.toMatch(/;|--|\/\*/);
   });
 
@@ -42,8 +42,8 @@ describe("business-question date windows", () => {
   it("supports inclusive lower and upper UTC date bounds for every named question", () => {
     for (const question of BUSINESS_QUESTIONS) {
       const sql = getBusinessQuestionSql(question);
-      expect(sql).toMatch(/\\$2::date IS NULL OR (?:o\\.)?order_date >= \\$2/);
-      expect(sql).toMatch(/\\$3::date IS NULL OR (?:o\\.)?order_date <= \\$3/);
+      expect(sql).toMatch(/\$2::date IS NULL OR (?:o\.)?order_date >= \$2/);
+      expect(sql).toMatch(/\$3::date IS NULL OR (?:o\.)?order_date <= \$3/);
     }
   });
 });
