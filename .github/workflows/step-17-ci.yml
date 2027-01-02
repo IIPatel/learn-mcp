@@ -90,6 +90,7 @@ jobs:
           trap 'rm -f "$secrets_file"' EXIT
           # Preserve the existing BETTER_AUTH_SECRET; Better Auth encrypts its persisted JWKS private key with it.
           # Rotating this secret during deployment makes the signing key undecryptable and breaks OAuth token issuance.
+          # The current Worker secret remains in place when it is omitted from the deployment secrets file.
           printf 'MIGRATION_SECRET=%s\\nCONFIRMATION_HMAC_KEY=%s\\n' "$MIGRATION_SECRET" "$CONFIRMATION_HMAC_KEY" > "$secrets_file"
           npx cf deploy --prebuilt --force --secrets-file "$secrets_file" --message "Step 17 testing and observability release"
       - name: Apply the independent Step 17 authentication schema
