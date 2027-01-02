@@ -3,7 +3,7 @@ Live MCP endpoint: https://learn-mcp-step-17.yolkova.workers.dev/mcp
 ## Submission notes
 
 - Step 17 is deployed independently with dedicated authentication, shared and enterprise Neon branches, Hyperdrive connections, queues, workflow, and observability enabled.
-- The date-range, MCP App widget, and evaluation-specification corrections are committed on this branch. GitHub Actions validation passed on commit `f8e2b9e360eace4a31303227ab274d7a516a138d`; the gated live deployment is being triggered from the validated source.
+- The date-range, MCP App widget, and evaluation-specification corrections are deployed. GitHub Actions run [53249747520](https://github.com/IIPatel/learn-mcp/actions/runs/53249747520) passed validation and live deployment, including OAuth, JWKS, `/mcp` challenge and both database health checks.
 - Manual MCP evaluations were run against the connected Step 17 server in claude.ai and ChatGPT. The latest corrected ChatGPT run reports 7 PASS, 3 FAIL, 9 UNVERIFIED and 11 NOT TESTED (19/30 executed). The earlier Claude report remains 18 PASS, 0 FAIL and 12 NOT TESTED, with widget-verification caveats. These are partial results, not a completed 30-case evaluation. See `evals/README.md` for the corrected case-level record.
 - The clients' PASS totals are not directly comparable: Claude counted some successful tool/data responses despite missing widget confirmation, while ChatGPT conservatively marked those cases NOT TESTED. The expected widgets were positively identified for E01 and E10; E01 was rerun in both clients.
 - An isolated `Step 17 Evaluation Sandbox` tenant has now been provisioned in Step 17 auth D1 and seeded in the shared Step 17 Neon branch with 5 customers, 4 products, 53 orders and 61 order items dated across January–December 2026. A synthetic unverified member supports the remove-member case. The existing Ibrahim's Personal Company data was not changed. The new tenant still needs an OAuth reconnect/selection before manual evaluation.
@@ -21,4 +21,4 @@ The hardest part was getting the independent database and authentication resourc
 
 Next, I want to deepen my skills in automated evaluation, trace-based debugging, and secure multi-tenant agent systems.
 
-- The latest code/spec changes and sandbox fixture are not yet deployed or CI-validated. The nine previously unverified cases and eleven manual-only cases have not yet been rerun against the sandbox. Do not merge or tag until the live checks and complete evaluation are genuinely finished.
+- The Worker deployment and its CI validation are complete. Read-only date-window checks against the sandbox confirm 0 current-quarter top-product rows, 0 current-year category rows, 0 current-month orders and 12 monthly groups in the previous calendar year. The nine previously unverified cases and eleven manual-only cases have not yet been rerun through the connected clients. Do not merge or tag until the complete evaluation is genuinely finished.
