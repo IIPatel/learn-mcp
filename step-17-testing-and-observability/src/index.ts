@@ -122,10 +122,11 @@ function createServer(identity: Identity, tenant: TenantContext, connectionStrin
 Composite tenant keys prevent cross-company references." }] };
   });
   server.registerTool("answer_business_question", {
-    description: "Answer one of ten named sales questions using fixed parameterized SQL scoped to the signed-in company. Never accept or generate SQL.",
-    inputSchema: { question, since: z.string().date().nullable().optional() }, annotations: { readOnlyHint: true },
-  }, async ({question, since}) => {
-    const rows = await sales.answer(question as BusinessQuestion, since ?? null);
+    description: "Answer one of ten named sales questions using fixed parameterized SQL scoped to the signed-in company. Never accept or generate SQL. For a time-scoped question, calculate inclusive UTC calendar-date bounds and pass both since (start date) and until (end date); never omit a date window requested by the user. For an unbounded question, omit both dates.",
+    inputSchema: { question, since: z.string().date().nullable().optional(), until: z.string().date().nullable().optional() }, annotations: { readOnlyHint: true },
+  }, async ({question, since, until}) => {
+    if (since && until && since > until) throw new Error("since must be on or before until");
+    const rows = await sales.answer(question as BusinessQuestion, since ?? null, until ?? null);
     return { structuredContent: { question, since: since ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
   });
   registerAppTool(server, "list_orders", {
