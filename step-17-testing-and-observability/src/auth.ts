@@ -34,7 +34,6 @@ export const auth = betterAuth({
       // Keep diagnostics useful without logging request bodies, tokens, cookies or credentials.
       console.error(JSON.stringify({
         event: "better_auth_api_error",
-        path: context?.path ?? "unknown",
         errorName: error instanceof Error ? error.name : "UnknownError",
         errorMessage: error instanceof Error ? error.message.slice(0, 500) : "Unknown authentication error",
       }));
