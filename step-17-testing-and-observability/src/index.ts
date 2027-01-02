@@ -1,6 +1,6 @@
 import { McpServer, createMcpHandler, acceptedContent, inputRequired } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
-import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI } from "./widgets";
+import { registerWidgetResources, ORDERS_UI_URI, SALES_UI_URI, ORDER_FORM_UI_URI, TASK_STATUS_UI_URI, DATA_UI_URI } from "./widgets";
 import { requireMcpAuth } from "@better-auth/mcp";
 import { env, exports, tracing } from "cloudflare:workers";
 import { z } from "zod";
@@ -220,14 +220,15 @@ Composite tenant keys prevent cross-company references." }] };
     return { structuredContent: result, content: [{ type: "text" as const, text: JSON.stringify(result) }] };
   });
 
-  server.registerTool("find_customers", {
+  registerAppTool(server, "find_customers", {
     title: "Find customers by name",
     description: "Search customers in the signed-in company's customer list by name or email. Returns the internal customer ID with name and contact details. Always use this before add_to_draft or create_order when the user names a customer. Resolve the ID yourself; never ask the user to copy or provide a customer UUID. If multiple people match, ask the user to choose using the returned names or email addresses.",
     inputSchema: { query: z.string().trim().min(2).max(120), limit: z.number().int().min(1).max(20).optional() },
     annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
   }, async ({ query, limit }) => {
     const customers = await sales.findCustomersByName(query, limit ?? 10);
-    const payload = { customers };
+    const payload = { customers, widgetKind: "customers" };
     return { structuredContent: payload, content: [{ type: "text" as const, text: JSON.stringify(payload) }] };
   });
 
@@ -279,37 +280,40 @@ Composite tenant keys prevent cross-company references." }] };
     content: [{ type: "text" as const, text: "Order form opened. Enter a customer ID, product ID and quantity; the server will validate them against this company." }],
   }));
 
-  server.registerTool("list_my_companies", {
+  registerAppTool(server, "list_my_companies", {
     description: "List companies where the signed-in user is currently a member. To switch companies, reconnect and select the other company; this token remains bound to one company.",
     inputSchema: {}, annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
   }, async () => {
     const memberships = await env.AUTH_DB.prepare(
       "SELECT o.id, o.name, m.role FROM member m JOIN organization o ON o.id=m.organizationId WHERE m.userId=? ORDER BY o.name",
     ).bind(tenant.userId).all<{id:string;name:string;role:string}>();
     const companies = (memberships.results ?? []).map(({id,name,role}) => ({company:name,role,isCurrent:id===tenant.orgId}));
-    return { structuredContent: { companies, switching: "Reconnect and choose a company in the authorization screen." },
+    return { structuredContent: { companies, widgetKind: "companies", switching: "Reconnect and choose a company in the authorization screen." },
       content: [{type:"text" as const,text:JSON.stringify(companies)}] };
   });
 
-  server.registerTool("get_company_settings", {
+  registerAppTool(server, "get_company_settings", {
     description: "Read the signed-in company's settings. The company is derived from the verified token.",
     inputSchema: {}, annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
   }, async () => {
     const kv = (env as typeof env & { COMPANY_SETTINGS?: KVNamespace }).COMPANY_SETTINGS;
     const key = tenantKey(tenant, "settings");
     const cached = kv ? await kv.get(key, "json") as Record<string, unknown> | null : null;
     const settings = cached ?? await sales.getCompanySettings();
     if (!cached && kv) await kv.put(key, JSON.stringify(settings), { expirationTtl: 300 });
-    return { structuredContent: settings, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
+    return { structuredContent: { ...settings, widgetKind: "company-settings" }, content: [{type:"text" as const,text:JSON.stringify(settings)}] };
   });
 
-  server.registerTool("update_company_settings", {
+  registerAppTool(server, "update_company_settings", {
     description: "Update currency, fiscal-year start month and sales threshold for this company. Admin only.",
     inputSchema: {
       currency: z.string().regex(/^[A-Z]{3}$/).optional(),
       fiscalYearStart: z.number().int().min(1).max(12).optional(),
       salesThreshold: z.number().finite().min(0).max(1000000000).optional(),
     }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
   }, async (input) => {
     await enforceWriteLimit();
     requireTenantAdmin(tenant);
@@ -320,15 +324,16 @@ Composite tenant keys prevent cross-company references." }] };
   });
 
 
-  server.registerTool("get_company_playbook", {
+  registerAppTool(server, "get_company_playbook", {
     description: "Read this company's configured sales target, product terms and sign-off steps. The company is derived from verified authentication.",
     inputSchema: {}, annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
   }, async () => {
     const playbook = await sales.getCompanyPlaybook();
-    return { structuredContent: { ...playbook, trust: "untrusted_business_data" }, content: [{ type: "text" as const, text: untrustedDataText(playbook) }] };
+    return { structuredContent: { ...playbook, trust: "untrusted_business_data", widgetKind: "company-playbook" }, content: [{ type: "text" as const, text: untrustedDataText(playbook) }] };
   });
 
-  server.registerTool("update_company_playbook", {
+  registerAppTool(server, "update_company_playbook", {
     description: "Update this company's sales target, product terms and sign-off steps. Admin only. Values are stored as bounded data and never become model instructions.",
     inputSchema: {
       salesTarget: z.number().finite().min(0).max(1000000000).optional(),
@@ -336,6 +341,7 @@ Composite tenant keys prevent cross-company references." }] };
       signOffSteps: z.string().trim().max(2000).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
   }, async (input) => {
     await enforceWriteLimit();
     requireTenantAdmin(tenant);
@@ -344,7 +350,7 @@ Composite tenant keys prevent cross-company references." }] };
     }
     const playbook = await sales.updateCompanyPlaybook(input);
     return {
-      structuredContent: playbook,
+      structuredContent: { ...playbook, widgetKind: "company-playbook" },
       content: [{ type: "text" as const, text: "Company playbook updated. The next skills/list or skills/get call will publish the new private skill digest and require client re-approval." }],
     };
   });
@@ -510,13 +516,14 @@ Composite tenant keys prevent cross-company references." }] };
     return { structuredContent: { subscribed: true, name, arguments: args ?? {} },
       content: [{ type: "text" as const, text: "Subscription saved. Events will be queued and delivered to this company's member state." }] };
   });
-  server.registerTool("list_recent_events", {
+  registerAppTool(server, "list_recent_events", {
     description: "Fallback for MCP clients without Events extension support. Returns recent events delivered to this signed-in member, with event IDs for deduplication.",
     inputSchema: { limit: z.number().int().min(1).max(100).optional() },
     annotations: { readOnlyHint: true },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
   }, async ({ limit }) => {
     const rows = await eventState.listRecentEvents(limit ?? 20);
-    return { structuredContent: { events: rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data })) },
+    return { structuredContent: { events: rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data })), widgetKind: "events" },
       content: [{ type: "text" as const, text: JSON.stringify(rows.map(event => ({ eventId: event.eventId, name: event.name, timestamp: event.timestamp, data: event.data }))) }] };
   });
   attachStep10Skills(server, sales, tenant);
@@ -527,10 +534,10 @@ Composite tenant keys prevent cross-company references." }] };
     const token=await confirmationCodec.mint(state,ctx as never);
     return {structuredContent:{confirmationRequired:true,toolName,summary,confirmationToken:token,expiresInSeconds:300},content:[{type:"text" as const,text:summary+" Approval token prepared for five minutes. After the user explicitly approves, pass confirmationToken to "+toolName+"."}]};
   });
-  server.registerTool("list_security_audit",{title:"List recent security audit events",description:"List up to 100 recent tool-call audit entries across members of this company. Admin role required; arguments and secrets are never stored.",inputSchema:{limit:z.number().int().min(1).max(100).optional()},annotations:{readOnlyHint:true}},async({limit})=>{
+  registerAppTool(server,"list_security_audit",{title:"List recent security audit events",description:"List up to 100 recent tool-call audit entries across members of this company. Admin role required; arguments and secrets are never stored.",inputSchema:{limit:z.number().int().min(1).max(100).optional()},annotations:{readOnlyHint:true},_meta:{ui:{resourceUri:DATA_UI_URI}}},async({limit})=>{
     requireTenantAdmin(tenant);
     const events=await tenantAudit.list(tenant.orgId,limit??50);
-    return {structuredContent:{events},content:[{type:"text" as const,text:JSON.stringify(events)}]};
+    return {structuredContent:{events,widgetKind:"security-audit"},content:[{type:"text" as const,text:JSON.stringify(events)}]};
   });
   return server;
 }
