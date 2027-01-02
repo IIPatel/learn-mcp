@@ -117,3 +117,20 @@ A subsequent ChatGPT evaluation searched the complete connected tool catalogue a
 - The evaluator could not visually inspect widgets. A human client-side check is still required for the nine UNVERIFIED cases where UI rendering is part of the expected result.
 
 Do not merge or tag Step 17 as complete based on this partial run. The official full evaluation requirement remains unmet.
+
+
+## Follow-up corrections and isolated test fixture (2027-01-02)
+
+The implementation and canonical prompt specification were corrected after the partial ChatGPT run:
+
+- `answer_business_question` now accepts inclusive `since` and `until` UTC dates. All ten fixed SQL queries apply both bounds while retaining the authenticated `org_id` predicate. The handler rejects an inverted date range.
+- E02, E04 and E05 now require explicit current-quarter, current-year and current-month UTC date bounds. E08 now requires the previous complete UTC calendar year. `scripts/eval-mcp.mjs` resolves the date tokens at run time, so the expectations do not go stale.
+- E22 now matches the actual no-argument trailing-12-month `start_sales_report` tool. E23 now passes explicit previous-calendar-month `fromDate` and `toDate`. E24 now uses `get_report_status` with the report run ID produced by E23, because `generate_sales_report` returns a Workflow run ID rather than an MCP task ID. E25 is linked to the same report run. E28 now supplies the required `toolName` and exact `arguments`.
+- The customer, company-settings, playbook, companies, events and security-audit tools now return matching `widgetKind` data through a shared MCP App resource. The React widget renders these views. The draft tool also has a draft-result widget. The widget checker was expanded to require the app-tool registrations and resource.
+- Unit coverage now checks that every fixed business-question query includes both inclusive date bounds.
+
+An isolated Better Auth tenant named **Step 17 Evaluation Sandbox** was provisioned in the Step 17 auth D1 database for the current Step 17 user, with the `shared` database tier. Its separate organization ID is used only as the tenant key for row-scoped Step 17 Postgres records. The sandbox has 5 customers, 4 products, 53 orders and 61 order-item rows copied from the `demo-stockroom` fixture. A synthetic, unverified member `step17-eval-member@example.test` was added solely to support the remove-member test. The invitation target is `step17-eval-invite@example.test`; the invite tool does not send email.
+
+The existing “Ibrahim's Personal Company” records were not changed. The sandbox is not yet proven reachable through an OAuth token: the user must reconnect to the Step 17 MCP server and select **Step 17 Evaluation Sandbox**. No manual-only MCP cases have yet been run in the sandbox. The implementation changes are committed to the feature branch but have not yet been deployed or validated by CI at the time of this note.
+
+**Current status:** implementation/spec corrections and test fixture provisioning are complete; live deployment, CI, client widget verification and the 30-case manual evaluations remain outstanding. Do not treat the evaluation requirement as complete.
