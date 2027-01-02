@@ -28,6 +28,18 @@ export const auth = betterAuth({
   secret: authSecret,
   database: runtimeEnv.AUTH_DB,
   trustedOrigins: [baseURL, "https://claude.ai", "https://chatgpt.com", "https://www.chatgpt.com", "https://chat.openai.com"],
+  onAPIError: {
+    onError: (error, context) => {
+      // OAuth token issuance failures otherwise surface to MCP clients only as a generic 500.
+      // Keep diagnostics useful without logging request bodies, tokens, cookies or credentials.
+      console.error(JSON.stringify({
+        event: "better_auth_api_error",
+        path: context?.path ?? "unknown",
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        errorMessage: error instanceof Error ? error.message.slice(0, 500) : "Unknown authentication error",
+      }));
+    },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
