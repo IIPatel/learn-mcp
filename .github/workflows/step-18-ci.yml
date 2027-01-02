@@ -87,6 +87,21 @@ jobs:
           NODE
           test -s "$SECRETS_FILE"
           npx cf deploy --prebuilt --mode staging --no-provision --secrets-file "$SECRETS_FILE"
+          MIGRATION_SECRET="$(sed -n 's/^MIGRATION_SECRET=//p' "$SECRETS_FILE")"
+          test -n "$MIGRATION_SECRET"
+          curl --retry 8 --retry-delay 5 --retry-all-errors -fsS \
+            -X POST "https://learn-mcp-step-18-staging.ibrahimpatel009.workers.dev/__internal/migrate" \
+            -H "Authorization: Bearer $MIGRATION_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{}' -o "$RUNNER_TEMP/step18-migration-result.json"
+          node - "$RUNNER_TEMP/step18-migration-result.json" <<'NODE'
+          const fs = require('node:fs');
+          const result = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (!Number.isInteger(result.created) || !Number.isInteger(result.added)) {
+            throw new Error('Migration endpoint returned an unexpected result.');
+          }
+          process.stdout.write(`Applied Better Auth migrations: created=${result.created}, added=${result.added}.\\n`);
+          NODE
 
   smoke-test-staging:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
