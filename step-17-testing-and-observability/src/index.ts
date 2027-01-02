@@ -534,7 +534,7 @@ Composite tenant keys prevent cross-company references." }] };
     const token=await confirmationCodec.mint(state,ctx as never);
     return {structuredContent:{confirmationRequired:true,toolName,summary,confirmationToken:token,expiresInSeconds:300},content:[{type:"text" as const,text:summary+" Approval token prepared for five minutes. After the user explicitly approves, pass confirmationToken to "+toolName+"."}]};
   });
-  registerAppTool(server,"list_security_audit",{title:"List recent security audit events",description:"List up to 100 recent tool-call audit entries across members of this company. Admin role required; arguments and secrets are never stored.",inputSchema:{limit:z.number().int().min(1).max(100).optional()},annotations:{readOnlyHint:true},_meta:{ui:{resourceUri:DATA_UI_URI}}},async({limit})=>{
+  registerAppTool(server, "list_security_audit",{title:"List recent security audit events",description:"List up to 100 recent tool-call audit entries across members of this company. Admin role required; arguments and secrets are never stored.",inputSchema:{limit:z.number().int().min(1).max(100).optional()},annotations:{readOnlyHint:true},_meta:{ui:{resourceUri:DATA_UI_URI}}},async({limit})=>{
     requireTenantAdmin(tenant);
     const events=await tenantAudit.list(tenant.orgId,limit??50);
     return {structuredContent:{events,widgetKind:"security-audit"},content:[{type:"text" as const,text:JSON.stringify(events)}]};
