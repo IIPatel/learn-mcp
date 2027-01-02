@@ -127,7 +127,7 @@ Composite tenant keys prevent cross-company references." }] };
   }, async ({question, since, until}) => {
     if (since && until && since > until) throw new Error("since must be on or before until");
     const rows = await sales.answer(question as BusinessQuestion, since ?? null, until ?? null);
-    return { structuredContent: { question, since: since ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
+    return { structuredContent: { question, since: since ?? null, until: until ?? null, rows }, content: [{ type: "text" as const, text: JSON.stringify(rows) }] };
   });
   registerAppTool(server, "list_orders", {
     description: "List this company's orders with optional date, customer and product filters. Results are cursor-paginated; use nextCursor to fetch the next page. Never provide a company ID.",
