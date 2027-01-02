@@ -76,7 +76,7 @@ export function renderSignIn(request: Request): Response {
 <form id="form"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in</button></form>
-<p>New here? <a href="/sign-up?${oauthQuery}">Create an account</a>.</p><div id="status" role="status"></div>
+<p>New here? <a href="/sign-up?${oauthQuery}">Create an account</a>.</p><p>Signed in with the wrong account? <a href="/sign-out">Sign out and switch accounts</a>.</p><div id="status" role="status"></div>
 <script>
 const oauth_query=${safeJson(oauthQuery)};
 document.querySelector("#form").addEventListener("submit",async(e)=>{e.preventDefault();const status=document.querySelector("#status");status.textContent="Signing in…";
@@ -136,7 +136,7 @@ export async function renderOrganizationPicker(request: Request): Promise<Respon
     if (!organizations.length) return html("<h1>No company workspace</h1><p>Your account does not have a company membership. Contact the server administrator.</p>");
     return html(`<h1>Choose your company</h1><p>Select the company whose notes this MCP connection may access.</p>
 <form id="form"><label for="organization">Company</label><select id="organization" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px">${organizations.map((org) => `<option value="${escapeHtml(org.id)}">${escapeHtml(org.name)}</option>`).join("")}</select>
-<button type="submit">Continue</button></form><div id="status" role="status"></div>
+<button type="submit">Continue</button></form><p>Need a different login? <a href="/sign-out">Sign out and switch accounts</a>.</p><div id="status" role="status"></div>
 <script>
 const oauth_query=${safeJson(oauthQuery)};
 document.querySelector("#form").addEventListener("submit",async(e)=>{e.preventDefault();const status=document.querySelector("#status");status.textContent="Selecting company…";try{const organizationId=document.querySelector("#organization").value;const set=await fetch("/api/auth/organization/set-active",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({organizationId})});const sd=await set.json();if(!set.ok)throw new Error(sd.message||"Could not select company");const r=await fetch("/api/auth/oauth2/continue",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({postLogin:true,oauth_query})});const d=await r.json();if(!r.ok||!d.url)throw new Error(d.message||"Could not continue authorization");location.assign(d.url);}catch(err){status.textContent=err.message||"Selection failed";}});
