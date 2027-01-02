@@ -134,3 +134,12 @@ An isolated Better Auth tenant named **Step 17 Evaluation Sandbox** was provisio
 The existing “Ibrahim's Personal Company” records were not changed. The sandbox is not yet proven reachable through an OAuth token: the user must reconnect to the Step 17 MCP server and select **Step 17 Evaluation Sandbox**. No manual-only MCP cases have yet been run in the sandbox. The implementation changes are committed to the feature branch but have not yet been deployed or validated by CI at the time of this note.
 
 **Current status:** implementation/spec corrections and test fixture provisioning are complete; live deployment, CI, client widget verification and the 30-case manual evaluations remain outstanding. Do not treat the evaluation requirement as complete.
+
+
+## Deployment and fixture verification update (2027-01-02)
+
+The corrected Step 17 Worker was deployed successfully. GitHub Actions run [53249747520](https://github.com/IIPatel/learn-mcp/actions/runs/53249747520) passed both `validate` and `deploy`, including unit tests, TypeScript, widget checks, architecture checks, the independent authentication migration, and live OAuth, JWKS, MCP challenge and shared/enterprise database health checks.
+
+The sandbox fixture was verified after shifting the copied `demo-stockroom` order dates forward one calendar year. It now contains 53 orders from 2026-01-08 through 2026-12-31 across all 12 months. Read-only SQL checks against the sandbox confirm E02 (current quarter), E04 (current year) and E05 (current month) correctly have zero matching rows as of 2027-01-02, while E08's previous-calendar-year window contains 12 monthly groups. These checks validate the data fixture and date predicates; they are not substitutes for the MCP client evaluation.
+
+The latest seed script applies the same one-year date shift when creating a fresh evaluation tenant. The Worker is live, but the 30-case Claude/ChatGPT evaluation has not yet been rerun against the sandbox. The user must reconnect to Step 17 and select **Step 17 Evaluation Sandbox** to obtain a token bound to that tenant before the client-side evaluation can proceed.
