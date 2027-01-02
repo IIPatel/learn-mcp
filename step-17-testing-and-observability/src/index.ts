@@ -232,14 +232,15 @@ Composite tenant keys prevent cross-company references." }] };
     return { structuredContent: payload, content: [{ type: "text" as const, text: JSON.stringify(payload) }] };
   });
 
-  server.registerTool("add_to_draft", {
+  registerAppTool(server, "add_to_draft", {
     title: "Add item to draft order",
     description: "Add a product and quantity to your private draft order. This write consumes one per-user rate-limit call. Before calling, resolve the customer name with find_customers and the product name with find_products; pass the returned IDs internally. Never ask the user to provide or paste IDs. Drafts persist across MCP calls and are isolated by verified company and user identity.",
     inputSchema: { customerId: z.string().min(1).max(128), productId: z.string().min(1).max(128), quantity: z.number().int().min(1).max(10000) },
+    _meta: { ui: { resourceUri: DATA_UI_URI } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   }, async ({ customerId, productId, quantity }) => {
     const draft = await userState.addToDraft(customerId, productId, quantity);
-    return { structuredContent: { ...draft, itemCount: draft.items.length }, content: [{ type: "text" as const, text: "Added " + quantity + " × " + productId + " to your draft for customer " + customerId + "." }] };
+    return { structuredContent: { ...draft, itemCount: draft.items.length, widgetKind: "draft" }, content: [{ type: "text" as const, text: "Added " + quantity + " × " + productId + " to your draft for customer " + customerId + "." }] };
   });
 
   server.registerTool("view_draft", {
