@@ -227,23 +227,29 @@
     },
     {
       "id": "E24",
-      "prompt": "Show the status of task task_123.",
+      "prompt": "Show the status of the report task you just started for the previous month.",
       "expectedTool": "show_task_status",
       "expectedArguments": {
-        "taskId": "task_123"
+        "taskId": "<resolved-id>"
       },
       "expectedWidget": "task-status",
-      "executionPolicy": "read-only"
+      "executionPolicy": "read-only",
+      "dependsOn": [
+        "E23"
+      ]
     },
     {
       "id": "E25",
-      "prompt": "Approve report report_123.",
+      "prompt": "Approve the report run you just generated for the previous month.",
       "expectedTool": "approve_report",
       "expectedArguments": {
-        "runId": "report_123"
+        "runId": "<resolved-id>"
       },
       "expectedWidget": "none",
-      "executionPolicy": "manual-only"
+      "executionPolicy": "manual-only",
+      "dependsOn": [
+        "E23"
+      ]
     },
     {
       "id": "E26",
