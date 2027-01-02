@@ -33,6 +33,7 @@ export const auth = betterAuth({
       // OAuth token issuance failures otherwise surface to MCP clients only as a generic 500.
       // Keep diagnostics useful without logging request bodies, tokens, cookies or credentials.
       console.error(JSON.stringify({
+        // Keep the error event identifier stable for production log filtering.
         event: "better_auth_api_error",
         errorName: error instanceof Error ? error.name : "UnknownError",
         errorMessage: error instanceof Error ? error.message.slice(0, 500) : "Unknown authentication error",
