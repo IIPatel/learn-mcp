@@ -8,6 +8,28 @@ if (!apiKey) throw new Error("ANTHROPIC_API_KEY is required for automated Claude
 const { cases } = JSON.parse(await readFile(new URL("../evals/prompts.json", import.meta.url), "utf8"));
 const headers = { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2026-07-28" };
 let rpcId = 1;
+function utcDateTokens(now = new Date()) {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const iso = date => date.toISOString().slice(0, 10);
+  return {
+    "$TODAY_UTC": iso(now),
+    "$CURRENT_MONTH_START_UTC": iso(new Date(Date.UTC(year, month, 1))),
+    "$CURRENT_QUARTER_START_UTC": iso(new Date(Date.UTC(year, Math.floor(month / 3) * 3, 1))),
+    "$CURRENT_YEAR_START_UTC": year + "-01-01",
+    "$PREVIOUS_YEAR_START_UTC": (year - 1) + "-01-01",
+    "$PREVIOUS_YEAR_END_UTC": (year - 1) + "-12-31",
+    "$PREVIOUS_MONTH_START_UTC": iso(new Date(Date.UTC(year, month - 1, 1))),
+    "$PREVIOUS_MONTH_END_UTC": iso(new Date(Date.UTC(year, month, 0)))
+  };
+}
+function resolveExpected(value, tokens) {
+  if (typeof value === "string" && Object.hasOwn(tokens, value)) return tokens[value];
+  if (Array.isArray(value)) return value.map(item => resolveExpected(item, tokens));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key,item]) => [key,resolveExpected(item,tokens)]));
+  return value;
+}
+const dateTokens = utcDateTokens();
 function matchesExpected(actual, expected) {
   if (expected === "<resolved-id>") return typeof actual === "string" && actual.length > 0;
   if (expected && typeof expected === "object" && !Array.isArray(expected)) return Object.entries(expected).every(([key,value]) => matchesExpected(actual?.[key], value));
@@ -44,7 +66,8 @@ for (const item of cases) {
   const payload = await response.json();
   if (!response.ok) throw new Error(`Claude API ${response.status}: ${JSON.stringify(payload).slice(0,700)}`);
   const chosen = (payload.content ?? []).find(x => x.type === "tool_use");
-  const choicePass = chosen?.name === item.expectedTool && matchesExpected(chosen?.input ?? {}, item.expectedArguments ?? {});
+  const resolvedExpectedArguments = resolveExpected(item.expectedArguments ?? {}, dateTokens);
+  const choicePass = chosen?.name === item.expectedTool && matchesExpected(chosen?.input ?? {}, resolvedExpectedArguments);
   let run = "skipped-write-or-choice-failed";
   let connectorTool = null;
   if (choicePass && item.executionPolicy === "read-only") {
@@ -65,7 +88,7 @@ for (const item of cases) {
     connectorTool=used?.name??null;
     run=connectorTool===item.expectedTool?"passed":"failed";
   }
-  results.push({ id:item.id, expected:item.expectedTool, actual:chosen?.name ?? null, arguments:chosen?.input ?? null, choice:choicePass?"pass":"fail", connectorTool, readOnlyRun:run });
+  results.push({ id:item.id, expected:item.expectedTool, actual:chosen?.name ?? null, arguments:chosen?.input ?? null, expectedArguments:resolvedExpectedArguments, choice:choicePass?"pass":"fail", connectorTool, readOnlyRun:run });
 }
 const passed = results.filter(x=>x.choice==="pass").length;
 const readOnly = results.filter(x=>x.readOnlyRun==="passed").length;
