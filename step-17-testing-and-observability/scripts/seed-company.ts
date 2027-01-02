@@ -35,14 +35,14 @@ await sql.transaction([
        SELECT ${target},product_id,category_id,product_name,catalog_price,description,description_embedding
        FROM products WHERE org_id='demo-stockroom'`,
   sql`INSERT INTO orders (org_id,order_id,customer_id,order_date)
-       SELECT ${target},order_id,customer_id,order_date FROM orders WHERE org_id='demo-stockroom'`,
+       SELECT ${target},order_id,customer_id,(order_date + INTERVAL '1 year')::date FROM orders WHERE org_id='demo-stockroom'`,
   sql`INSERT INTO order_items (org_id,order_id,line_no,product_id,quantity,unit_price)
        SELECT ${target},order_id,line_no,product_id,quantity,unit_price FROM order_items WHERE org_id='demo-stockroom'`,
   sql`INSERT INTO staging.flat_sales (org_id,order_id,line_no,order_date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity,multi_product_cell)
-       SELECT ${target},order_id,line_no,order_date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity,multi_product_cell
+       SELECT ${target},order_id,line_no,(order_date + INTERVAL '1 year')::date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity,multi_product_cell
        FROM staging.flat_sales WHERE org_id='demo-stockroom'`,
   sql`INSERT INTO staging.sales_1nf (org_id,order_id,line_no,order_date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity)
-       SELECT ${target},order_id,line_no,order_date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity
+       SELECT ${target},order_id,line_no,(order_date + INTERVAL '1 year')::date,customer_name,customer_email,customer_city,product_name,category_name,catalog_price,quantity
        FROM staging.sales_1nf WHERE org_id='demo-stockroom'`,
 ]);
 
