@@ -11,16 +11,16 @@ export const BUSINESS_QUESTIONS = [
 export type BusinessQuestion = typeof BUSINESS_QUESTIONS[number];
 
 const questionSql: Record<BusinessQuestion, string> = {
-  monthly_revenue: "SELECT date_trunc('month',o.order_date)::date AS month,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM orders o JOIN order_items i USING(org_id,order_id) WHERE o.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY 1 ORDER BY 1 DESC LIMIT 12",
-  top_products: "SELECT p.product_name,sum(i.quantity)::int AS units_sold,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM order_items i JOIN products p USING(org_id,product_id) JOIN orders o USING(org_id,order_id) WHERE i.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY p.product_name ORDER BY revenue DESC LIMIT 10",
-  best_customers: "SELECT c.full_name,c.email,sum(i.quantity*i.unit_price)::numeric(12,2) AS spend,count(DISTINCT o.order_id)::int AS orders FROM customers c JOIN orders o USING(org_id,customer_id) JOIN order_items i USING(org_id,order_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY c.customer_id,c.full_name,c.email ORDER BY spend DESC LIMIT 10",
-  revenue_by_category: "SELECT c.category_name,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM categories c JOIN products p USING(org_id,category_id) JOIN order_items i USING(org_id,product_id) JOIN orders o USING(org_id,order_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY c.category_name ORDER BY revenue DESC",
-  order_count: "SELECT count(*)::int AS orders FROM orders WHERE org_id=$1 AND ($2::date IS NULL OR order_date >= $2)",
-  average_order_value: "SELECT round(avg(total),2) AS average_order_value FROM (SELECT o.order_id,sum(i.quantity*i.unit_price) AS total FROM orders o JOIN order_items i USING(org_id,order_id) WHERE o.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY o.order_id) t",
-  top_cities: "SELECT c.city,count(DISTINCT o.order_id)::int AS orders,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM customers c JOIN orders o USING(org_id,customer_id) JOIN order_items i USING(org_id,order_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY c.city ORDER BY revenue DESC",
-  monthly_orders: "SELECT date_trunc('month',order_date)::date AS month,count(*)::int AS orders FROM orders WHERE org_id=$1 AND ($2::date IS NULL OR order_date >= $2) GROUP BY 1 ORDER BY 1 DESC LIMIT 12",
-  repeat_customers: "SELECT c.full_name,c.email,count(DISTINCT o.order_id)::int AS orders FROM customers c JOIN orders o USING(org_id,customer_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY c.customer_id,c.full_name,c.email HAVING count(DISTINCT o.order_id)>1 ORDER BY orders DESC LIMIT 20",
-  recent_orders: "SELECT o.order_id,o.order_date,c.full_name,sum(i.quantity*i.unit_price)::numeric(12,2) AS total FROM orders o JOIN customers c USING(org_id,customer_id) JOIN order_items i USING(org_id,order_id) WHERE o.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) GROUP BY o.order_id,o.order_date,c.full_name ORDER BY o.order_date DESC LIMIT 20",
+  monthly_revenue: "SELECT date_trunc('month',o.order_date)::date AS month,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM orders o JOIN order_items i USING(org_id,order_id) WHERE o.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY 1 ORDER BY 1 DESC LIMIT 12",
+  top_products: "SELECT p.product_name,sum(i.quantity)::int AS units_sold,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM order_items i JOIN products p USING(org_id,product_id) JOIN orders o USING(org_id,order_id) WHERE i.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY p.product_name ORDER BY revenue DESC LIMIT 10",
+  best_customers: "SELECT c.full_name,c.email,sum(i.quantity*i.unit_price)::numeric(12,2) AS spend,count(DISTINCT o.order_id)::int AS orders FROM customers c JOIN orders o USING(org_id,customer_id) JOIN order_items i USING(org_id,order_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY c.customer_id,c.full_name,c.email ORDER BY spend DESC LIMIT 10",
+  revenue_by_category: "SELECT c.category_name,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM categories c JOIN products p USING(org_id,category_id) JOIN order_items i USING(org_id,product_id) JOIN orders o USING(org_id,order_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY c.category_name ORDER BY revenue DESC",
+  order_count: "SELECT count(*)::int AS orders FROM orders WHERE org_id=$1 AND ($2::date IS NULL OR order_date >= $2) AND ($3::date IS NULL OR order_date <= $3)",
+  average_order_value: "SELECT round(avg(total),2) AS average_order_value FROM (SELECT o.order_id,sum(i.quantity*i.unit_price) AS total FROM orders o JOIN order_items i USING(org_id,order_id) WHERE o.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY o.order_id) t",
+  top_cities: "SELECT c.city,count(DISTINCT o.order_id)::int AS orders,sum(i.quantity*i.unit_price)::numeric(12,2) AS revenue FROM customers c JOIN orders o USING(org_id,customer_id) JOIN order_items i USING(org_id,order_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY c.city ORDER BY revenue DESC",
+  monthly_orders: "SELECT date_trunc('month',order_date)::date AS month,count(*)::int AS orders FROM orders WHERE org_id=$1 AND ($2::date IS NULL OR order_date >= $2) AND ($3::date IS NULL OR order_date <= $3) GROUP BY 1 ORDER BY 1 DESC LIMIT 12",
+  repeat_customers: "SELECT c.full_name,c.email,count(DISTINCT o.order_id)::int AS orders FROM customers c JOIN orders o USING(org_id,customer_id) WHERE c.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY c.customer_id,c.full_name,c.email HAVING count(DISTINCT o.order_id)>1 ORDER BY orders DESC LIMIT 20",
+  recent_orders: "SELECT o.order_id,o.order_date,c.full_name,sum(i.quantity*i.unit_price)::numeric(12,2) AS total FROM orders o JOIN customers c USING(org_id,customer_id) JOIN order_items i USING(org_id,order_id) WHERE o.org_id=$1 AND ($2::date IS NULL OR o.order_date >= $2) AND ($3::date IS NULL OR o.order_date <= $3) GROUP BY o.order_id,o.order_date,c.full_name ORDER BY o.order_date DESC LIMIT 20",
 };
 
 export function getCustomerLookupSql(): string {
@@ -72,8 +72,9 @@ export function createSalesRepository(connectionString: string, identity: Identi
       }));
     },
 
-    async answer(question: BusinessQuestion, since: string | null) {
-      return forTenant(async (tx) => tx.unsafe(questionSql[question], [identity.organizationId, since]));
+    async answer(question: BusinessQuestion, since: string | null, until: string | null) {
+      if (since && until && since > until) throw new Error("since must be on or before until");
+      return forTenant(async (tx) => tx.unsafe(questionSql[question], [identity.organizationId, since, until]));
     },
 
     async listOrders(filters: OrderFilters) {
