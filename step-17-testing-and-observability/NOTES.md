@@ -13,6 +13,8 @@ Live MCP endpoint: https://learn-mcp-step-17.yolkova.workers.dev/mcp
 - The architecture guard is intentionally fail-closed. Its negative test verifies that importing a database driver directly across the approved boundary is rejected.
 - No production orders or other business records were created to manufacture evaluation data.
 
+- The Worker deployment and its CI validation are complete. Read-only date-window checks against the sandbox confirm 0 current-quarter top-product rows, 0 current-year category rows, 0 current-month orders and 12 monthly groups in the previous calendar year. The nine previously unverified cases and eleven manual-only cases have not yet been rerun through the connected clients. Do not merge or tag until the complete evaluation is genuinely finished.
+
 ## Reflection
 
 I learned how to combine MCP tool testing with tenant isolation, CI validation, and production observability in a separately deployed Worker.
@@ -21,4 +23,3 @@ The hardest part was getting the independent database and authentication resourc
 
 Next, I want to deepen my skills in automated evaluation, trace-based debugging, and secure multi-tenant agent systems.
 
-- The Worker deployment and its CI validation are complete. Read-only date-window checks against the sandbox confirm 0 current-quarter top-product rows, 0 current-year category rows, 0 current-month orders and 12 monthly groups in the previous calendar year. The nine previously unverified cases and eleven manual-only cases have not yet been rerun through the connected clients. Do not merge or tag until the complete evaluation is genuinely finished.
