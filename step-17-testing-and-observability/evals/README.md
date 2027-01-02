@@ -64,3 +64,56 @@ The canonical screenshots remain `claude.png` and `chatgpt.png`. Existing additi
 ## Submission status
 
 The manual evaluations are documented as partial. The official fallback for missing Claude API credits requires all 30 prompts to be manually evaluated in both claude.ai (or Claude Desktop) and ChatGPT; that fallback has not been met. The automated runs also remain pending. This document records observed results honestly and does not mark the complete eval requirement as satisfied.
+
+
+## Latest ChatGPT re-evaluation — corrected results
+
+A subsequent ChatGPT evaluation searched the complete connected tool catalogue and corrected the earlier omissions. It confirmed that `generate_sales_report` and `approve_report` exist. It also checked the date-scoped query behavior and looked for an isolated tenant. No isolated test company was reachable; only “Ibrahim's Personal Company” was available to the connection. No mutations were made.
+
+**Corrected result: 7 PASS, 3 FAIL, 9 UNVERIFIED, 11 NOT TESTED (19 of 30 executed).** This is a partial evaluation, not a completed pass.
+
+| ID | Tool | Verdict | Evidence / limitation |
+|---|---|---|---|
+| E01 | get_sales_summary | PASS | `groupBy: "month"`; 12 monthly groups; sales widget reported in text. |
+| E02 | answer_business_question | FAIL | `top_products` returned all-time data despite “this quarter”; a query scoped from 2027-01-01 returned an empty result. |
+| E03 | answer_business_question | PASS | `best_customers`; non-date prompt and result matched. |
+| E04 | answer_business_question | FAIL | `revenue_by_category` returned all-time data despite “this year”; scoped query from 2027-01-01 returned empty. |
+| E05 | answer_business_question | FAIL | `order_count` returned 53 all-time orders despite “this month”; scoped query from 2027-01-01 returned 0. |
+| E06 | answer_business_question | PASS | `average_order_value`; non-date prompt. |
+| E07 | answer_business_question | PASS | `top_cities`; non-date prompt. |
+| E08 | answer_business_question | UNVERIFIED | Returned 2026 months, but evidence does not establish whether “last year” was applied as a filter. |
+| E09 | answer_business_question | PASS | `repeat_customers`; non-date prompt. |
+| E10 | list_orders | PASS | `limit: 10`; 10 orders and orders widget reported in text. |
+| E11 | find_customers | UNVERIFIED | Correct tool and argument; expected widget not independently verified. |
+| E12 | find_customers | UNVERIFIED | Correct tool and argument; expected widget not independently verified. |
+| E13 | describe_schema | PASS | Schema and table information returned. |
+| E14 | get_company_settings | UNVERIFIED | Correct tool and settings returned; expected widget not independently verified. |
+| E15 | update_company_settings | NOT TESTED | Manual-only write; no isolated company. |
+| E16 | get_company_playbook | UNVERIFIED | Correct tool and playbook returned; expected widget not independently verified. |
+| E17 | update_company_playbook | NOT TESTED | Manual-only write; no isolated company. |
+| E18 | list_my_companies | UNVERIFIED | One company returned; expected widget not independently verified. |
+| E19 | invite_member | NOT TESTED | Manual-only membership change. |
+| E20 | remove_member | NOT TESTED | Manual-only membership change. |
+| E21 | close_company | NOT TESTED | Destructive; must not run against the real company. |
+| E22 | start_sales_report | NOT TESTED | Manual-only; current tool behavior does not express the prompt's “previous month” window. |
+| E23 | generate_sales_report | NOT TESTED | Tool exists; manual-only. Prompt's date window is not represented by the JSON's empty expected arguments. |
+| E24 | show_task_status | UNVERIFIED | Placeholder `task_123` not found; needs a real test task. |
+| E25 | approve_report | NOT TESTED | Tool exists; manual-only approval. |
+| E26 | subscribe_to_events | NOT TESTED | Manual-only subscription creation. |
+| E27 | list_recent_events | UNVERIFIED | Empty event list; expected widget not independently verified. |
+| E28 | prepare_action_confirmation | NOT TESTED | Manual-only; expected empty arguments do not match the connected tool schema, which requires `toolName` and `arguments`. |
+| E29 | list_security_audit | UNVERIFIED | Audit entries returned; expected widget not independently verified. |
+| E30 | add_to_draft | NOT TESTED | Manual-only draft modification; no isolated company. |
+
+### Interpretation and outstanding work
+
+- The three FAIL results are temporal correctness failures, not merely tool-selection mismatches. The prompts.json expected arguments for E02, E04 and E05 omit date bounds even though the natural-language prompts require them. The evaluation contract and/or server tool interface must be reconciled without weakening the date requirement.
+- E08 remains UNVERIFIED because the observed data does not distinguish correct filtering from a dataset containing only 2026 records.
+- Widget cases remain UNVERIFIED where the evaluator could not inspect the rendered UI. Missing widget evidence in tool-response text is not proof that a widget failed to render.
+- E24 needs a valid task fixture; E27 needs an event fixture to verify a non-empty event result. These require isolated test data.
+- The full tool catalogue confirms `generate_sales_report` and `approve_report` exist; their earlier absence was caused by incomplete tool discovery.
+- E22/E23 need their prompt date windows reconciled with actual tool arguments. E28 needs expected arguments aligned with the connected schema before it can be meaningfully evaluated.
+- The manual-only cases E15, E17, E19, E20, E21, E22, E23, E25, E26, E28 and E30 remain NOT TESTED. No disposable company was reachable, and no settings, memberships, reports, approvals, subscriptions, drafts or company records were changed.
+- The evaluator could not visually inspect widgets. A human client-side check is still required for the nine UNVERIFIED cases where UI rendering is part of the expected result.
+
+Do not merge or tag Step 17 as complete based on this partial run. The official full evaluation requirement remains unmet.
