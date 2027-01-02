@@ -13,7 +13,7 @@ Live MCP endpoint: https://learn-mcp-step-17.yolkova.workers.dev/mcp
 - The architecture guard is intentionally fail-closed. Its negative test verifies that importing a database driver directly across the approved boundary is rejected.
 - No production orders or other business records were created to manufacture evaluation data.
 
-- The Worker deployment and its CI validation are complete. Read-only date-window checks against the sandbox confirm 0 current-quarter top-product rows, 0 current-year category rows, 0 current-month orders and 12 monthly groups in the previous calendar year. The nine previously unverified cases and eleven manual-only cases have not yet been rerun through the connected clients. Do not merge or tag until the complete evaluation is genuinely finished.
+- The Worker deployment and its CI validation are complete. The latest source commit also returns the applied `since` and `until` bounds with business-question results; GitHub Actions validation passed on that commit. Read-only date-window checks against the sandbox confirm 0 current-quarter top-product rows, 0 current-year category rows, 0 current-month orders and 12 monthly groups in the previous calendar year. The final metadata change is queued for the same gated live deployment. The nine previously unverified cases and eleven manual-only cases have not yet been rerun through the connected clients. Do not merge or tag until the complete evaluation is genuinely finished.
 
 ## Reflection
 
